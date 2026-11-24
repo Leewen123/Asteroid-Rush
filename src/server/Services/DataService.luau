@@ -21,6 +21,8 @@ local function default()
 		runs = 0,
 		crystals = 0,
 		upgrades = {}, -- [upgradeId] = level
+		trails = { Default = true },
+		trail = "Default",
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
 end
@@ -76,6 +78,12 @@ function DataService:Sync(player: Player)
 		player:SetAttribute("Best_" .. modeId, best)
 	end
 	player:SetAttribute("Ship", profile.ship)
+	player:SetAttribute("Trail", profile.trail)
+	local trails = {}
+	for id in profile.trails do
+		table.insert(trails, id)
+	end
+	player:SetAttribute("OwnedTrails", table.concat(trails, ","))
 	player:SetAttribute("OwnedShips", table.concat(owned, ","))
 	for id, level in profile.upgrades do
 		player:SetAttribute("Up_" .. id, level)

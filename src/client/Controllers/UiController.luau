@@ -338,7 +338,7 @@ function UiController:Start()
 	------------------------------------------------------------------ upgrades
 	local upgrades = Ui.new("Frame", {
 		Name = "Upgrades",
-		Size = UDim2.fromOffset(560, 420),
+		Size = UDim2.fromOffset(600, 560),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
@@ -421,6 +421,72 @@ function UiController:Start()
 				task.wait(0.2)
 				renderUpgrades()
 			end)
+		end
+		-- engine trails (cosmetic)
+		local trailRow = Ui.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 120),
+			BackgroundTransparency = 1,
+			LayoutOrder = 100,
+			Parent = upgradeRows,
+		})
+		Ui.label({
+			Size = UDim2.new(1, 0, 0, 26),
+			Text = "🎨 ENGINE TRAILS",
+			TextColor3 = C.gold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = trailRow,
+		})
+		local buttons = Ui.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 86),
+			Position = UDim2.fromOffset(0, 30),
+			BackgroundTransparency = 1,
+			Parent = trailRow,
+		}, {
+			Ui.new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+		local ownedTrails = string.split(player:GetAttribute("OwnedTrails") or "Default", ",")
+		for order, def in Config.Trails do
+			local has = table.find(ownedTrails, def.id) ~= nil
+			local equipped = (player:GetAttribute("Trail") or "Default") == def.id
+			local colors = def.colors or { C.accent }
+			local button = Ui.button({
+				Name = "Trail" .. def.id,
+				Size = UDim2.fromOffset(88, 86),
+				LayoutOrder = order,
+				BackgroundColor3 = colors[1],
+				TextSize = 15,
+				TextWrapped = true,
+				Text = if equipped
+					then `{def.name}\n✓`
+					elseif has then def.name
+					else `{def.name}\n◆{Format.number(def.price)}`,
+				Parent = buttons,
+			}, function()
+				if equipped then
+					return
+				end
+				local ok, message = Remotes.Request:InvokeServer("Trail", def.id)
+				UiController:Toast(message, if ok then C.good else C.danger)
+				task.wait(0.2)
+				renderUpgrades()
+			end)
+			-- show the trail's gradient on the button
+			if #colors > 1 then
+				local keys = {}
+				for i, color in colors do
+					table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), color))
+				end
+				button:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(keys)
+				button:FindFirstChildOfClass("UIGradient").Rotation = 0
+			end
+			if equipped then
+				button:FindFirstChildOfClass("UIStroke").Color = Color3.new(1, 1, 1)
+				button:FindFirstChildOfClass("UIStroke").Thickness = 4
+			end
 		end
 	end
 

@@ -122,6 +122,56 @@ function Config.mode(id: string?)
 	return Config.Modes[2]
 end
 
+-- Engine trail colours (cosmetic, bought in the hangar). Several colours = gradient.
+Config.Trails = {
+	{ id = "Default", name = "Stock", price = 0 },
+	{
+		id = "Fire",
+		name = "Fire",
+		price = 3000,
+		colors = { Color3.fromRGB(255, 230, 90), Color3.fromRGB(255, 80, 20) },
+	},
+	{
+		id = "Ice",
+		name = "Ice",
+		price = 3000,
+		colors = { Color3.fromRGB(230, 250, 255), Color3.fromRGB(80, 180, 255) },
+	},
+	{
+		id = "Toxic",
+		name = "Toxic",
+		price = 6000,
+		colors = { Color3.fromRGB(190, 255, 80), Color3.fromRGB(40, 200, 60) },
+	},
+	{
+		id = "Gold",
+		name = "Gold",
+		price = 15000,
+		colors = { Color3.fromRGB(255, 245, 170), Color3.fromRGB(240, 180, 40) },
+	},
+	{
+		id = "Rainbow",
+		name = "Rainbow",
+		price = 40000,
+		colors = {
+			Color3.fromRGB(255, 60, 60),
+			Color3.fromRGB(255, 200, 40),
+			Color3.fromRGB(60, 230, 90),
+			Color3.fromRGB(60, 160, 255),
+			Color3.fromRGB(200, 80, 255),
+		},
+	},
+}
+
+function Config.trail(id: string?)
+	for _, trail in Config.Trails do
+		if trail.id == id then
+			return trail
+		end
+	end
+	return Config.Trails[1]
+end
+
 -- Sound effects (Creator Store ids)
 Config.Sounds = {
 	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed
@@ -142,6 +192,13 @@ Config.Run = {
 	cellsY = 2,
 	launchZone = 120, -- no rocks in the first studs of a run
 	spinChance = 0.3, -- share of rocks that rotate
+	cometChance = 0.06, -- per cell (x area share), after cometFrom studs: rocks crossing your path
+	cometFrom = 600,
+	cometSpeed = { 18, 38 },
+	ringChance = 0.08, -- per cell (x area share): fly through for credits + a speed burst
+	ringRadius = 6,
+	ringCredits = 25,
+	ringBurstSeconds = 1.5,
 	slab = 30, -- studs of depth per spawn row
 	baseRocks = 3, -- rocks per row at the start
 	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown

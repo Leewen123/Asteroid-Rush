@@ -32,3 +32,10 @@
 - **UI restyle (user: "police" = fonts, and UI like popular Roblox games):** Luckiest Guy for titles/numbers/buttons, Fredoka One for text, thick dark outlines on all text, glossy gradient buttons with dark borders that bounce on hover and squish on click, panels with gradient + bright coloured border. Done centrally in `Ui.luau`. Fixed: fading labels left their outline visible ("Label" ghost), dark text on the selected mode, the in-world sign doubling the title (removed).
 - **Ships:** each has its own silhouette (Scout classic, Dart long and slim, Viper forward-swept with twin fins, Phantom flat stealth delta with neon stripes, Nova heavy cruiser with side pods and 3 engines). Hangar cards show a large spinning 3D preview (ViewportFrame). Screenshot.
 - **Sounds:** looping engine hum whose pitch rises with speed and boost, whoosh on near misses (higher with the combo), pop on crystals, chime on power-ups, deep explosion in the slow-mo crash. All 5 ids preload Success.
+
+## 2026-11-24: Run 7, comets, bonus rings, engine trails
+- **Self-review:** runs 2-6 each shipped several tested systems; keep the batch method.
+- **Comets** (after 600 m): fiery neon rocks with particle tails drifting sideways across the field at 18-38 studs/s (only moved when within 500 studs ahead), regular collisions/near misses.
+- **Bonus rings** (after 200 m): 12-segment neon rings; fly through the middle for +25 credits and a 1.5s speed burst (counts as boost). Density trimmed after the first test (34 rings in range → ~2/3).
+- **Engine trails** (cosmetic, Upgrades window): Stock, Fire 3k, Ice 3k, Toxic 6k, Gold 15k, Rainbow 40k; gradient particle trail behind the engine; buttons show the gradient, equipped one has a white border. Server buys/equips (`profile.trails`, `trail`).
+- **Tested:** bought + equipped Rainbow (DEV credits), trails row screenshot; a run had 34 rings and 9 comets in range, rings visible in the screenshot. Not yet seen: the rainbow trail in flight, a ring pass.

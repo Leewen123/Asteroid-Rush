@@ -180,6 +180,23 @@ function GameService:Start()
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
 		elseif action == "EndRun" then
 			return self:_endRun(player, arg)
+		elseif action == "Trail" and typeof(arg) == "string" then
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			local def = Config.trail(arg)
+			if def.id ~= arg then
+				return false, "Unknown trail."
+			end
+			if not profile.trails[arg] then
+				if profile.credits < def.price then
+					return false, `You need {Format.credits(def.price)}.`
+				end
+				profile.credits -= def.price
+				profile.trails[arg] = true
+			end
+			profile.trail = arg
+			data:Sync(player)
+			return true, `{def.name} trail equipped!`
 		elseif action == "Upgrade" and typeof(arg) == "string" then
 			return self:_upgrade(player, arg)
 		elseif action == "DevCredits" and RunService:IsStudio() then

@@ -183,7 +183,19 @@ function FlightController.buildShip(def, parent: Instance): Model
 	light.Brightness = 3
 	light.Parent = engine
 	local trail = Instance.new("ParticleEmitter")
-	trail.Color = ColorSequence.new(def.glow)
+	-- engine trail: the equipped trail colours (gradient), or the ship's glow
+	local trailDef = Config.trail(def.trail)
+	if trailDef.colors then
+		local keys = {}
+		for i, color in trailDef.colors do
+			table.insert(keys, ColorSequenceKeypoint.new((i - 1) / math.max(1, #trailDef.colors - 1), color))
+		end
+		trail.Color = ColorSequence.new(keys)
+		trail.Lifetime = NumberRange.new(0.3, 0.45)
+		trail.Rate = 200
+	else
+		trail.Color = ColorSequence.new(def.glow)
+	end
 	trail.LightEmission = 1
 	trail.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
 	trail.Transparency = NumberSequence.new(0.2, 1)
@@ -221,6 +233,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 	def.speed *= mode.speed
 	def.maxSpeed *= mode.speed
 	def.accel *= mode.accel
+	def.trail = player:GetAttribute("Trail")
 	local camera = workspace.CurrentCamera
 	local folder = Instance.new("Folder")
 	folder.Name = "Run"
@@ -257,6 +270,9 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local magnetRange = 30 + up("Magnet") * 8
 	local z = headStart -- distance flown (ship at origin + (x, y, -z))
 	local powerupsTaken = 0
+	local comets = {} -- rocks that move across the field
+	local rings = {}
+	local burstUntil = 0 -- speed burst after a ring
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
@@ -427,6 +443,73 @@ function FlightController:Run(shipId: string, modeId: string?)
 			light.Parent = orb
 			local entry = { part = orb, id = id, x = px, y = py, z = rowZ }
 			table.insert(powerups, entry)
+			table.insert(entries, entry)
+		end
+		-- comet: a fiery rock drifting across the field
+		if rowZ > R.cometFrom and cellRng:NextNumber() < R.cometChance * areaShare then
+			local r = cellRng:NextNumber(2.5, 4)
+			local cx0, cy0 = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
+			local comet = part({
+				Name = "Rock",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * r * 2,
+				Color = Color3.fromRGB(255, 120, 40),
+				Material = Enum.Material.Neon,
+				Position = origin + Vector3.new(cx0, cy0, -rowZ),
+				Parent = folder,
+			})
+			local tail = Instance.new("ParticleEmitter")
+			tail.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 60, 20))
+			tail.LightEmission = 1
+			tail.Size = NumberSequence.new(r * 1.4, 0)
+			tail.Transparency = NumberSequence.new(0.1, 1)
+			tail.Lifetime = NumberRange.new(0.5, 0.8)
+			tail.Rate = 60
+			tail.Speed = NumberRange.new(0)
+			tail.Parent = comet
+			local dir = cellRng:NextUnitVector()
+			local speedC = cellRng:NextNumber(R.cometSpeed[1], R.cometSpeed[2])
+			local entry = {
+				part = comet,
+				radius = r * 0.95,
+				x = cx0,
+				y = cy0,
+				z = rowZ,
+				passed = false,
+				center = comet.Position,
+				rot = CFrame.new(),
+				place = function() end,
+				vx = dir.X * speedC,
+				vy = dir.Y * speedC,
+			}
+			table.insert(rocks, entry)
+			table.insert(comets, entry)
+			table.insert(entries, entry)
+		end
+		-- bonus ring to fly through
+		if rowZ > 200 and cellRng:NextNumber() < R.ringChance * areaShare then
+			local rx0, ry0 = x0 + cellRng:NextNumber(10, C - 10), y0 + cellRng:NextNumber(10, C - 10)
+			local center = origin + Vector3.new(rx0, ry0, -rowZ)
+			local ringParts = {}
+			for k = 0, 11 do
+				local a = k / 12 * math.pi * 2
+				local seg = part({
+					Name = "Ring",
+					Size = Vector3.new(3.4, 0.5, 0.5),
+					CFrame = CFrame.new(
+						center + Vector3.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
+					) * CFrame.Angles(0, 0, a + math.pi / 2),
+					Color = Color3.fromRGB(90, 230, 255),
+					Material = Enum.Material.Neon,
+					Parent = folder,
+				})
+				table.insert(ringParts, seg)
+			end
+			local entry = { part = ringParts[1], lumps = {}, x = rx0, y = ry0, z = rowZ }
+			for k = 2, #ringParts do
+				table.insert(entry.lumps, { part = ringParts[k] })
+			end
+			table.insert(rings, entry)
 			table.insert(entries, entry)
 		end
 		-- space dust for the feeling of speed
@@ -706,6 +789,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 		speed = math.min(def.maxSpeed, speed + def.accel * dt)
 		local boosting = UserInputService:IsKeyDown(Enum.KeyCode.Space)
 			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+			or os.clock() < burstUntil
 		local doubled = (active.Double or 0) > os.clock()
 		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
 		z += flown
@@ -760,6 +844,34 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 		-- Spawn ahead / clean up behind
 		updateCells()
+		-- comets drift across the field (only the ones close enough to matter)
+		for i = #comets, 1, -1 do
+			local comet = comets[i]
+			if comet.dead or comet.z < z - 20 then
+				table.remove(comets, i)
+			elseif comet.z < z + 500 then
+				comet.x += comet.vx * dt
+				comet.y += comet.vy * dt
+				comet.center = origin + Vector3.new(comet.x, comet.y, -comet.z)
+				comet.part.Position = comet.center
+			end
+		end
+		-- bonus rings: pass through the middle for credits and a speed burst
+		for i = #rings, 1, -1 do
+			local ring = rings[i]
+			if ring.dead then
+				table.remove(rings, i)
+			elseif ring.z < z then
+				if Vector2.new(ring.x - x, ring.y - y).Magnitude < R.ringRadius - 1 then
+					bonusCredits += R.ringCredits
+					burstUntil = os.clock() + R.ringBurstSeconds
+					FlightController.Popup:Fire(`💫 RING! +{R.ringCredits}`, Color3.fromRGB(90, 230, 255))
+					sfx.powerup:Play()
+				end
+				kill(ring)
+				table.remove(rings, i)
+			end
+		end
 		-- rotate the spinning rocks that are close enough to matter
 		for i = #spinning, 1, -1 do
 			local rock = spinning[i]
