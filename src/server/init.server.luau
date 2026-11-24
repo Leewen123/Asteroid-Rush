@@ -2,7 +2,7 @@
 
 local Services = script:WaitForChild("Services")
 
-local ORDER = { "DataService", "LobbyService", "GameService" }
+local ORDER = { "DataService", "LobbyService", "MonetizationService", "GameService" }
 
 local services = {}
 for _, name in ORDER do

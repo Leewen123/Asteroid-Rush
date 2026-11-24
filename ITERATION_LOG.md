@@ -51,3 +51,9 @@
 
 ## 2026-11-24: Run 10, bigger UI (user request: bigger letters, windows take more space)
 - UI now scales with the screen (was capped at 1.0: ~1.3x on a 1713x866 window); every TextSize +6/+8; windows enlarged (Hangar 1000x600 with 250x500 cards and big 3D previews, Upgrades 760x700, results 600x440, revive 540x290, daily 700x340); menu buttons 320x84/66, mode buttons 200x58; missions panel moved to the left beside the play buttons (it overlapped the mode buttons). Screenshots of the menu and the Hangar.
+
+## 2026-11-24: Run 11, Robux store + background music
+- **Store** (🛒 STORE button top-right of the menu): game passes x2 Credits (doubles run earnings), VIP (+1 shield every run), Galaxy Trail (exclusive trail, shows "🛒 PASS" in the trails row until owned); developer products 5k / 25k / 100k credits. `MonetizationService`: pass ownership on join + on purchase (attribute `Pass_<key>`), `ProcessReceipt` grants credits once per receipt. Everything shows "Coming soon" while the ids in `Config.Monetization` are 0.
+- **Music:** "Beyond the Atmosphere" loops in the menu, "Starlight Run" during runs (switches on play / results).
+- **Tested:** menu music playing (both 240s tracks loaded); Store window screenshot with the 6 items.
+- **For the user:** create the 3 passes and 3 products in Creator Hub (needs the place published) and send the ids.

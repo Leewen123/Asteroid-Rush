@@ -36,6 +36,9 @@ function GameService:_endRun(player: Player, result)
 
 	local earned =
 		math.floor((math.floor(distance / R.creditsPerStuds) + crystals * R.crystalValue + nearMisses) * mode.credits)
+	if player:GetAttribute("Pass_DoubleCredits") then
+		earned *= 2 -- x2 Credits game pass
+	end
 	profile.credits += earned
 	profile.crystals += crystals
 	profile.runs += 1
@@ -244,6 +247,9 @@ function GameService:Start()
 			local def = Config.trail(arg)
 			if def.id ~= arg then
 				return false, "Unknown trail."
+			end
+			if def.pass and not player:GetAttribute("Pass_" .. def.pass) then
+				return false, "This trail comes with a game pass (STORE)."
 			end
 			if not profile.trails[arg] then
 				if profile.credits < def.price then

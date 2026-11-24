@@ -126,6 +126,13 @@ end
 Config.Trails = {
 	{ id = "Default", name = "Stock", price = 0 },
 	{
+		id = "Galaxy",
+		name = "Galaxy",
+		price = 0,
+		pass = "GalaxyTrail", -- only with this game pass
+		colors = { Color3.fromRGB(120, 60, 255), Color3.fromRGB(255, 80, 200), Color3.fromRGB(80, 220, 255) },
+	},
+	{
 		id = "Fire",
 		name = "Fire",
 		price = 3000,
@@ -188,6 +195,21 @@ end
 -- Daily login streak rewards (day 1..7, then loops)
 Config.DailyRewards = { 200, 400, 600, 900, 1300, 1800, 3000 }
 
+-- Robux store. ids stay 0 until the passes / products are created in Creator Hub; the store
+-- shows "Coming soon" for those.
+Config.Monetization = {
+	passes = {
+		{ key = "DoubleCredits", id = 0, name = "x2 Credits", desc = "Double credits from every run, forever" },
+		{ key = "VIP", id = 0, name = "VIP", desc = "+1 shield every run and a VIP tag" },
+		{ key = "GalaxyTrail", id = 0, name = "Galaxy Trail", desc = "Exclusive animated galaxy engine trail" },
+	},
+	products = {
+		{ key = "Credits5k", id = 0, name = "5,000 Credits", credits = 5000 },
+		{ key = "Credits25k", id = 0, name = "25,000 Credits", credits = 25000 },
+		{ key = "Credits100k", id = 0, name = "100,000 Credits", credits = 100000 },
+	},
+}
+
 -- Sound effects (Creator Store ids)
 Config.Sounds = {
 	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed
@@ -195,6 +217,8 @@ Config.Sounds = {
 	crystal = "rbxassetid://17669542615", -- pickup pop
 	powerup = "rbxassetid://112485797063762", -- level-up chime
 	boom = "rbxassetid://139900006476219", -- large explosion
+	musicMenu = "rbxassetid://91422592103743", -- "Beyond the Atmosphere"
+	musicRun = "rbxassetid://94656993383756", -- "Starlight Run"
 }
 
 -- The run happens far above the lobby, flying toward -Z

@@ -283,7 +283,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
-	local shields = def.shields + up("Shield")
+	local shields = def.shields + up("Shield") + (if player:GetAttribute("Pass_VIP") then 1 else 0)
 	local invulnerableUntil = 0
 	local crystals, nearMissCredits, combo, bestCombo = 0, 0, 0, 0
 	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)

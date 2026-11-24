@@ -2,6 +2,7 @@
 -- and the results screen after a crash.
 
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -493,6 +494,7 @@ function UiController:Start()
 		local ownedTrails = string.split(player:GetAttribute("OwnedTrails") or "Default", ",")
 		for order, def in Config.Trails do
 			local has = table.find(ownedTrails, def.id) ~= nil
+				or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
 			local equipped = (player:GetAttribute("Trail") or "Default") == def.id
 			local colors = def.colors or { C.accent }
 			local button = Ui.button({
@@ -505,6 +507,7 @@ function UiController:Start()
 				Text = if equipped
 					then `{def.name}\n✓`
 					elseif has then def.name
+					elseif def.pass then `{def.name}\n🛒 PASS`
 					else `{def.name}\n◆{Format.number(def.price)}`,
 				Parent = buttons,
 			}, function()
@@ -658,6 +661,7 @@ function UiController:Start()
 
 	FlightController.Ended.Event:Connect(function(run)
 		hud.Visible = false
+		UiController.Music(false)
 		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
 		if ok then
 			resultText.Text =
@@ -688,6 +692,7 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = false
 		hud.Visible = true
+		UiController.Music(true)
 		FlightController:Run(shipId, UiController.Mode())
 	end
 
@@ -798,6 +803,157 @@ function UiController:Start()
 			end
 		end)
 	end)
+
+	------------------------------------------------------------------ Robux store
+	local store = Ui.new("Frame", {
+		Name = "Store",
+		Size = UDim2.fromOffset(820, 620),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 10,
+		Parent = gui,
+	}, { Ui.corner(16) })
+	Ui.stylePanel(store, C.good)
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.fromOffset(0, 8),
+		Text = "🛒 STORE",
+		TextSize = 44,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.good,
+		ZIndex = 11,
+		Parent = store,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -62, 0, 12),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		ZIndex = 11,
+		Parent = store,
+	}, function()
+		store.Visible = false
+		menu.Visible = true
+	end)
+	local storeList = Ui.new("Frame", {
+		Size = UDim2.new(1, -40, 1, -80),
+		Position = UDim2.fromOffset(20, 70),
+		BackgroundTransparency = 1,
+		ZIndex = 11,
+		Parent = store,
+	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local function storeRow(order: number, title: string, desc: string, buttonText: string, color: Color3, onClick)
+		local row = Ui.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 76),
+			BackgroundColor3 = C.panelLight,
+			LayoutOrder = order,
+			ZIndex = 11,
+			Parent = storeList,
+		}, { Ui.corner(12) })
+		Ui.label({
+			Size = UDim2.new(0.62, 0, 0, 34),
+			Position = UDim2.fromOffset(16, 6),
+			Text = title,
+			TextSize = 26,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 12,
+			Parent = row,
+		})
+		Ui.label({
+			Size = UDim2.new(0.62, 0, 0, 26),
+			Position = UDim2.fromOffset(16, 42),
+			Text = desc,
+			TextSize = 18,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 12,
+			Parent = row,
+		})
+		Ui.button({
+			Size = UDim2.new(0.32, 0, 0, 58),
+			Position = UDim2.new(0.66, 0, 0, 9),
+			Text = buttonText,
+			TextSize = 24,
+			BackgroundColor3 = color,
+			ZIndex = 12,
+			Parent = row,
+		}, onClick)
+	end
+	local function renderStore()
+		for _, child in storeList:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		for i, pass in Config.Monetization.passes do
+			local owned = player:GetAttribute("Pass_" .. pass.key) == true
+			local live = pass.id ~= 0
+			storeRow(
+				i,
+				`⭐ {pass.name}`,
+				pass.desc,
+				if owned then "OWNED" elseif live then "R$ BUY" else "Coming soon",
+				if owned then C.panel elseif live then C.good else C.panel,
+				function()
+					if live and not owned then
+						MarketplaceService:PromptGamePassPurchase(player, pass.id)
+					end
+				end
+			)
+		end
+		for i, product in Config.Monetization.products do
+			local live = product.id ~= 0
+			storeRow(
+				10 + i,
+				`◆ {product.name}`,
+				"Spend them on ships, upgrades and trails",
+				if live then "R$ BUY" else "Coming soon",
+				if live then C.gold else C.panel,
+				function()
+					if live then
+						MarketplaceService:PromptProductPurchase(player, product.id)
+					end
+				end
+			)
+		end
+	end
+	Ui.button({
+		Name = "StoreButton",
+		Size = UDim2.fromOffset(200, 60),
+		Position = UDim2.new(1, -216, 0, 70),
+		Text = "🛒 STORE",
+		TextSize = 26,
+		BackgroundColor3 = C.good,
+		Parent = menu,
+	}, function()
+		menu.Visible = false
+		store.Visible = true
+		renderStore()
+	end)
+
+	------------------------------------------------------------------ music
+	local function music(id: string): Sound
+		local sound = Instance.new("Sound")
+		sound.SoundId = Config.Sounds[id]
+		sound.Looped = true
+		sound.Volume = 0.35
+		sound.Parent = gui
+		return sound
+	end
+	local menuMusic, runMusic = music("musicMenu"), music("musicRun")
+	menuMusic:Play()
+	UiController.Music = function(running: boolean)
+		if running then
+			menuMusic:Pause()
+			runMusic.TimePosition = 0
+			runMusic:Play()
+		else
+			runMusic:Stop()
+			menuMusic:Resume()
+		end
+	end
 
 	------------------------------------------------------------------ daily reward popup
 	local function showDaily()
