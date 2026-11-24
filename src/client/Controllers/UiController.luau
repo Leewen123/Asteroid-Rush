@@ -35,7 +35,7 @@ function UiController:Start()
 		Position = UDim2.fromScale(0, 0.12),
 		Text = Config.GameName,
 		TextSize = 72,
-		Font = Enum.Font.GothamBlack,
+		Font = Ui.Fonts.title,
 		TextColor3 = C.gold,
 		TextStrokeTransparency = 0.3,
 		Parent = menu,
@@ -114,7 +114,7 @@ function UiController:Start()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			TextSize = 15,
 			TextWrapped = true,
-			Font = Enum.Font.GothamMedium,
+			Font = Ui.Fonts.body,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			LayoutOrder = i,
 			Parent = missionsPanel,
@@ -192,7 +192,7 @@ function UiController:Start()
 		for id, button in modeButtons do
 			local m = Config.mode(id)
 			button.BackgroundColor3 = if id == selectedMode then m.color else C.panelLight
-			button.TextColor3 = if id == selectedMode then Color3.fromRGB(15, 15, 25) else C.text
+			button.TextColor3 = Color3.new(1, 1, 1)
 		end
 		modeHint.Text = `Speed x{mode.speed} · Asteroids x{mode.rocks} · Credits x{mode.credits}`
 		stats.Text = `{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 {mode.name} best {Format.number(
@@ -245,7 +245,21 @@ function UiController:Start()
 		Parent = hangar,
 	}, { Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12) }) })
 
+	local previews = {}
+	RunService.RenderStepped:Connect(function()
+		if not hangar.Visible then
+			return
+		end
+		local spin = CFrame.Angles(0.15, os.clock() * 0.8, 0)
+		for _, model in previews do
+			if model.Parent then
+				FlightController.placeShip(model, spin)
+			end
+		end
+	end)
+
 	local function renderHangar()
+		table.clear(previews)
 		for _, child in list:GetChildren() do
 			if child:IsA("Frame") then
 				child:Destroy()
@@ -260,28 +274,38 @@ function UiController:Start()
 				LayoutOrder = order,
 				Parent = list,
 			}, { Ui.corner(12) })
-			-- preview swatch
-			Ui.new("Frame", {
-				Size = UDim2.new(1, -20, 0, 70),
-				Position = UDim2.fromOffset(10, 10),
-				BackgroundColor3 = def.color,
+			-- spinning 3D preview of the ship
+			local viewport = Ui.new("ViewportFrame", {
+				Size = UDim2.new(1, -20, 0, 150),
+				Position = UDim2.fromOffset(10, 8),
+				BackgroundColor3 = Color3.fromRGB(8, 10, 22),
+				Ambient = Color3.fromRGB(170, 170, 190),
+				LightColor = Color3.new(1, 1, 1),
+				LightDirection = Vector3.new(-1, -1, -1),
 				Parent = card,
-			}, { Ui.corner(8), Ui.new("UIStroke", { Color = def.glow, Thickness = 3 }) })
+			}, { Ui.corner(8), Ui.new("UIStroke", { Color = def.glow, Thickness = 2 }) })
+			local previewCam = Instance.new("Camera")
+			previewCam.FieldOfView = 40
+			previewCam.CFrame = CFrame.lookAt(Vector3.new(0, 4, 10), Vector3.new(0, 0, 0))
+			previewCam.Parent = viewport
+			viewport.CurrentCamera = previewCam
+			local model = FlightController.buildShip(def, viewport)
+			table.insert(previews, model)
 			Ui.label({
 				Size = UDim2.new(1, 0, 0, 30),
-				Position = UDim2.fromOffset(0, 86),
+				Position = UDim2.fromOffset(0, 162),
 				Text = def.name,
 				TextSize = 24,
 				Parent = card,
 			})
 			Ui.label({
 				Size = UDim2.new(1, -20, 0, 150),
-				Position = UDim2.fromOffset(10, 118),
+				Position = UDim2.fromOffset(10, 194),
 				Text = `Top speed  {def.maxSpeed}\nAcceleration  {def.accel}\nHandling  {def.handling}\nShields  {def.shields}`,
 				TextSize = 17,
 				TextColor3 = C.muted,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				Font = Enum.Font.GothamMedium,
+				Font = Ui.Fonts.body,
 				Parent = card,
 			})
 			local has = table.find(owned, def.id) ~= nil
@@ -291,7 +315,6 @@ function UiController:Start()
 				Size = UDim2.new(1, -20, 0, 50),
 				Position = UDim2.new(0, 10, 1, -60),
 				BackgroundColor3 = if selected then C.good elseif has then C.accent else C.gold,
-				TextColor3 = if has then Color3.new(1, 1, 1) else Color3.fromRGB(30, 25, 10),
 				Text = if selected then "SELECTED" elseif has then "SELECT" else Format.credits(def.price),
 				Parent = card,
 			}, function()
@@ -377,7 +400,7 @@ function UiController:Start()
 				)}`,
 				TextSize = 15,
 				TextColor3 = C.muted,
-				Font = Enum.Font.GothamMedium,
+				Font = Ui.Fonts.body,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = row,
 			})
@@ -387,7 +410,6 @@ function UiController:Start()
 				Size = UDim2.new(0.32, 0, 0, 50),
 				Position = UDim2.new(0.66, 0, 0, 12),
 				BackgroundColor3 = if maxed then C.panel else C.gold,
-				TextColor3 = if maxed then C.muted else Color3.fromRGB(30, 25, 10),
 				Text = if maxed then "MAX" else Format.credits(Config.upgradePrice(def, level)),
 				Parent = row,
 			}, function()
@@ -417,7 +439,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 60),
 		Position = UDim2.fromOffset(0, 20),
 		TextSize = 52,
-		Font = Enum.Font.GothamBlack,
+		Font = Ui.Fonts.title,
 		TextStrokeTransparency = 0.3,
 		Parent = hud,
 	})
@@ -430,10 +452,11 @@ function UiController:Start()
 		Parent = hud,
 	})
 	local popup = Ui.label({
+		Text = "",
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromScale(0, 0.3),
 		TextSize = 40,
-		Font = Enum.Font.GothamBlack,
+		Font = Ui.Fonts.title,
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 		Parent = hud,
@@ -450,13 +473,15 @@ function UiController:Start()
 		popup.Text = text
 		popup.TextColor3 = color
 		popup.TextTransparency = 0
-		popup.TextStrokeTransparency = 0.3
+		local outline = popup:FindFirstChildOfClass("UIStroke")
+		outline.Transparency = 0
 		if popupTween then
 			popupTween:Cancel()
 		end
-		popupTween =
-			TweenService:Create(popup, TweenInfo.new(0.9), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		-- fade the text and its outline together
+		popupTween = TweenService:Create(popup, TweenInfo.new(0.9), { TextTransparency = 1 })
 		popupTween:Play()
+		TweenService:Create(outline, TweenInfo.new(0.9), { Transparency = 1 }):Play()
 	end)
 
 	-- "SPACE to skip" while the slow-motion crash plays
@@ -497,7 +522,7 @@ function UiController:Start()
 		Size = UDim2.new(1, -40, 0, 150),
 		Position = UDim2.fromOffset(20, 64),
 		TextSize = 20,
-		Font = Enum.Font.GothamMedium,
+		Font = Ui.Fonts.body,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = results,
 	})
@@ -554,8 +579,15 @@ function UiController:Start()
 		FlightController:Run(shipId, UiController.Mode())
 	end
 
+	-- popular-game look for the windows
+	Ui.stylePanel(hangar, C.accent)
+	Ui.stylePanel(upgrades, C.gold)
+	Ui.stylePanel(results, C.danger)
+	Ui.stylePanel(missionsPanel, C.gold)
+
 	------------------------------------------------------------------ toasts
 	local toast = Ui.label({
+		Text = "",
 		Size = UDim2.new(1, 0, 0, 34),
 		Position = UDim2.new(0, 0, 1, -90),
 		TextSize = 22,
@@ -567,8 +599,10 @@ function UiController:Start()
 		toast.Text = text
 		toast.TextColor3 = color or C.text
 		toast.TextTransparency = 0
-		toast.TextStrokeTransparency = 0.4
-		TweenService:Create(toast, TweenInfo.new(2.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		local outline = toast:FindFirstChildOfClass("UIStroke")
+		outline.Transparency = 0
+		TweenService:Create(toast, TweenInfo.new(2.5), { TextTransparency = 1 }):Play()
+		TweenService:Create(outline, TweenInfo.new(2.5), { Transparency = 1 }):Play()
 	end
 end
 

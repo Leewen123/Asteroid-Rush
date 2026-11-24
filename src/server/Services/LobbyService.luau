@@ -53,26 +53,6 @@ function LobbyService:Start()
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = folder
-	-- Sign
-	local sign = part({
-		Name = "Sign",
-		Size = Vector3.new(40, 10, 1),
-		Position = Vector3.new(0, 14, -30),
-		Color = Color3.fromRGB(15, 15, 25),
-		Parent = folder,
-	})
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = "ASTEROID RUSH"
-	label.Font = Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(255, 200, 90)
-	label.Parent = gui
-	gui.Parent = sign
 	folder.Parent = workspace
 
 	-- Night sky with stars

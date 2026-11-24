@@ -22,6 +22,16 @@ FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slo
 
 local running = false
 
+-- One-shot / looping sounds (Config.Sounds), created inside `parent`
+local function sound(id: string, parent: Instance, volume: number, looped: boolean?): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = Config.Sounds[id]
+	s.Volume = volume
+	s.Looped = looped == true
+	s.Parent = parent
+	return s
+end
+
 local function part(props): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -58,19 +68,115 @@ function FlightController.buildShip(def, parent: Instance): Model
 		p:SetAttribute("Offset", offset)
 		return p
 	end
-	local body = add("Body", Vector3.new(1.6, 1, 5), CFrame.new(), def.color, Enum.Material.Metal)
-	add("Nose", Vector3.new(1, 0.8, 2), CFrame.new(0, 0, -3.2), def.color, Enum.Material.Metal)
-	add(
-		"Cockpit",
-		Vector3.new(1, 0.6, 1.6),
-		CFrame.new(0, 0.6, -0.8),
-		Color3.fromRGB(60, 140, 220),
-		Enum.Material.Glass
-	)
-	add("WingL", Vector3.new(3.2, 0.2, 2.2), CFrame.new(-2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(-8)), def.color)
-	add("WingR", Vector3.new(3.2, 0.2, 2.2), CFrame.new(2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(8)), def.color)
-	add("Fin", Vector3.new(0.2, 1.2, 1.4), CFrame.new(0, 0.9, 1.8), def.color)
-	local engine = add("Engine", Vector3.new(1.2, 0.8, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+	-- Each ship has its own silhouette (nose toward -Z)
+	local glass = Color3.fromRGB(60, 140, 220)
+	local dark = def.color:Lerp(Color3.new(0, 0, 0), 0.4)
+	local body, engine
+	if def.id == "Dart" then
+		-- long and slim, small swept wings
+		body = add("Body", Vector3.new(1.1, 0.8, 6), CFrame.new(), def.color, Enum.Material.Metal)
+		add("Nose", Vector3.new(0.7, 0.6, 2.6), CFrame.new(0, 0, -4.2), def.color, Enum.Material.Metal)
+		add("Cockpit", Vector3.new(0.8, 0.5, 1.8), CFrame.new(0, 0.55, -1.4), glass, Enum.Material.Glass)
+		add(
+			"WingL",
+			Vector3.new(2.4, 0.15, 1.6),
+			CFrame.new(-1.5, 0, 1.6) * CFrame.Angles(0, math.rad(-25), 0),
+			def.color
+		)
+		add(
+			"WingR",
+			Vector3.new(2.4, 0.15, 1.6),
+			CFrame.new(1.5, 0, 1.6) * CFrame.Angles(0, math.rad(25), 0),
+			def.color
+		)
+		add("Fin", Vector3.new(0.15, 1.1, 1.6), CFrame.new(0, 0.8, 2.4), dark)
+		engine = add("Engine", Vector3.new(0.8, 0.6, 0.4), CFrame.new(0, 0, 3.1), def.glow, Enum.Material.Neon)
+	elseif def.id == "Viper" then
+		-- forward-swept wings and twin fins
+		body = add("Body", Vector3.new(1.5, 0.9, 5), CFrame.new(), def.color, Enum.Material.Metal)
+		add("Nose", Vector3.new(0.9, 0.7, 2.2), CFrame.new(0, -0.05, -3.4), def.color, Enum.Material.Metal)
+		add("Cockpit", Vector3.new(1, 0.6, 1.6), CFrame.new(0, 0.55, -0.9), glass, Enum.Material.Glass)
+		add(
+			"WingL",
+			Vector3.new(3.4, 0.2, 1.8),
+			CFrame.new(-2.1, -0.1, 0.4) * CFrame.Angles(0, math.rad(20), 0),
+			def.color
+		)
+		add(
+			"WingR",
+			Vector3.new(3.4, 0.2, 1.8),
+			CFrame.new(2.1, -0.1, 0.4) * CFrame.Angles(0, math.rad(-20), 0),
+			def.color
+		)
+		add("Fin", Vector3.new(0.15, 1.2, 1.4), CFrame.new(-0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(15)), dark)
+		add("Fin2", Vector3.new(0.15, 1.2, 1.4), CFrame.new(0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(-15)), dark)
+		engine = add("Engine", Vector3.new(1.2, 0.7, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+	elseif def.id == "Phantom" then
+		-- flat stealth delta
+		body = add("Body", Vector3.new(1.8, 0.6, 5), CFrame.new(), def.color, Enum.Material.Metal)
+		add("Nose", Vector3.new(1.2, 0.4, 2.4), CFrame.new(0, 0, -3.6), def.color, Enum.Material.Metal)
+		add(
+			"Cockpit",
+			Vector3.new(0.9, 0.35, 1.4),
+			CFrame.new(0, 0.45, -1.2),
+			Color3.fromRGB(120, 60, 200),
+			Enum.Material.Glass
+		)
+		add(
+			"WingL",
+			Vector3.new(3.8, 0.15, 3.6),
+			CFrame.new(-2.3, 0, 1) * CFrame.Angles(0, math.rad(-35), 0),
+			def.color
+		)
+		add("WingR", Vector3.new(3.8, 0.15, 3.6), CFrame.new(2.3, 0, 1) * CFrame.Angles(0, math.rad(35), 0), def.color)
+		add(
+			"StripeL",
+			Vector3.new(3, 0.17, 0.2),
+			CFrame.new(-2.3, 0, 2.2) * CFrame.Angles(0, math.rad(-35), 0),
+			def.glow,
+			Enum.Material.Neon
+		)
+		add(
+			"StripeR",
+			Vector3.new(3, 0.17, 0.2),
+			CFrame.new(2.3, 0, 2.2) * CFrame.Angles(0, math.rad(35), 0),
+			def.glow,
+			Enum.Material.Neon
+		)
+		engine = add("Engine", Vector3.new(1.4, 0.4, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+	elseif def.id == "Nova" then
+		-- heavy cruiser: wide body, side pods with twin engines
+		body = add("Body", Vector3.new(2, 1.2, 5.5), CFrame.new(), def.color, Enum.Material.Metal)
+		add("Nose", Vector3.new(1.4, 1, 2.2), CFrame.new(0, 0, -3.8), def.color, Enum.Material.Metal)
+		add("Cockpit", Vector3.new(1.2, 0.7, 1.8), CFrame.new(0, 0.8, -1), glass, Enum.Material.Glass)
+		add("WingL", Vector3.new(2.6, 0.25, 2.4), CFrame.new(-2.2, 0, 0.6), def.color)
+		add("WingR", Vector3.new(2.6, 0.25, 2.4), CFrame.new(2.2, 0, 0.6), def.color)
+		add("PodL", Vector3.new(1, 1, 4.2), CFrame.new(-3.4, 0, 0.8), dark, Enum.Material.Metal)
+		add("PodR", Vector3.new(1, 1, 4.2), CFrame.new(3.4, 0, 0.8), dark, Enum.Material.Metal)
+		add("Fin", Vector3.new(0.25, 1.4, 1.8), CFrame.new(0, 1.2, 2), dark)
+		engine = add("Engine", Vector3.new(1.4, 0.9, 0.4), CFrame.new(0, 0, 2.9), def.glow, Enum.Material.Neon)
+		add("EngineL", Vector3.new(0.8, 0.8, 0.3), CFrame.new(-3.4, 0, 3), def.glow, Enum.Material.Neon)
+		add("EngineR", Vector3.new(0.8, 0.8, 0.3), CFrame.new(3.4, 0, 3), def.glow, Enum.Material.Neon)
+	else
+		-- Scout: the classic starter
+		body = add("Body", Vector3.new(1.6, 1, 5), CFrame.new(), def.color, Enum.Material.Metal)
+		add("Nose", Vector3.new(1, 0.8, 2), CFrame.new(0, 0, -3.2), def.color, Enum.Material.Metal)
+		add("Cockpit", Vector3.new(1, 0.6, 1.6), CFrame.new(0, 0.6, -0.8), glass, Enum.Material.Glass)
+		add(
+			"WingL",
+			Vector3.new(3.2, 0.2, 2.2),
+			CFrame.new(-2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(-8)),
+			def.color
+		)
+		add(
+			"WingR",
+			Vector3.new(3.2, 0.2, 2.2),
+			CFrame.new(2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(8)),
+			def.color
+		)
+		add("Fin", Vector3.new(0.2, 1.2, 1.4), CFrame.new(0, 0.9, 1.8), def.color)
+		engine = add("Engine", Vector3.new(1.2, 0.8, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+	end
 	local light = Instance.new("PointLight")
 	light.Color = def.glow
 	light.Range = 12
@@ -120,6 +226,14 @@ function FlightController:Run(shipId: string, modeId: string?)
 	folder.Name = "Run"
 	folder.Parent = workspace
 	local ship = FlightController.buildShip(def, folder)
+	local sfx = {
+		engine = sound("engine", folder, 0.35, true),
+		whoosh = sound("whoosh", folder, 0.6),
+		crystal = sound("crystal", folder, 0.5),
+		powerup = sound("powerup", folder, 0.6),
+		boom = sound("boom", folder, 0.9),
+	}
+	sfx.engine:Play()
 
 	-- Freeze the character in the lobby while flying
 	local character = player.Character
@@ -364,6 +478,9 @@ function FlightController:Run(shipId: string, modeId: string?)
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Crashing:Fire(true)
+		sfx.engine:Stop()
+		sfx.boom.PlaybackSpeed = 0.7 -- deeper in slow motion
+		sfx.boom:Play()
 		-- Crash in slow motion: the part the rock hit blows off first (a wing, the nose...), then the
 		-- whole ship explodes. Space skips straight to the results.
 		local center = ship.PrimaryPart.Position
@@ -701,6 +818,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 						then 2
 						else 1)
 					FlightController.Popup:Fire(`CLOSE! x{combo}`, Color3.fromRGB(255, 220, 90))
+					sfx.whoosh.PlaybackSpeed = 0.9 + math.min(combo, 10) * 0.04
+					sfx.whoosh:Play()
 				end
 			end
 		end
@@ -715,6 +834,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 					< (if (active.Magnet or 0) > now then magnetRange else 4)
 			then
 				crystals += 1
+				sfx.crystal:Play()
 				if (active.Double or 0) > now then
 					bonusCredits += R.crystalValue
 				end
@@ -732,6 +852,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
 				active[pu.id] = now + powerupSeconds
 				powerupsTaken += 1
+				sfx.powerup:Play()
 				local info = Config.Powerups[pu.id]
 				FlightController.Popup:Fire(`{info.icon} {info.text}!`, info.color)
 				pu.part:Destroy()
@@ -764,6 +885,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 		-- Camera: behind and above, wider FOV with speed, small shake when fast
 		local t = (speed - def.speed) / math.max(1, def.maxSpeed - def.speed)
 		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
+		sfx.engine.PlaybackSpeed = 0.8 + t * 0.5 + (if boosting then 0.2 else 0)
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
 		camera.CFrame =
 			CFrame.lookAt(shipPos + Vector3.new(-vx * 0.03, 3.2 + shake, 14), shipPos + Vector3.new(0, 1, -30))

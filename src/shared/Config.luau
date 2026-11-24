@@ -122,6 +122,15 @@ function Config.mode(id: string?)
 	return Config.Modes[2]
 end
 
+-- Sound effects (Creator Store ids)
+Config.Sounds = {
+	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed
+	whoosh = "rbxassetid://91984338716669", -- near miss
+	crystal = "rbxassetid://17669542615", -- pickup pop
+	powerup = "rbxassetid://112485797063762", -- level-up chime
+	boom = "rbxassetid://139900006476219", -- large explosion
+}
+
 -- The run happens far above the lobby, flying toward -Z
 Config.Run = {
 	origin = Vector3.new(0, 5000, 0),

@@ -26,3 +26,9 @@
 ## 2026-11-24: Run 5, cinematic crash camera + shattering asteroid (user requests)
 - **Slow-motion camera:** cuts to a side view on the side away from the rock, slightly behind, then orbits the wreck (0.5 rad per crash-second) while pulling back, FOV 60, fading shake; rocks between the camera and the wreck fade out (LocalTransparencyModifier). First version sat on the rock's side (the rock filled the screen), the second ended up behind the ship on head-on hits; now always a side view (screenshot).
 - **The asteroid explodes too:** the rock that hit you breaks into 9 tumbling chunks (animated in slow motion with the ship pieces) with a dust burst; the original rock is removed. Tested: 9 chunks present 1s after impact.
+
+## 2026-11-24: Run 6, popular-game UI style, ship shapes, 3D hangar, sounds
+- **Verified from run 4:** menu + daily missions panel and the Upgrades window (levels, prices, buying) look right.
+- **UI restyle (user: "police" = fonts, and UI like popular Roblox games):** Luckiest Guy for titles/numbers/buttons, Fredoka One for text, thick dark outlines on all text, glossy gradient buttons with dark borders that bounce on hover and squish on click, panels with gradient + bright coloured border. Done centrally in `Ui.luau`. Fixed: fading labels left their outline visible ("Label" ghost), dark text on the selected mode, the in-world sign doubling the title (removed).
+- **Ships:** each has its own silhouette (Scout classic, Dart long and slim, Viper forward-swept with twin fins, Phantom flat stealth delta with neon stripes, Nova heavy cruiser with side pods and 3 engines). Hangar cards show a large spinning 3D preview (ViewportFrame). Screenshot.
+- **Sounds:** looping engine hum whose pitch rises with speed and boost, whoosh on near misses (higher with the combo), pop on crystals, chime on power-ups, deep explosion in the slow-mo crash. All 5 ids preload Success.
