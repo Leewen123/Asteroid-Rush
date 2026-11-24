@@ -670,6 +670,9 @@ function UiController:Start()
 				)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
 					result.earned
 				)}   ·   +{result.xp} XP`
+			for _, name in result.achievements or {} do
+				resultText.Text ..= `\n🏆 {name}`
+			end
 			if #result.levelsGained > 0 then
 				resultText.Text ..= `\n⭐ LEVEL UP! Level {result.level}`
 				UiController:Toast(`⭐ LEVEL {result.level}!`, C.gold)
@@ -933,6 +936,116 @@ function UiController:Start()
 		renderStore()
 	end)
 
+	------------------------------------------------------------------ achievements
+	local trophies = Ui.new("Frame", {
+		Name = "Achievements",
+		Size = UDim2.fromOffset(900, 640),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 10,
+		Parent = gui,
+	}, { Ui.corner(16) })
+	Ui.stylePanel(trophies, C.gold)
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.fromOffset(0, 8),
+		Text = "🏆 ACHIEVEMENTS",
+		TextSize = 44,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.gold,
+		ZIndex = 11,
+		Parent = trophies,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -62, 0, 12),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		ZIndex = 11,
+		Parent = trophies,
+	}, function()
+		trophies.Visible = false
+		menu.Visible = true
+	end)
+	local trophyGrid = Ui.new("Frame", {
+		Size = UDim2.new(1, -40, 1, -84),
+		Position = UDim2.fromOffset(20, 72),
+		BackgroundTransparency = 1,
+		ZIndex = 11,
+		Parent = trophies,
+	}, {
+		Ui.new("UIGridLayout", {
+			CellSize = UDim2.new(0.5, -6, 0, 84),
+			CellPadding = UDim2.fromOffset(12, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local function renderTrophies()
+		for _, child in trophyGrid:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		local ok, achievements = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Achievements") or "[]")
+		achievements = if ok then achievements else {}
+		for i, a in achievements do
+			local tile = Ui.new("Frame", {
+				BackgroundColor3 = if a.done then Color3.fromRGB(40, 90, 55) else C.panelLight,
+				LayoutOrder = i,
+				ZIndex = 11,
+				Parent = trophyGrid,
+			}, { Ui.corner(10) })
+			Ui.label({
+				Size = UDim2.new(1, -20, 0, 30),
+				Position = UDim2.fromOffset(12, 4),
+				Text = (if a.done then "✅ " else "🏆 ") .. a.name,
+				TextSize = 24,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = if a.done then C.good else C.text,
+				ZIndex = 12,
+				Parent = tile,
+			})
+			Ui.label({
+				Size = UDim2.new(1, -20, 0, 22),
+				Position = UDim2.fromOffset(12, 34),
+				Text = `{a.desc}  ·  {Format.credits(a.reward)}`,
+				TextSize = 17,
+				TextColor3 = C.muted,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = 12,
+				Parent = tile,
+			})
+			local bar = Ui.new("Frame", {
+				Size = UDim2.new(1, -24, 0, 10),
+				Position = UDim2.fromOffset(12, 64),
+				BackgroundColor3 = C.panel,
+				ZIndex = 12,
+				Parent = tile,
+			}, { Ui.corner(5) })
+			Ui.new("Frame", {
+				Size = UDim2.fromScale(math.clamp(a.progress / a.target, 0, 1), 1),
+				BackgroundColor3 = if a.done then C.good else C.gold,
+				ZIndex = 13,
+				Parent = bar,
+			}, { Ui.corner(5) })
+		end
+	end
+	Ui.button({
+		Name = "AchievementsButton",
+		Size = UDim2.fromOffset(200, 60),
+		Position = UDim2.new(1, -216, 0, 140),
+		Text = "🏆 TROPHIES",
+		TextSize = 24,
+		BackgroundColor3 = C.gold,
+		Parent = menu,
+	}, function()
+		menu.Visible = false
+		trophies.Visible = true
+		renderTrophies()
+	end)
+
 	------------------------------------------------------------------ music
 	local function music(id: string): Sound
 		local sound = Instance.new("Sound")
@@ -956,11 +1069,14 @@ function UiController:Start()
 	end
 
 	------------------------------------------------------------------ daily reward popup
+	local shownClaim = nil -- show each day's claim only once
 	local function showDaily()
-		local ok, claim = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("DailyClaim") or "")
-		if not ok or typeof(claim) ~= "table" then
+		local raw = player:GetAttribute("DailyClaim") or ""
+		local ok, claim = pcall(HttpService.JSONDecode, HttpService, raw)
+		if not ok or typeof(claim) ~= "table" or raw == shownClaim then
 			return
 		end
+		shownClaim = raw
 		local old = gui:FindFirstChild("Daily")
 		if old then
 			old:Destroy()

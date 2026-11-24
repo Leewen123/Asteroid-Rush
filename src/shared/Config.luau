@@ -210,6 +210,85 @@ Config.Monetization = {
 	},
 }
 
+-- Achievements: stat (from the profile's lifetime stats) must reach target; paid once
+Config.Achievements = {
+	{
+		id = "FirstFlight",
+		name = "First Flight",
+		stat = "runs",
+		target = 1,
+		reward = 100,
+		desc = "Play your first run",
+	},
+	{
+		id = "Kilometer",
+		name = "Kilometer",
+		stat = "bestDistance",
+		target = 1000,
+		reward = 300,
+		desc = "Fly 1,000 m in one run",
+	},
+	{
+		id = "DeepSpace",
+		name = "Deep Space",
+		stat = "bestDistance",
+		target = 5000,
+		reward = 2000,
+		desc = "Fly 5,000 m in one run",
+	},
+	{
+		id = "Marathon",
+		name = "Marathon",
+		stat = "totalDistance",
+		target = 25000,
+		reward = 1000,
+		desc = "Fly 25,000 m in total",
+	},
+	{
+		id = "CrystalHunter",
+		name = "Crystal Hunter",
+		stat = "totalCrystals",
+		target = 100,
+		reward = 500,
+		desc = "Collect 100 crystals",
+	},
+	{
+		id = "ComboKing",
+		name = "Combo King",
+		stat = "bestCombo",
+		target = 15,
+		reward = 800,
+		desc = "Reach a x15 combo",
+	},
+	{ id = "ComboGod", name = "Combo God", stat = "bestCombo", target = 40, reward = 3000, desc = "Reach a x40 combo" },
+	{
+		id = "PowerPlayer",
+		name = "Power Player",
+		stat = "totalPowerups",
+		target = 25,
+		reward = 600,
+		desc = "Grab 25 power-ups",
+	},
+	{
+		id = "HardcoreHero",
+		name = "Hardcore Hero",
+		stat = "bestHardcore",
+		target = 2000,
+		reward = 2500,
+		desc = "Fly 2,000 m in HARDCORE",
+	},
+	{ id = "Collector", name = "Collector", stat = "shipsOwned", target = 3, reward = 1500, desc = "Own 3 ships" },
+	{
+		id = "FleetAdmiral",
+		name = "Fleet Admiral",
+		stat = "shipsOwned",
+		target = 5,
+		reward = 10000,
+		desc = "Own every ship",
+	},
+	{ id = "Veteran", name = "Veteran", stat = "runs", target = 50, reward = 2000, desc = "Play 50 runs" },
+}
+
 -- Sound effects (Creator Store ids)
 Config.Sounds = {
 	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed
@@ -231,6 +310,7 @@ Config.Run = {
 	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)
 	cellsY = 2,
 	launchZone = 120, -- no rocks in the first studs of a run
+	rampLength = 600, -- asteroid density ramps up from 40% over this distance
 	spinChance = 0.3, -- share of rocks that rotate
 	cometChance = 0.06, -- per cell (x area share), after cometFrom studs: rocks crossing your path
 	cometFrom = 600,

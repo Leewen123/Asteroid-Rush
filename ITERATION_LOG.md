@@ -62,3 +62,9 @@
 - **Black holes** (after 1,500 m): black core (deadly, counts as a rock) with a spinning neon accretion disc and purple glow; within 45 studs (sideways and in depth) they pull the ship toward the core (up to 70 studs/s near it).
 - **Laser gates** (after 1,000 m): a red beam across a cell between two posts, blinking with a 1.6s cycle (on half the time, random phase per gate). Crossing a lit beam = crash (shield / bubble protect); slipping through while it's off near the beam pays "TIMED IT!" +10 credits. Beam thickened to 1.4 studs after the first screenshot (too thin to read).
 - **Tested** (Head Start 3 → start at 1,200 m): 8 gates in range with 3 lit at that instant (blinking works), 2 black holes. Not yet seen up close: the black hole pull, a "TIMED IT!" pass.
+
+## 2026-11-24: Run 13, gentler start + achievements
+- **Self-review:** my test runs (mouse centred, no dodging) crashed at 150-300 m: the field was at full density from the start. Popular runners ease players in → density now ramps from 40% to 100% over the first 600 m (`rampLength`). Next idle test run reached 636 m.
+- **Achievements** (🏆 TROPHIES button on the menu): 12 goals with credit rewards (First Flight, Kilometer, Deep Space 5 km, Marathon 25 km total, Crystal Hunter, Combo King x15, Combo God x40, Power Player, Hardcore Hero, Collector, Fleet Admiral, Veteran). Lifetime stats in `profile.life`; paid once (`profile.ach`), listed on the results screen ("🏆 First Flight (+◆100)"), window with ✅ and progress bars.
+- **Tested:** run 636 m → results showed "🏆 First Flight (+◆100)"; trophies window screenshot (First Flight done, Kilometer bar at ~64%).
+- Daily popup: guard so the same claim is shown only once (the double popup in the test was my script closing it before the claim existed).

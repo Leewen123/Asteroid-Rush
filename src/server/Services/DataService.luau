@@ -28,6 +28,8 @@ local function default()
 		level = 1,
 		xp = 0,
 		daily = { day = 0, streak = 0 },
+		ach = {}, -- [achievementId] = true
+		life = { totalDistance = 0, totalCrystals = 0, bestCombo = 0, totalPowerups = 0, bestHardcore = 0 },
 		trail = "Default",
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}

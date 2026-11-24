@@ -335,7 +335,9 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 		local cellRng = Random.new(bit32.bxor(runSeed, cx * 73856093, cy * 19349663, cz * 83492791))
 		local zone = Config.Zones[zoneFor(rowZ)]
-		local perRow = math.min(R.maxRocks, (R.baseRocks + rowZ / 1000 * R.rocksPerKm) * mode.rocks)
+		-- gentle start: density ramps from 40% to 100% over the first rampLength studs
+		local ramp = 0.4 + 0.6 * math.clamp(rowZ / R.rampLength, 0, 1)
+		local perRow = math.min(R.maxRocks, (R.baseRocks + rowZ / 1000 * R.rocksPerKm) * mode.rocks) * ramp
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
 		for _ = 1, count do

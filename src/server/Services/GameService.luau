@@ -42,6 +42,16 @@ function GameService:_endRun(player: Player, result)
 	profile.credits += earned
 	profile.crystals += crystals
 	profile.runs += 1
+	-- lifetime stats (achievements)
+	local life = profile.life
+	life.totalDistance += distance
+	life.totalCrystals += crystals
+	life.bestCombo =
+		math.max(life.bestCombo, math.clamp(math.floor(tonumber(result.bestCombo) or 0), 0, math.floor(distance / 4)))
+	life.totalPowerups += math.clamp(math.floor(tonumber(result.powerups) or 0), 0, math.floor(distance / 300) + 1)
+	if mode.id == "Hardcore" then
+		life.bestHardcore = math.max(life.bestHardcore, distance)
+	end
 	-- daily missions
 	local missionCredits = self:_progressMissions(player, profile, {
 		distance = distance,
@@ -76,9 +86,11 @@ function GameService:_endRun(player: Player, result)
 		profile.bests[mode.id] = best
 		profile.best = math.max(profile.best, best)
 	end
+	local achievementsReached = self:_achievements(player, profile)
 	data:Sync(player)
 	return true,
 		{
+			achievements = achievementsReached,
 			earned = earned,
 			distance = math.floor(distance),
 			best = best,
@@ -163,6 +175,49 @@ function GameService:_daily(player: Player, profile)
 	)
 end
 
+-- Lifetime stat value for an achievement
+local function achStat(profile, stat: string): number
+	if stat == "runs" then
+		return profile.runs
+	elseif stat == "bestDistance" then
+		return profile.best
+	elseif stat == "shipsOwned" then
+		local n = 0
+		for _ in profile.ships do
+			n += 1
+		end
+		return n
+	end
+	return profile.life[stat] or 0
+end
+
+-- Pay newly reached achievements; publish the list (JSON) for the trophy window. Returns names.
+function GameService:_achievements(player: Player, profile): { string }
+	local reached = {}
+	local view = {}
+	for _, def in Config.Achievements do
+		local value = achStat(profile, def.stat)
+		if not profile.ach[def.id] and value >= def.target then
+			profile.ach[def.id] = true
+			profile.credits += def.reward
+			table.insert(reached, `{def.name} (+{Format.credits(def.reward)})`)
+		end
+		table.insert(view, {
+			name = def.name,
+			desc = def.desc,
+			reward = def.reward,
+			done = profile.ach[def.id] == true,
+			progress = math.min(value, def.target),
+			target = def.target,
+		})
+	end
+	player:SetAttribute("Achievements", HttpService:JSONEncode(view))
+	if #reached > 0 then
+		self.services.DataService:Sync(player)
+	end
+	return reached
+end
+
 function GameService:_upgrade(player: Player, id: string)
 	local data = self.services.DataService
 	local profile = data:Get(player)
@@ -206,6 +261,7 @@ function GameService:_buy(player: Player, id: string)
 	end
 	profile.credits -= ship.price
 	profile.ships[id] = true
+	self:_achievements(player, profile)
 	profile.ship = id
 	data:Sync(player)
 	return true, `Bought the {ship.name}!`
@@ -280,6 +336,9 @@ function GameService:Start()
 				if profile then
 					self:_missions(player, profile)
 					self:_daily(player, profile)
+					if not player:GetAttribute("Achievements") then
+						self:_achievements(player, profile)
+					end
 				end
 			end
 			task.wait(5)
