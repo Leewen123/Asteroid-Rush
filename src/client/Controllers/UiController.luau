@@ -697,6 +697,108 @@ function UiController:Start()
 	Ui.stylePanel(results, C.danger)
 	Ui.stylePanel(missionsPanel, C.gold)
 
+	------------------------------------------------------------------ revive offer
+	local revive = Ui.new("Frame", {
+		Name = "Revive",
+		Size = UDim2.fromOffset(420, 230),
+		Position = UDim2.fromScale(0.5, 0.45),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 15,
+		Parent = gui,
+	}, { Ui.corner(16) })
+	Ui.stylePanel(revive, C.good)
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.fromOffset(0, 10),
+		Text = "CONTINUE?",
+		TextSize = 40,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.good,
+		ZIndex = 16,
+		Parent = revive,
+	})
+	local reviveBarBack = Ui.new("Frame", {
+		Size = UDim2.new(1, -40, 0, 12),
+		Position = UDim2.fromOffset(20, 70),
+		BackgroundColor3 = C.panelLight,
+		ZIndex = 16,
+		Parent = revive,
+	}, { Ui.corner(6) })
+	local reviveBar = Ui.new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.good,
+		ZIndex = 17,
+		Parent = reviveBarBack,
+	}, { Ui.corner(6) })
+	local reviveCost = 0
+	local reviveDecided = false
+	local function decide(accept: boolean)
+		if reviveDecided then
+			return
+		end
+		reviveDecided = true
+		if accept then
+			local ok, message = Remotes.Request:InvokeServer("Revive", reviveCost)
+			if not ok then
+				UiController:Toast(message, C.danger)
+			end
+			accept = ok
+		end
+		revive.Visible = false
+		FlightController:AnswerRevive(accept)
+	end
+	local reviveYes = Ui.button({
+		Name = "Yes",
+		Size = UDim2.fromOffset(230, 64),
+		Position = UDim2.fromOffset(20, 100),
+		BackgroundColor3 = C.good,
+		Text = "",
+		ZIndex = 16,
+		Parent = revive,
+	}, function()
+		decide(true)
+	end)
+	Ui.button({
+		Name = "No",
+		Size = UDim2.fromOffset(130, 64),
+		Position = UDim2.new(1, -150, 0, 100),
+		BackgroundColor3 = C.panelLight,
+		Text = "NO",
+		ZIndex = 16,
+		Parent = revive,
+	}, function()
+		decide(false)
+	end)
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.new(0, 0, 1, -44),
+		Text = "Keep your distance, crystals and combo bonus!",
+		TextSize = 16,
+		TextColor3 = C.muted,
+		ZIndex = 16,
+		Parent = revive,
+	})
+	FlightController.ReviveOffer.Event:Connect(function(cost)
+		reviveCost = cost
+		reviveDecided = false
+		local credits = player:GetAttribute("Credits") or 0
+		reviveYes.Text = `▶ ◆{Format.number(cost)}`
+		reviveYes.BackgroundColor3 = if credits >= cost then C.good else C.panelLight
+		revive.Visible = true
+		reviveBar.Size = UDim2.fromScale(1, 1)
+		local seconds = Config.Run.reviveSeconds
+		TweenService
+			:Create(reviveBar, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+			:Play()
+		task.delay(seconds, function()
+			if revive.Visible then
+				decide(false)
+			end
+		end)
+	end)
+
 	------------------------------------------------------------------ daily reward popup
 	local function showDaily()
 		local ok, claim = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("DailyClaim") or "")

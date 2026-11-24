@@ -19,6 +19,13 @@ FlightController.Changed = Instance.new("BindableEvent")
 FlightController.Ended = Instance.new("BindableEvent")
 FlightController.Popup = Instance.new("BindableEvent") -- (text, color)
 FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slow-motion crash plays)
+FlightController.ReviveOffer = Instance.new("BindableEvent") -- (cost) after a crash, once per run
+
+local reviveAnswer: boolean? = nil
+-- The UI answers the revive offer (true = paid and continue)
+function FlightController:AnswerRevive(accepted: boolean)
+	reviveAnswer = accepted
+end
 
 local running = false
 
@@ -557,6 +564,9 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 	end
 
+	local step -- the per-frame function (defined below, rebound after a revive)
+	local revived = false
+
 	local function finish(hitRock)
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
@@ -767,6 +777,47 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 		skipConn:Disconnect()
 		FlightController.Crashing:Fire(false)
+
+		-- Second chance (once per run): pay to keep flying from here
+		if not revived then
+			reviveAnswer = nil
+			FlightController.ReviveOffer:Fire(math.floor(R.reviveBase + z * R.revivePerStud))
+			local waitUntil = os.clock() + R.reviveSeconds + 1
+			while reviveAnswer == nil and os.clock() < waitUntil do
+				task.wait(0.05)
+			end
+			if reviveAnswer then
+				revived = true
+				-- clear the wreck, rebuild the ship, clear rocks right around it, brief invulnerability
+				for _, child in folder:GetChildren() do
+					if child.Name == "Fireball" or child.Name == "RockChunk" or child.Name == "DustBurst" then
+						child:Destroy()
+					end
+				end
+				ship:Destroy()
+				ship = FlightController.buildShip(def, folder)
+				for _, rock in rocks do
+					if
+						not rock.dead
+						and rock.z > z - 10
+						and rock.z < z + R.reviveClear
+						and Vector2.new(rock.x - x, rock.y - y).Magnitude < R.reviveClear * 0.4
+					then
+						kill(rock)
+						rock.dead = true
+					end
+				end
+				vx, vy = 0, 0
+				combo = 0
+				invulnerableUntil = os.clock() + R.reviveInvulnerable
+				camera.FieldOfView = 70
+				sfx.engine:Play()
+				running = true
+				RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, step)
+				FlightController.Popup:Fire("REVIVED!", Color3.fromRGB(90, 220, 130))
+				return
+			end
+		end
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		camera.CameraType = Enum.CameraType.Custom
@@ -784,7 +835,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 		})
 	end
 
-	RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	step = function(dt)
 		dt = math.min(dt, 1 / 20)
 		speed = math.min(def.maxSpeed, speed + def.accel * dt)
 		local boosting = UserInputService:IsKeyDown(Enum.KeyCode.Space)
@@ -885,6 +936,12 @@ function FlightController:Run(shipId: string, modeId: string?)
 		local shipPos = origin + Vector3.new(x, y, -z)
 		local bank = CFrame.Angles(math.rad(vy * -0.25), 0, math.rad(-vx * 0.5))
 		FlightController.placeShip(ship, CFrame.new(shipPos) * bank)
+		local blink = os.clock() < invulnerableUntil and math.floor(os.clock() * 10) % 2 == 0
+		for _, p in ship:GetChildren() do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = if blink then 0.7 else 0
+			end
+		end
 
 		-- Zone change
 		local zi = zoneFor(z)
@@ -1024,7 +1081,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 				return table.concat(list, "  ")
 			end)(),
 		})
-	end)
+	end
+	RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, step)
 end
 
 function FlightController:Start() end

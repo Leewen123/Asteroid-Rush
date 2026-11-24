@@ -222,6 +222,22 @@ function GameService:Start()
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
 		elseif action == "EndRun" then
 			return self:_endRun(player, arg)
+		elseif action == "Revive" and typeof(arg) == "number" then
+			-- once per run, during a run, paid with credits
+			local run = runStarted[player]
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			if not run or run.revived then
+				return false, "No revive available."
+			end
+			local cost = math.floor(R.reviveBase + math.max(0, arg) * R.revivePerStud)
+			if profile.credits < cost then
+				return false, `You need {Format.credits(cost)}.`
+			end
+			profile.credits -= cost
+			run.revived = true
+			data:Sync(player)
+			return true, "Revived!"
 		elseif action == "Trail" and typeof(arg) == "string" then
 			local data = self.services.DataService
 			local profile = data:Get(player)

@@ -215,6 +215,11 @@ Config.Run = {
 	ringRadius = 6,
 	ringCredits = 25,
 	ringBurstSeconds = 1.5,
+	reviveBase = 200, -- continue after a crash: cost = reviveBase + distance * revivePerStud (once per run)
+	revivePerStud = 0.2,
+	reviveSeconds = 5, -- time to decide
+	reviveInvulnerable = 2.5,
+	reviveClear = 120, -- rocks cleared this far ahead (and 40% of it sideways)
 	slab = 30, -- studs of depth per spawn row
 	baseRocks = 3, -- rocks per row at the start
 	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown
