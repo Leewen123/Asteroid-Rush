@@ -1,0 +1,112 @@
+-- Player profiles (DataStore, session-only fallback) mirrored to attributes and leaderstats.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local STORE = "SpaceData_v1"
+
+local DataService = {}
+
+local profiles: { [Player]: any } = {}
+local store: DataStore? = nil
+
+local function default()
+	return { credits = 0, ships = { Scout = true }, ship = "Scout", best = 0, runs = 0, crystals = 0 }
+end
+
+local function load(player: Player)
+	if not store then
+		return default()
+	end
+	local ok, data = pcall(store.GetAsync, store, "p_" .. player.UserId)
+	if not ok then
+		warn("[DataService] load failed:", data)
+		return default()
+	end
+	data = data or default()
+	for key, value in default() do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	return data
+end
+
+local function save(player: Player)
+	local profile = profiles[player]
+	if store and profile then
+		local ok, err = pcall(store.SetAsync, store, "p_" .. player.UserId, profile)
+		if not ok then
+			warn("[DataService] save failed:", err)
+		end
+	end
+end
+
+function DataService:Get(player: Player)
+	return profiles[player]
+end
+
+function DataService:Sync(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local owned = {}
+	for id in profile.ships do
+		table.insert(owned, id)
+	end
+	player:SetAttribute("Credits", profile.credits)
+	player:SetAttribute("Best", profile.best)
+	player:SetAttribute("Ship", profile.ship)
+	player:SetAttribute("OwnedShips", table.concat(owned, ","))
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Best.Value = math.floor(profile.best)
+		stats.Credits.Value = profile.credits
+	end
+end
+
+function DataService:Init(services)
+	self.services = services
+	local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, STORE)
+	store = if ok then result else nil
+end
+
+function DataService:Start()
+	local function added(player: Player)
+		profiles[player] = load(player)
+		local stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		Instance.new("IntValue", stats).Name = "Best"
+		Instance.new("IntValue", stats).Name = "Credits"
+		stats.Parent = player
+		self:Sync(player)
+	end
+	Players.PlayerAdded:Connect(added)
+	for _, player in Players:GetPlayers() do
+		task.spawn(added, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		save(player)
+		profiles[player] = nil
+	end)
+	game:BindToClose(function()
+		for _, player in Players:GetPlayers() do
+			save(player)
+		end
+		if RunService:IsStudio() then
+			task.wait(1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for _, player in Players:GetPlayers() do
+				task.spawn(save, player)
+			end
+		end
+	end)
+end
+
+return DataService

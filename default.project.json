@@ -1,0 +1,26 @@
+{
+  "name": "my-game-2",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.35, 0.35, 0.45],
+        "Brightness": 1,
+        "ClockTime": 0,
+        "GlobalShadows": false,
+        "OutdoorAmbient": [0.35, 0.35, 0.45]
+      }
+    }
+  }
+}

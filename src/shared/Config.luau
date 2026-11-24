@@ -1,0 +1,136 @@
+-- All tuning for Asteroid Rush. Server and client both read it.
+
+local Config = {}
+
+Config.GameName = "ASTEROID RUSH"
+
+-- Ships (hangar). speed: start speed, maxSpeed after ramping, accel: studs/s gained per second,
+-- handling: sideways studs/s, shields: hits survived per run.
+Config.Ships = {
+	{
+		id = "Scout",
+		name = "Scout",
+		price = 0,
+		speed = 90,
+		maxSpeed = 230,
+		accel = 4,
+		handling = 48,
+		shields = 0,
+		color = Color3.fromRGB(200, 205, 215),
+		glow = Color3.fromRGB(80, 170, 255),
+	},
+	{
+		id = "Dart",
+		name = "Dart",
+		price = 2500,
+		speed = 100,
+		maxSpeed = 260,
+		accel = 4.5,
+		handling = 56,
+		shields = 0,
+		color = Color3.fromRGB(230, 70, 60),
+		glow = Color3.fromRGB(255, 150, 60),
+	},
+	{
+		id = "Viper",
+		name = "Viper",
+		price = 10000,
+		speed = 110,
+		maxSpeed = 300,
+		accel = 5,
+		handling = 64,
+		shields = 1,
+		color = Color3.fromRGB(60, 200, 110),
+		glow = Color3.fromRGB(120, 255, 150),
+	},
+	{
+		id = "Phantom",
+		name = "Phantom",
+		price = 40000,
+		speed = 120,
+		maxSpeed = 340,
+		accel = 5.5,
+		handling = 74,
+		shields = 1,
+		color = Color3.fromRGB(40, 40, 55),
+		glow = Color3.fromRGB(190, 80, 255),
+	},
+	{
+		id = "Nova",
+		name = "Nova",
+		price = 150000,
+		speed = 130,
+		maxSpeed = 390,
+		accel = 6,
+		handling = 88,
+		shields = 2,
+		color = Color3.fromRGB(245, 200, 60),
+		glow = Color3.fromRGB(255, 240, 150),
+	},
+}
+
+function Config.ship(id: string?)
+	for _, ship in Config.Ships do
+		if ship.id == id then
+			return ship
+		end
+	end
+	return Config.Ships[1]
+end
+
+-- The run happens far above the lobby, flying toward -Z
+Config.Run = {
+	origin = Vector3.new(0, 5000, 0),
+	halfWidth = 55, -- playable area around the flight line
+	halfHeight = 32,
+	viewDistance = 900, -- asteroids are spawned this far ahead
+	slab = 30, -- studs of depth per spawn row
+	baseRocks = 3, -- rocks per row at the start
+	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown
+	maxRocks = 14,
+	rockSize = { 4, 16 },
+	shipRadius = 2.2,
+	nearMiss = 6, -- passing this close (beyond touching) counts as a near miss
+	crystalChance = 0.35, -- per row
+	crystalValue = 5,
+	creditsPerStuds = 25, -- 1 credit per this many studs
+	nearMissCredits = 3, -- x combo multiplier
+	zoneLength = 2500,
+	invulnerableAfterHit = 1.2,
+}
+
+-- Zones cycle every Config.Run.zoneLength studs: rock colours, fog and accent
+Config.Zones = {
+	{
+		name = "Asteroid Belt",
+		rock = Color3.fromRGB(120, 105, 95),
+		fog = Color3.fromRGB(10, 10, 20),
+		accent = Color3.fromRGB(255, 200, 90),
+	},
+	{
+		name = "Ice Field",
+		rock = Color3.fromRGB(170, 210, 240),
+		fog = Color3.fromRGB(10, 25, 45),
+		accent = Color3.fromRGB(120, 220, 255),
+	},
+	{
+		name = "Debris Field",
+		rock = Color3.fromRGB(90, 95, 100),
+		fog = Color3.fromRGB(20, 18, 15),
+		accent = Color3.fromRGB(255, 140, 60),
+	},
+	{
+		name = "Nebula",
+		rock = Color3.fromRGB(150, 90, 170),
+		fog = Color3.fromRGB(40, 10, 50),
+		accent = Color3.fromRGB(255, 100, 220),
+	},
+	{
+		name = "Inferno",
+		rock = Color3.fromRGB(170, 60, 40),
+		fog = Color3.fromRGB(50, 10, 5),
+		accent = Color3.fromRGB(255, 90, 40),
+	},
+}
+
+return Config

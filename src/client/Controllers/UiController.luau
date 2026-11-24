@@ -1,0 +1,334 @@
+-- Menus and HUD: main menu (PLAY / HANGAR), hangar with ship cards, in-run HUD with popups,
+-- and the results screen after a crash.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Ui = require(script.Parent.Parent.Ui)
+local FlightController = require(script.Parent.FlightController)
+
+local player = Players.LocalPlayer
+local C = Ui.Colors
+
+local UiController = {}
+
+function UiController:Start()
+	local gui = Ui.new("ScreenGui", {
+		Name = "AsteroidRush",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	Ui.autoScale(gui)
+
+	------------------------------------------------------------------ menu
+	local menu = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 90),
+		Position = UDim2.fromScale(0, 0.12),
+		Text = Config.GameName,
+		TextSize = 72,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = C.gold,
+		TextStrokeTransparency = 0.3,
+		Parent = menu,
+	})
+	local stats = Ui.label({
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromScale(0, 0.12),
+		AnchorPoint = Vector2.new(0, -3.2),
+		TextSize = 22,
+		TextColor3 = C.text,
+		TextStrokeTransparency = 0.4,
+		Parent = menu,
+	})
+	Ui.button({
+		Name = "Play",
+		Size = UDim2.fromOffset(260, 70),
+		Position = UDim2.new(0.5, -130, 0.55, 0),
+		Text = "▶ PLAY",
+		TextSize = 34,
+		BackgroundColor3 = C.good,
+		Parent = menu,
+	}, function()
+		UiController.Play()
+	end)
+	Ui.button({
+		Name = "HangarButton",
+		Size = UDim2.fromOffset(260, 54),
+		Position = UDim2.new(0.5, -130, 0.55, 84),
+		Text = "🚀 HANGAR",
+		BackgroundColor3 = C.panelLight,
+		Parent = menu,
+	}, function()
+		UiController.OpenHangar()
+	end)
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.new(0, 0, 1, -40),
+		Text = "Steer with the MOUSE (or WASD). Dodge the rocks, skim them for combos, grab crystals.",
+		TextSize = 16,
+		TextColor3 = C.muted,
+		Parent = menu,
+	})
+	local function refreshStats()
+		stats.Text = `{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 Best {Format.number(
+			player:GetAttribute("Best") or 0
+		)} m     🚀 {player:GetAttribute("Ship") or "Scout"}`
+	end
+	for _, attribute in { "Credits", "Best", "Ship" } do
+		player:GetAttributeChangedSignal(attribute):Connect(refreshStats)
+	end
+	refreshStats()
+
+	------------------------------------------------------------------ hangar
+	local hangar = Ui.new("Frame", {
+		Size = UDim2.fromOffset(760, 460),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		Parent = gui,
+	}, { Ui.corner(14) })
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Text = "🚀 HANGAR",
+		TextSize = 30,
+		TextColor3 = C.gold,
+		Parent = hangar,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(1, -50, 0, 10),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		Parent = hangar,
+	}, function()
+		hangar.Visible = false
+		menu.Visible = true
+	end)
+	local list = Ui.new("ScrollingFrame", {
+		Size = UDim2.new(1, -30, 1, -70),
+		Position = UDim2.fromOffset(15, 60),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(),
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		Parent = hangar,
+	}, { Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12) }) })
+
+	local function renderHangar()
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		local owned = string.split(player:GetAttribute("OwnedShips") or "Scout", ",")
+		local current = player:GetAttribute("Ship")
+		for order, def in Config.Ships do
+			local card = Ui.new("Frame", {
+				Size = UDim2.fromOffset(200, 370),
+				BackgroundColor3 = C.panelLight,
+				LayoutOrder = order,
+				Parent = list,
+			}, { Ui.corner(12) })
+			-- preview swatch
+			Ui.new("Frame", {
+				Size = UDim2.new(1, -20, 0, 70),
+				Position = UDim2.fromOffset(10, 10),
+				BackgroundColor3 = def.color,
+				Parent = card,
+			}, { Ui.corner(8), Ui.new("UIStroke", { Color = def.glow, Thickness = 3 }) })
+			Ui.label({
+				Size = UDim2.new(1, 0, 0, 30),
+				Position = UDim2.fromOffset(0, 86),
+				Text = def.name,
+				TextSize = 24,
+				Parent = card,
+			})
+			Ui.label({
+				Size = UDim2.new(1, -20, 0, 150),
+				Position = UDim2.fromOffset(10, 118),
+				Text = `Top speed  {def.maxSpeed}\nAcceleration  {def.accel}\nHandling  {def.handling}\nShields  {def.shields}`,
+				TextSize = 17,
+				TextColor3 = C.muted,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Font = Enum.Font.GothamMedium,
+				Parent = card,
+			})
+			local has = table.find(owned, def.id) ~= nil
+			local selected = current == def.id
+			Ui.button({
+				Name = "Ship" .. def.id,
+				Size = UDim2.new(1, -20, 0, 50),
+				Position = UDim2.new(0, 10, 1, -60),
+				BackgroundColor3 = if selected then C.good elseif has then C.accent else C.gold,
+				TextColor3 = if has then Color3.new(1, 1, 1) else Color3.fromRGB(30, 25, 10),
+				Text = if selected then "SELECTED" elseif has then "SELECT" else Format.credits(def.price),
+				Parent = card,
+			}, function()
+				if selected then
+					return
+				end
+				local ok, message = Remotes.Request:InvokeServer("Ship", def.id)
+				UiController:Toast(message, if ok then C.good else C.danger)
+				task.wait(0.2)
+				renderHangar()
+			end)
+		end
+	end
+
+	function UiController.OpenHangar()
+		menu.Visible = false
+		hangar.Visible = true
+		renderHangar()
+	end
+
+	------------------------------------------------------------------ HUD
+	local hud =
+		Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
+	local distanceLabel = Ui.label({
+		Size = UDim2.new(1, 0, 0, 60),
+		Position = UDim2.fromOffset(0, 20),
+		TextSize = 52,
+		Font = Enum.Font.GothamBlack,
+		TextStrokeTransparency = 0.3,
+		Parent = hud,
+	})
+	local infoLabel = Ui.label({
+		Size = UDim2.new(1, 0, 0, 26),
+		Position = UDim2.fromOffset(0, 80),
+		TextSize = 20,
+		TextColor3 = C.muted,
+		TextStrokeTransparency = 0.4,
+		Parent = hud,
+	})
+	local popup = Ui.label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.fromScale(0, 0.3),
+		TextSize = 40,
+		Font = Enum.Font.GothamBlack,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+		Parent = hud,
+	})
+	FlightController.Changed.Event:Connect(function(state)
+		distanceLabel.Text = `{Format.number(state.distance)} m`
+		infoLabel.Text =
+			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}   ·   {state.zone}`
+	end)
+	local popupTween
+	FlightController.Popup.Event:Connect(function(text, color)
+		popup.Text = text
+		popup.TextColor3 = color
+		popup.TextTransparency = 0
+		popup.TextStrokeTransparency = 0.3
+		if popupTween then
+			popupTween:Cancel()
+		end
+		popupTween =
+			TweenService:Create(popup, TweenInfo.new(0.9), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		popupTween:Play()
+	end)
+
+	------------------------------------------------------------------ results
+	local results = Ui.new("Frame", {
+		Size = UDim2.fromOffset(460, 330),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		Parent = gui,
+	}, { Ui.corner(14) })
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.fromOffset(0, 10),
+		Text = "💥 CRASHED",
+		TextSize = 34,
+		TextColor3 = C.danger,
+		Parent = results,
+	})
+	local resultText = Ui.label({
+		Size = UDim2.new(1, -40, 0, 150),
+		Position = UDim2.fromOffset(20, 64),
+		TextSize = 20,
+		Font = Enum.Font.GothamMedium,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = results,
+	})
+	Ui.button({
+		Name = "Again",
+		Size = UDim2.fromOffset(200, 56),
+		Position = UDim2.new(0, 20, 1, -76),
+		Text = "▶ AGAIN",
+		BackgroundColor3 = C.good,
+		Parent = results,
+	}, function()
+		results.Visible = false
+		UiController.Play()
+	end)
+	Ui.button({
+		Size = UDim2.fromOffset(200, 56),
+		Position = UDim2.new(1, -220, 1, -76),
+		Text = "MENU",
+		BackgroundColor3 = C.panelLight,
+		Parent = results,
+	}, function()
+		results.Visible = false
+		menu.Visible = true
+	end)
+
+	FlightController.Ended.Event:Connect(function(run)
+		hud.Visible = false
+		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
+		if ok then
+			resultText.Text = `{if result.newBest then "🏆 NEW BEST!\n" else ""}Distance  {Format.number(
+				result.distance
+			)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
+				result.earned
+			)}`
+		else
+			resultText.Text = tostring(result)
+		end
+		results.Visible = true
+	end)
+
+	function UiController.Play()
+		if FlightController:IsRunning() then
+			return
+		end
+		local ok, shipId = Remotes.Request:InvokeServer("StartRun")
+		if not ok then
+			UiController:Toast(tostring(shipId), C.danger)
+			return
+		end
+		menu.Visible = false
+		hangar.Visible = false
+		hud.Visible = true
+		FlightController:Run(shipId)
+	end
+
+	------------------------------------------------------------------ toasts
+	local toast = Ui.label({
+		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.new(0, 0, 1, -90),
+		TextSize = 22,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+		Parent = gui,
+	})
+	function UiController.Toast(_, text: string, color: Color3?)
+		toast.Text = text
+		toast.TextColor3 = color or C.text
+		toast.TextTransparency = 0
+		toast.TextStrokeTransparency = 0.4
+		TweenService:Create(toast, TweenInfo.new(2.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+end
+
+return UiController
