@@ -96,14 +96,25 @@ Config.Run = {
 	creditsPerStuds = 25, -- 1 credit per this many studs
 	nearMissCredits = 3, -- x combo multiplier
 	zoneLength = 2500,
+	boostMultiplier = 1.5, -- hold Space / left mouse: faster, and credits x boostCredits while boosting
+	boostCredits = 1.5,
+	powerupChance = 0.04, -- per row
+	powerupSeconds = 8,
 	invulnerableAfterHit = 1.2,
+}
+
+-- Power-ups (picked up in flight, last Config.Run.powerupSeconds)
+Config.Powerups = {
+	Magnet = { icon = "🧲", color = Color3.fromRGB(255, 80, 80), text = "MAGNET" },
+	Bubble = { icon = "🫧", color = Color3.fromRGB(110, 210, 255), text = "BUBBLE SHIELD" },
+	Double = { icon = "✖2", color = Color3.fromRGB(255, 220, 60), text = "DOUBLE CREDITS" },
 }
 
 -- Zones cycle every Config.Run.zoneLength studs: rock colours, fog and accent
 Config.Zones = {
 	{
 		name = "Asteroid Belt",
-		rock = Color3.fromRGB(120, 105, 95),
+		rock = Color3.fromRGB(170, 150, 130),
 		fog = Color3.fromRGB(10, 10, 20),
 		accent = Color3.fromRGB(255, 200, 90),
 	},
@@ -115,19 +126,19 @@ Config.Zones = {
 	},
 	{
 		name = "Debris Field",
-		rock = Color3.fromRGB(90, 95, 100),
+		rock = Color3.fromRGB(140, 145, 150),
 		fog = Color3.fromRGB(20, 18, 15),
 		accent = Color3.fromRGB(255, 140, 60),
 	},
 	{
 		name = "Nebula",
-		rock = Color3.fromRGB(150, 90, 170),
+		rock = Color3.fromRGB(190, 120, 210),
 		fog = Color3.fromRGB(40, 10, 50),
 		accent = Color3.fromRGB(255, 100, 220),
 	},
 	{
 		name = "Inferno",
-		rock = Color3.fromRGB(170, 60, 40),
+		rock = Color3.fromRGB(210, 90, 60),
 		fog = Color3.fromRGB(50, 10, 5),
 		accent = Color3.fromRGB(255, 90, 40),
 	},

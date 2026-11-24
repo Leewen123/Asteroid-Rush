@@ -3,23 +3,38 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.35, 0.35, 0.45],
-        "Brightness": 1,
+        "Ambient": [
+          0.55,
+          0.55,
+          0.62
+        ],
+        "Brightness": 2,
         "ClockTime": 0,
         "GlobalShadows": false,
-        "OutdoorAmbient": [0.35, 0.35, 0.45]
+        "OutdoorAmbient": [
+          0.5,
+          0.5,
+          0.6
+        ],
+        "ExposureCompensation": 0.3
       }
     }
   }

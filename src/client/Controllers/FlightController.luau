@@ -135,7 +135,10 @@ function FlightController:Run(shipId: string)
 	local shields = def.shields
 	local invulnerableUntil = 0
 	local crystals, nearMissCredits, combo, bestCombo = 0, 0, 0, 0
-	local spawnedTo = 0
+	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)
+	local active = {} -- [powerupId] = expires at (os.clock)
+	local powerups = {}
+	local spawnedTo = 120 -- clear launch zone: the first rocks are 120 studs ahead
 	local rocks = {} -- { part, radius, z, x, y, passed }
 	local gems = {}
 	local dust = {}
@@ -162,8 +165,8 @@ function FlightController:Run(shipId: string)
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * radius * 2,
 				Position = origin + Vector3.new(rx, ry, -rz),
-				Color = zone.rock:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.35)),
-				Material = Enum.Material.Slate,
+				Color = zone.rock:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)),
+				Material = Enum.Material.Rock,
 				Parent = folder,
 			})
 			table.insert(rocks, { part = rock, radius = radius, x = rx, y = ry, z = rz, passed = false })
@@ -180,6 +183,28 @@ function FlightController:Run(shipId: string)
 				Parent = folder,
 			})
 			table.insert(gems, { part = gem, x = gx, y = gy, z = rowZ })
+		end
+		if rowZ > 300 and rng:NextNumber() < R.powerupChance then
+			local ids = { "Magnet", "Bubble", "Double" }
+			local id = ids[rng:NextInteger(1, #ids)]
+			local px = rng:NextNumber(-R.halfWidth * 0.7, R.halfWidth * 0.7)
+			local py = rng:NextNumber(-R.halfHeight * 0.7, R.halfHeight * 0.7)
+			local orb = part({
+				Name = "Powerup",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(3, 3, 3),
+				Position = origin + Vector3.new(px, py, -rowZ),
+				Color = Config.Powerups[id].color,
+				Material = Enum.Material.Neon,
+				Transparency = 0.15,
+				Parent = folder,
+			})
+			local light = Instance.new("PointLight")
+			light.Color = Config.Powerups[id].color
+			light.Range = 14
+			light.Brightness = 2
+			light.Parent = orb
+			table.insert(powerups, { part = orb, id = id, x = px, y = py, z = rowZ })
 		end
 		-- space dust for the feeling of speed
 		for _ = 1, 4 do
@@ -203,12 +228,73 @@ function FlightController:Run(shipId: string)
 	local function finish()
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
+		-- Crash: the ship breaks into pieces that tumble away, a fireball grows and fades, a flash,
+		-- the engine's boom, and the camera shakes while it pulls back a little
+		local center = ship.PrimaryPart.Position
 		local explosion = Instance.new("Explosion")
-		explosion.Position = ship.PrimaryPart.Position
+		explosion.Position = center
+		explosion.BlastRadius = 12
 		explosion.BlastPressure = 0
 		explosion.DestroyJointRadiusPercent = 0
-		explosion.Parent = workspace
-		task.wait(1.2)
+		explosion.Parent = folder
+		local pieces = {}
+		for _, p in ship:GetDescendants() do
+			if p:IsA("BasePart") then
+				local away = (p.Position - center)
+				away = if away.Magnitude > 0.1 then away.Unit else rng:NextUnitVector()
+				table.insert(pieces, {
+					part = p,
+					velocity = away * rng:NextNumber(25, 45)
+						+ rng:NextUnitVector() * 12
+						+ Vector3.new(0, 0, -speed * 0.25),
+					spin = CFrame.Angles(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8)),
+				})
+				local emitter = p:FindFirstChildOfClass("ParticleEmitter")
+				if emitter then
+					emitter.Enabled = false
+				end
+			end
+		end
+		local fireball = part({
+			Name = "Fireball",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2, 2, 2),
+			Position = center,
+			Color = Color3.fromRGB(255, 150, 40),
+			Material = Enum.Material.Neon,
+			Parent = folder,
+		})
+		local flash = Instance.new("PointLight")
+		flash.Color = Color3.fromRGB(255, 170, 80)
+		flash.Range = 60
+		flash.Brightness = 12
+		flash.Parent = fireball
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Color = ColorSequence.new(Color3.fromRGB(90, 80, 75))
+		smoke.Size = NumberSequence.new(3, 9)
+		smoke.Transparency = NumberSequence.new(0.3, 1)
+		smoke.Lifetime = NumberRange.new(0.8, 1.4)
+		smoke.Speed = NumberRange.new(6, 14)
+		smoke.SpreadAngle = Vector2.new(180, 180)
+		smoke.Rate = 0
+		smoke.Parent = fireball
+		smoke:Emit(40)
+		local camFrom = camera.CFrame
+		local t0 = os.clock()
+		while os.clock() - t0 < 1.6 do
+			local dt = task.wait()
+			local t = (os.clock() - t0) / 1.6
+			for _, piece in pieces do
+				piece.velocity *= 0.985
+				piece.part.CFrame = (piece.part.CFrame + piece.velocity * dt) * piece.spin:Lerp(CFrame.new(), 1 - dt)
+			end
+			fireball.Size = Vector3.one * (2 + 22 * math.sqrt(math.min(t * 2, 1)))
+			fireball.Transparency = math.clamp(t * 1.4, 0, 1)
+			flash.Brightness = 12 * (1 - t)
+			local shake = (1 - t) * 0.6
+			camera.CFrame = (camFrom + (camFrom.Position - center).Unit * t * 10)
+				* CFrame.new((rng:NextNumber() - 0.5) * shake, (rng:NextNumber() - 0.5) * shake, 0)
+		end
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		camera.CameraType = Enum.CameraType.Custom
@@ -219,7 +305,7 @@ function FlightController:Run(shipId: string)
 		FlightController.Ended:Fire({
 			distance = z,
 			crystals = crystals,
-			nearMissCredits = nearMissCredits,
+			nearMissCredits = nearMissCredits + math.floor(bonusCredits),
 			bestCombo = bestCombo,
 			duration = os.clock() - started,
 		})
@@ -228,7 +314,14 @@ function FlightController:Run(shipId: string)
 	RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		dt = math.min(dt, 1 / 20)
 		speed = math.min(def.maxSpeed, speed + def.accel * dt)
-		z += speed * dt
+		local boosting = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		local doubled = (active.Double or 0) > os.clock()
+		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
+		z += flown
+		-- distance credits are paid by the server; the extra from boosting / Double is tracked here
+		local mult = (if boosting then R.boostCredits else 1) * (if doubled then 2 else 1)
+		bonusCredits += flown / R.creditsPerStuds * (mult - 1)
 
 		-- Steering: mouse target (default) or keys
 		local kx = (
@@ -300,7 +393,11 @@ function FlightController:Run(shipId: string)
 				table.remove(rocks, i)
 			elseif math.abs(rock.z - z) < rock.radius + R.shipRadius then
 				local gap = Vector2.new(rock.x - x, rock.y - y).Magnitude - rock.radius
-				if gap < R.shipRadius and now > invulnerableUntil then
+				if gap < R.shipRadius and (active.Bubble or 0) > now then
+					rock.part:Destroy()
+					table.remove(rocks, i)
+					FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
+				elseif gap < R.shipRadius and now > invulnerableUntil then
 					if shields > 0 then
 						shields -= 1
 						invulnerableUntil = now + R.invulnerableAfterHit
@@ -317,7 +414,9 @@ function FlightController:Run(shipId: string)
 					rock.passed = true
 					combo += 1
 					bestCombo = math.max(bestCombo, combo)
-					nearMissCredits += R.nearMissCredits * math.min(combo, 10)
+					nearMissCredits += R.nearMissCredits * math.min(combo, 10) * (if (active.Double or 0) > now
+						then 2
+						else 1)
 					FlightController.Popup:Fire(`CLOSE! x{combo}`, Color3.fromRGB(255, 220, 90))
 				end
 			end
@@ -327,13 +426,48 @@ function FlightController:Run(shipId: string)
 			if gem.z < z - 10 then
 				gem.part:Destroy()
 				table.remove(gems, i)
-			elseif math.abs(gem.z - z) < 3 and Vector2.new(gem.x - x, gem.y - y).Magnitude < 4 then
+			elseif
+				math.abs(gem.z - z) < 3
+				and Vector2.new(gem.x - x, gem.y - y).Magnitude < (if (active.Magnet or 0) > now then 30 else 4)
+			then
 				crystals += 1
+				if (active.Double or 0) > now then
+					bonusCredits += R.crystalValue
+				end
 				gem.part:Destroy()
 				table.remove(gems, i)
 			else
 				gem.part.CFrame *= CFrame.Angles(0, dt * 3, 0)
 			end
+		end
+		for i = #powerups, 1, -1 do
+			local pu = powerups[i]
+			if pu.z < z - 10 then
+				pu.part:Destroy()
+				table.remove(powerups, i)
+			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
+				active[pu.id] = now + R.powerupSeconds
+				local info = Config.Powerups[pu.id]
+				FlightController.Popup:Fire(`{info.icon} {info.text}!`, info.color)
+				pu.part:Destroy()
+				table.remove(powerups, i)
+			end
+		end
+		-- the bubble shows around the ship while it lasts
+		local bubbleOn = (active.Bubble or 0) > now
+		local bubble = ship:FindFirstChild("BubbleFx")
+		if bubbleOn and not bubble then
+			bubble = part({
+				Name = "BubbleFx",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(9, 9, 9),
+				Color = Config.Powerups.Bubble.color,
+				Material = Enum.Material.ForceField,
+				Parent = ship,
+			})
+			bubble:SetAttribute("Offset", CFrame.new())
+		elseif not bubbleOn and bubble then
+			bubble:Destroy()
 		end
 		for i = #dust, 1, -1 do
 			if -(dust[i].Position.Z - origin.Z) < z - 10 then
@@ -344,7 +478,7 @@ function FlightController:Run(shipId: string)
 
 		-- Camera: behind and above, wider FOV with speed, small shake when fast
 		local t = (speed - def.speed) / math.max(1, def.maxSpeed - def.speed)
-		camera.FieldOfView = 70 + 25 * t
+		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
 		camera.CFrame =
 			CFrame.lookAt(shipPos + Vector3.new(-x * 0.15, 3.2 + shake, 14), shipPos + Vector3.new(0, 1, -30))
@@ -356,7 +490,17 @@ function FlightController:Run(shipId: string)
 			combo = combo,
 			shields = shields,
 			zone = Config.Zones[zi].name,
-			credits = math.floor(z / R.creditsPerStuds) + crystals * R.crystalValue + nearMissCredits,
+			credits = math.floor(z / R.creditsPerStuds + bonusCredits) + crystals * R.crystalValue + nearMissCredits,
+			boosting = boosting,
+			powerups = (function()
+				local list = {}
+				for id, untilAt in active do
+					if untilAt > now then
+						table.insert(list, `{Config.Powerups[id].icon} {math.ceil(untilAt - now)}s`)
+					end
+				end
+				return table.concat(list, "  ")
+			end)(),
 		})
 	end)
 end

@@ -70,7 +70,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Position = UDim2.new(0, 0, 1, -40),
-		Text = "Steer with the MOUSE (or WASD). Dodge the rocks, skim them for combos, grab crystals.",
+		Text = "Steer with the MOUSE (or WASD). Hold CLICK / SPACE to BOOST. Skim rocks for combos, grab crystals and power-ups.",
 		TextSize = 16,
 		TextColor3 = C.muted,
 		Parent = menu,
@@ -219,8 +219,10 @@ function UiController:Start()
 	})
 	FlightController.Changed.Event:Connect(function(state)
 		distanceLabel.Text = `{Format.number(state.distance)} m`
+		local extra = (if state.boosting then "   🔥 BOOST" else "")
+			.. (if state.powerups ~= "" then "   " .. state.powerups else "")
 		infoLabel.Text =
-			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}   ·   {state.zone}`
+			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}   ·   {state.zone}{extra}`
 	end)
 	local popupTween
 	FlightController.Popup.Event:Connect(function(text, color)
