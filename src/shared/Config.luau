@@ -78,12 +78,60 @@ function Config.ship(id: string?)
 	return Config.Ships[1]
 end
 
+-- Game modes: multiply the ship's speeds, the asteroid density and the credits earned.
+-- Each mode keeps its own best distance.
+Config.Modes = {
+	{
+		id = "Zen",
+		name = "ZEN",
+		icon = "🌙",
+		speed = 0.65,
+		accel = 0.5,
+		rocks = 0.7,
+		credits = 0.5,
+		color = Color3.fromRGB(110, 200, 255),
+	},
+	{
+		id = "Classic",
+		name = "CLASSIC",
+		icon = "🚀",
+		speed = 1,
+		accel = 1,
+		rocks = 1,
+		credits = 1,
+		color = Color3.fromRGB(90, 220, 130),
+	},
+	{
+		id = "Hardcore",
+		name = "HARDCORE",
+		icon = "💀",
+		speed = 1.35,
+		accel = 1.6,
+		rocks = 1.25,
+		credits = 2,
+		color = Color3.fromRGB(255, 80, 80),
+	},
+}
+
+function Config.mode(id: string?)
+	for _, mode in Config.Modes do
+		if mode.id == id then
+			return mode
+		end
+	end
+	return Config.Modes[2]
+end
+
 -- The run happens far above the lobby, flying toward -Z
 Config.Run = {
 	origin = Vector3.new(0, 5000, 0),
 	halfWidth = 55, -- playable area around the flight line
 	halfHeight = 32,
-	viewDistance = 900, -- asteroids are spawned this far ahead
+	viewDistance = 600, -- asteroids are spawned this far ahead
+	cellSize = 60, -- the field is cut into cells this wide/tall (and `slab` deep)
+	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)
+	cellsY = 2,
+	launchZone = 120, -- no rocks in the first studs of a run
 	slab = 30, -- studs of depth per spawn row
 	baseRocks = 3, -- rocks per row at the start
 	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown

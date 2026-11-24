@@ -26,7 +26,8 @@ function UiController:Start()
 	Ui.autoScale(gui)
 
 	------------------------------------------------------------------ menu
-	local menu = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+	local menu =
+		Ui.new("Frame", { Name = "Menu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 90),
 		Position = UDim2.fromScale(0, 0.12),
@@ -39,8 +40,7 @@ function UiController:Start()
 	})
 	local stats = Ui.label({
 		Size = UDim2.new(1, 0, 0, 30),
-		Position = UDim2.fromScale(0, 0.12),
-		AnchorPoint = Vector2.new(0, -3.2),
+		Position = UDim2.new(0, 0, 0.12, 100), -- under the title
 		TextSize = 22,
 		TextColor3 = C.text,
 		TextStrokeTransparency = 0.4,
@@ -75,18 +75,53 @@ function UiController:Start()
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
-	local function refreshStats()
-		stats.Text = `{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 Best {Format.number(
-			player:GetAttribute("Best") or 0
+	-- Mode selector (Zen / Classic / Hardcore): changes speed, density and credits
+	local selectedMode = "Classic"
+	local modeButtons = {}
+	local refreshStats
+	for i, mode in Config.Modes do
+		modeButtons[mode.id] = Ui.button({
+			Name = "Mode" .. mode.id,
+			Size = UDim2.fromOffset(170, 46),
+			Position = UDim2.new(0.5, -265 + (i - 1) * 180, 0.42, 0),
+			Text = `{mode.icon} {mode.name}`,
+			TextSize = 20,
+			Parent = menu,
+		}, function()
+			selectedMode = mode.id
+			refreshStats()
+		end)
+	end
+	local modeHint = Ui.label({
+		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.new(0, 0, 0.42, 52),
+		TextSize = 16,
+		TextColor3 = C.muted,
+		Parent = menu,
+	})
+	function refreshStats()
+		local mode = Config.mode(selectedMode)
+		for id, button in modeButtons do
+			local m = Config.mode(id)
+			button.BackgroundColor3 = if id == selectedMode then m.color else C.panelLight
+			button.TextColor3 = if id == selectedMode then Color3.fromRGB(15, 15, 25) else C.text
+		end
+		modeHint.Text = `Speed x{mode.speed} · Asteroids x{mode.rocks} · Credits x{mode.credits}`
+		stats.Text = `{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 {mode.name} best {Format.number(
+			player:GetAttribute("Best_" .. mode.id) or 0
 		)} m     🚀 {player:GetAttribute("Ship") or "Scout"}`
 	end
-	for _, attribute in { "Credits", "Best", "Ship" } do
+	for _, attribute in { "Credits", "Best_Zen", "Best_Classic", "Best_Hardcore", "Ship" } do
 		player:GetAttributeChangedSignal(attribute):Connect(refreshStats)
 	end
 	refreshStats()
+	UiController.Mode = function()
+		return selectedMode
+	end
 
 	------------------------------------------------------------------ hangar
 	local hangar = Ui.new("Frame", {
+		Name = "Hangar",
 		Size = UDim2.fromOffset(760, 460),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -190,8 +225,10 @@ function UiController:Start()
 	end
 
 	------------------------------------------------------------------ HUD
-	local hud =
-		Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
+	local hud = Ui.new(
+		"Frame",
+		{ Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui }
+	)
 	local distanceLabel = Ui.label({
 		Size = UDim2.new(1, 0, 0, 60),
 		Position = UDim2.fromOffset(0, 20),
@@ -240,6 +277,7 @@ function UiController:Start()
 
 	------------------------------------------------------------------ results
 	local results = Ui.new("Frame", {
+		Name = "Results",
 		Size = UDim2.fromOffset(460, 330),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -289,11 +327,12 @@ function UiController:Start()
 		hud.Visible = false
 		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
 		if ok then
-			resultText.Text = `{if result.newBest then "🏆 NEW BEST!\n" else ""}Distance  {Format.number(
-				result.distance
-			)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
-				result.earned
-			)}`
+			resultText.Text =
+				`{result.mode}{if result.newBest then "  ·  🏆 NEW BEST!" else ""}\nDistance  {Format.number(
+					result.distance
+				)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
+					result.earned
+				)}`
 		else
 			resultText.Text = tostring(result)
 		end
@@ -304,7 +343,7 @@ function UiController:Start()
 		if FlightController:IsRunning() then
 			return
 		end
-		local ok, shipId = Remotes.Request:InvokeServer("StartRun")
+		local ok, shipId = Remotes.Request:InvokeServer("StartRun", UiController.Mode())
 		if not ok then
 			UiController:Toast(tostring(shipId), C.danger)
 			return
@@ -312,7 +351,7 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = false
 		hud.Visible = true
-		FlightController:Run(shipId)
+		FlightController:Run(shipId, UiController.Mode())
 	end
 
 	------------------------------------------------------------------ toasts

@@ -17,27 +17,34 @@ local runStarted: { [Player]: number } = {}
 function GameService:_endRun(player: Player, result)
 	local data = self.services.DataService
 	local profile = data:Get(player)
-	local started = runStarted[player]
+	local run = runStarted[player]
 	runStarted[player] = nil
+	local started = run and run.at
 	if not profile or not started or typeof(result) ~= "table" then
 		return false, "No run in progress."
 	end
 	local duration = os.clock() - started
 	local ship = Config.ship(profile.ship)
-	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * ship.maxSpeed * 1.1 + 50)
+	local mode = Config.mode(run.mode)
+	local topSpeed = ship.maxSpeed * mode.speed * R.boostMultiplier
+	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50)
 	local crystals = math.clamp(math.floor(tonumber(result.crystals) or 0), 0, math.floor(distance / R.slab) + 1)
 	local nearMisses = math.clamp(math.floor(tonumber(result.nearMissCredits) or 0), 0, math.floor(distance / 4))
 
-	local earned = math.floor(distance / R.creditsPerStuds) + crystals * R.crystalValue + nearMisses
+	local earned =
+		math.floor((math.floor(distance / R.creditsPerStuds) + crystals * R.crystalValue + nearMisses) * mode.credits)
 	profile.credits += earned
 	profile.crystals += crystals
 	profile.runs += 1
-	local newBest = distance > profile.best
+	local best = profile.bests[mode.id] or 0
+	local newBest = distance > best
 	if newBest then
-		profile.best = math.floor(distance)
+		best = math.floor(distance)
+		profile.bests[mode.id] = best
+		profile.best = math.max(profile.best, best)
 	end
 	data:Sync(player)
-	return true, { earned = earned, distance = math.floor(distance), best = profile.best, newBest = newBest }
+	return true, { earned = earned, distance = math.floor(distance), best = best, newBest = newBest, mode = mode.name }
 end
 
 function GameService:_buy(player: Player, id: string)
@@ -72,7 +79,7 @@ function GameService:Start()
 			return false, "Loading..."
 		end
 		if action == "StartRun" then
-			runStarted[player] = os.clock()
+			runStarted[player] = { at = os.clock(), mode = Config.mode(arg).id }
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
 		elseif action == "EndRun" then
 			return self:_endRun(player, arg)

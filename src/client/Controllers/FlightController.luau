@@ -103,12 +103,17 @@ function FlightController:IsRunning(): boolean
 end
 
 -- Start a run with the given ship id. Ends by firing Ended with the result.
-function FlightController:Run(shipId: string)
+function FlightController:Run(shipId: string, modeId: string?)
 	if running then
 		return
 	end
 	running = true
-	local def = Config.ship(shipId)
+	-- The mode scales the ship's speeds and the asteroid density
+	local mode = Config.mode(modeId)
+	local def = table.clone(Config.ship(shipId))
+	def.speed *= mode.speed
+	def.maxSpeed *= mode.speed
+	def.accel *= mode.accel
 	local camera = workspace.CurrentCamera
 	local folder = Instance.new("Folder")
 	folder.Name = "Run"
@@ -138,7 +143,6 @@ function FlightController:Run(shipId: string)
 	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)
 	local active = {} -- [powerupId] = expires at (os.clock)
 	local powerups = {}
-	local spawnedTo = 120 -- clear launch zone: the first rocks are 120 studs ahead
 	local rocks = {} -- { part, radius, z, x, y, passed }
 	local gems = {}
 	local dust = {}
@@ -152,28 +156,48 @@ function FlightController:Run(shipId: string)
 		return math.floor(dist / R.zoneLength) % #Config.Zones + 1
 	end
 
-	local function spawnRow(rowZ: number)
+	-- Infinite asteroid field: space is cut into cells (cellSize x cellSize x slab). Cells around
+	-- the ship and ahead of it are filled (each cell's content comes from its own seed, so flying
+	-- back gives the same rocks) and cells left behind or far to the side are cleared.
+	local C = R.cellSize
+	local runSeed = rng:NextInteger(1, 1e6)
+	local cells = {} -- [key] = { cx, cy, cz, entries }
+	-- rocks per cell = rocks per (old) row scaled by the cell's share of that row's area
+	local areaShare = (C * C) / (R.halfWidth * 2 * R.halfHeight * 2)
+
+	local function spawnCell(cx: number, cy: number, cz: number)
+		local key = `{cx},{cy},{cz}`
+		local entries = {}
+		cells[key] = { cx = cx, cy = cy, cz = cz, entries = entries }
+		local rowZ = cz * R.slab
+		if rowZ < R.launchZone then
+			return -- clear launch zone
+		end
+		local cellRng = Random.new(bit32.bxor(runSeed, cx * 73856093, cy * 19349663, cz * 83492791))
 		local zone = Config.Zones[zoneFor(rowZ)]
-		local count = math.min(R.maxRocks, math.floor(R.baseRocks + rowZ / 1000 * R.rocksPerKm + rng:NextNumber()))
+		local perRow = math.min(R.maxRocks, (R.baseRocks + rowZ / 1000 * R.rocksPerKm) * mode.rocks)
+		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
+		local x0, y0 = cx * C, cy * C
 		for _ = 1, count do
-			local radius = rng:NextNumber(R.rockSize[1], R.rockSize[2]) / 2
-			local rx = rng:NextNumber(-R.halfWidth - 10, R.halfWidth + 10)
-			local ry = rng:NextNumber(-R.halfHeight - 6, R.halfHeight + 6)
-			local rz = rowZ + rng:NextNumber(0, R.slab)
+			local radius = cellRng:NextNumber(R.rockSize[1], R.rockSize[2]) / 2
+			local rx = x0 + cellRng:NextNumber(0, C)
+			local ry = y0 + cellRng:NextNumber(0, C)
+			local rz = rowZ + cellRng:NextNumber(0, R.slab)
 			local rock = part({
 				Name = "Rock",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * radius * 2,
 				Position = origin + Vector3.new(rx, ry, -rz),
-				Color = zone.rock:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)),
+				Color = zone.rock:Lerp(Color3.new(0, 0, 0), cellRng:NextNumber(0, 0.25)),
 				Material = Enum.Material.Rock,
 				Parent = folder,
 			})
-			table.insert(rocks, { part = rock, radius = radius, x = rx, y = ry, z = rz, passed = false })
+			local entry = { part = rock, radius = radius, x = rx, y = ry, z = rz, passed = false }
+			table.insert(rocks, entry)
+			table.insert(entries, entry)
 		end
-		if rng:NextNumber() < R.crystalChance then
-			local gx = rng:NextNumber(-R.halfWidth * 0.8, R.halfWidth * 0.8)
-			local gy = rng:NextNumber(-R.halfHeight * 0.8, R.halfHeight * 0.8)
+		if cellRng:NextNumber() < R.crystalChance * areaShare then
+			local gx, gy = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local gem = part({
 				Name = "Crystal",
 				Size = Vector3.new(1.6, 1.6, 1.6),
@@ -182,13 +206,14 @@ function FlightController:Run(shipId: string)
 				Material = Enum.Material.Neon,
 				Parent = folder,
 			})
-			table.insert(gems, { part = gem, x = gx, y = gy, z = rowZ })
+			local entry = { part = gem, x = gx, y = gy, z = rowZ }
+			table.insert(gems, entry)
+			table.insert(entries, entry)
 		end
-		if rowZ > 300 and rng:NextNumber() < R.powerupChance then
+		if rowZ > 300 and cellRng:NextNumber() < R.powerupChance * areaShare then
 			local ids = { "Magnet", "Bubble", "Double" }
-			local id = ids[rng:NextInteger(1, #ids)]
-			local px = rng:NextNumber(-R.halfWidth * 0.7, R.halfWidth * 0.7)
-			local py = rng:NextNumber(-R.halfHeight * 0.7, R.halfHeight * 0.7)
+			local id = ids[cellRng:NextInteger(1, #ids)]
+			local px, py = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local orb = part({
 				Name = "Powerup",
 				Shape = Enum.PartType.Ball,
@@ -204,24 +229,52 @@ function FlightController:Run(shipId: string)
 			light.Range = 14
 			light.Brightness = 2
 			light.Parent = orb
-			table.insert(powerups, { part = orb, id = id, x = px, y = py, z = rowZ })
+			local entry = { part = orb, id = id, x = px, y = py, z = rowZ }
+			table.insert(powerups, entry)
+			table.insert(entries, entry)
 		end
 		-- space dust for the feeling of speed
-		for _ = 1, 4 do
-			local d = part({
-				Name = "Dust",
-				Size = Vector3.new(0.15, 0.15, 3),
-				Position = origin + Vector3.new(
-					rng:NextNumber(-R.halfWidth * 1.6, R.halfWidth * 1.6),
-					rng:NextNumber(-R.halfHeight * 1.6, R.halfHeight * 1.6),
-					-(rowZ + rng:NextNumber(0, R.slab))
-				),
-				Color = Color3.fromRGB(200, 210, 255),
-				Material = Enum.Material.Neon,
-				Transparency = 0.3,
-				Parent = folder,
-			})
-			table.insert(dust, d)
+		local d = part({
+			Name = "Dust",
+			Size = Vector3.new(0.15, 0.15, 3),
+			Position = origin + Vector3.new(x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C), -rowZ),
+			Color = Color3.fromRGB(200, 210, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.3,
+			Parent = folder,
+		})
+		table.insert(dust, d)
+		table.insert(entries, { part = d })
+	end
+
+	local lastPrune = 0
+	local function updateCells()
+		local ccx, ccy = math.floor(x / C), math.floor(y / C)
+		local czFrom, czTo = math.floor(z / R.slab), math.floor((z + R.viewDistance) / R.slab)
+		for cz = czFrom, czTo do
+			for cx = ccx - R.cellsX, ccx + R.cellsX do
+				for cy = ccy - R.cellsY, ccy + R.cellsY do
+					if not cells[`{cx},{cy},{cz}`] then
+						spawnCell(cx, cy, cz)
+					end
+				end
+			end
+		end
+		if os.clock() - lastPrune > 0.25 then
+			lastPrune = os.clock()
+			for key, cell in cells do
+				if
+					cell.cz < czFrom - 1
+					or math.abs(cell.cx - ccx) > R.cellsX + 1
+					or math.abs(cell.cy - ccy) > R.cellsY + 1
+				then
+					for _, entry in cell.entries do
+						entry.dead = true
+						entry.part:Destroy()
+					end
+					cells[key] = nil
+				end
+			end
 		end
 	end
 
@@ -354,22 +407,22 @@ function FlightController:Run(shipId: string)
 			local size = camera.ViewportSize
 			local nx = math.clamp((mouse.X / size.X - 0.5) * 2, -1, 1)
 			local ny = math.clamp((mouse.Y / size.Y - 0.5) * 2, -1, 1)
-			local targetX, targetY = nx * R.halfWidth, -ny * R.halfHeight
-			tvx = math.clamp((targetX - x) * 4, -def.handling, def.handling)
-			tvy = math.clamp((targetY - y) * 4, -def.handling, def.handling)
+			-- the cursor's offset from the centre sets the drift (small dead zone in the middle)
+			local function axis(n: number): number
+				return if math.abs(n) < 0.08 then 0 else math.clamp((n - math.sign(n) * 0.08) / 0.6, -1, 1)
+			end
+			tvx, tvy = axis(nx) * def.handling, -axis(ny) * def.handling
 		else
 			tvx, tvy = kx * def.handling, ky * def.handling
 		end
 		vx += (tvx - vx) * math.clamp(dt * 10, 0, 1)
 		vy += (tvy - vy) * math.clamp(dt * 10, 0, 1)
-		x = math.clamp(x + vx * dt, -R.halfWidth, R.halfWidth)
-		y = math.clamp(y + vy * dt, -R.halfHeight, R.halfHeight)
+		-- no walls: the field is endless in every direction
+		x += vx * dt
+		y += vy * dt
 
 		-- Spawn ahead / clean up behind
-		while spawnedTo < z + R.viewDistance do
-			spawnRow(spawnedTo)
-			spawnedTo += R.slab
-		end
+		updateCells()
 		local shipPos = origin + Vector3.new(x, y, -z)
 		local bank = CFrame.Angles(math.rad(vy * -0.25), 0, math.rad(-vx * 0.5))
 		FlightController.placeShip(ship, CFrame.new(shipPos) * bank)
@@ -388,7 +441,7 @@ function FlightController:Run(shipId: string)
 		local now = os.clock()
 		for i = #rocks, 1, -1 do
 			local rock = rocks[i]
-			if rock.z < z - 20 then
+			if rock.dead or rock.z < z - 20 then
 				rock.part:Destroy()
 				table.remove(rocks, i)
 			elseif math.abs(rock.z - z) < rock.radius + R.shipRadius then
@@ -423,7 +476,7 @@ function FlightController:Run(shipId: string)
 		end
 		for i = #gems, 1, -1 do
 			local gem = gems[i]
-			if gem.z < z - 10 then
+			if gem.dead or gem.z < z - 10 then
 				gem.part:Destroy()
 				table.remove(gems, i)
 			elseif
@@ -442,7 +495,7 @@ function FlightController:Run(shipId: string)
 		end
 		for i = #powerups, 1, -1 do
 			local pu = powerups[i]
-			if pu.z < z - 10 then
+			if pu.dead or pu.z < z - 10 then
 				pu.part:Destroy()
 				table.remove(powerups, i)
 			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
@@ -481,7 +534,7 @@ function FlightController:Run(shipId: string)
 		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
 		camera.CFrame =
-			CFrame.lookAt(shipPos + Vector3.new(-x * 0.15, 3.2 + shake, 14), shipPos + Vector3.new(0, 1, -30))
+			CFrame.lookAt(shipPos + Vector3.new(-vx * 0.03, 3.2 + shake, 14), shipPos + Vector3.new(0, 1, -30))
 
 		FlightController.Changed:Fire({
 			distance = z,
@@ -490,7 +543,10 @@ function FlightController:Run(shipId: string)
 			combo = combo,
 			shields = shields,
 			zone = Config.Zones[zi].name,
-			credits = math.floor(z / R.creditsPerStuds + bonusCredits) + crystals * R.crystalValue + nearMissCredits,
+			credits = math.floor(
+				(z / R.creditsPerStuds + bonusCredits + crystals * R.crystalValue + nearMissCredits) * mode.credits
+			),
+			mode = mode.name,
 			boosting = boosting,
 			powerups = (function()
 				local list = {}

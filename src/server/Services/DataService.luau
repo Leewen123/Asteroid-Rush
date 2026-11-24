@@ -12,7 +12,15 @@ local profiles: { [Player]: any } = {}
 local store: DataStore? = nil
 
 local function default()
-	return { credits = 0, ships = { Scout = true }, ship = "Scout", best = 0, runs = 0, crystals = 0 }
+	return {
+		credits = 0,
+		ships = { Scout = true },
+		ship = "Scout",
+		best = 0, -- best over all modes (leaderstats)
+		bests = {}, -- [modeId] = best distance
+		runs = 0,
+		crystals = 0,
+	}
 end
 
 local function load(player: Player)
@@ -29,6 +37,10 @@ local function load(player: Player)
 		if data[key] == nil then
 			data[key] = value
 		end
+	end
+	-- runs before modes existed were Classic
+	if data.best > 0 and not data.bests.Classic then
+		data.bests.Classic = data.best
 	end
 	return data
 end
@@ -58,6 +70,9 @@ function DataService:Sync(player: Player)
 	end
 	player:SetAttribute("Credits", profile.credits)
 	player:SetAttribute("Best", profile.best)
+	for modeId, best in profile.bests do
+		player:SetAttribute("Best_" .. modeId, best)
+	end
 	player:SetAttribute("Ship", profile.ship)
 	player:SetAttribute("OwnedShips", table.concat(owned, ","))
 	local stats = player:FindFirstChild("leaderstats")
