@@ -135,7 +135,8 @@ function Ui.autoScale(gui: ScreenGui)
 	scale.Parent = gui
 	local function update()
 		local size = workspace.CurrentCamera.ViewportSize
-		scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 760), 0.55, 1)
+		-- fill bigger screens too (popular games scale their UI with the screen)
+		scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 760) * 1.12, 0.6, 1.8)
 	end
 	update()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(update)

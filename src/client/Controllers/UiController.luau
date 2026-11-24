@@ -34,7 +34,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 90),
 		Position = UDim2.fromScale(0, 0.12),
 		Text = Config.GameName,
-		TextSize = 72,
+		TextSize = 80,
 		Font = Ui.Fonts.title,
 		TextColor3 = C.gold,
 		TextStrokeTransparency = 0.3,
@@ -43,17 +43,17 @@ function UiController:Start()
 	local stats = Ui.label({
 		Size = UDim2.new(1, 0, 0, 30),
 		Position = UDim2.new(0, 0, 0.12, 100), -- under the title
-		TextSize = 22,
+		TextSize = 28,
 		TextColor3 = C.text,
 		TextStrokeTransparency = 0.4,
 		Parent = menu,
 	})
 	Ui.button({
 		Name = "Play",
-		Size = UDim2.fromOffset(260, 70),
+		Size = UDim2.fromOffset(320, 84),
 		Position = UDim2.new(0.5, -130, 0.55, 0),
 		Text = "▶ PLAY",
-		TextSize = 34,
+		TextSize = 42,
 		BackgroundColor3 = C.good,
 		Parent = menu,
 	}, function()
@@ -61,8 +61,8 @@ function UiController:Start()
 	end)
 	Ui.button({
 		Name = "HangarButton",
-		Size = UDim2.fromOffset(260, 54),
-		Position = UDim2.new(0.5, -130, 0.55, 84),
+		Size = UDim2.fromOffset(320, 66),
+		Position = UDim2.new(0.5, -160, 0.55, 98),
 		Text = "🚀 HANGAR",
 		BackgroundColor3 = C.panelLight,
 		Parent = menu,
@@ -71,8 +71,8 @@ function UiController:Start()
 	end)
 	Ui.button({
 		Name = "UpgradesButton",
-		Size = UDim2.fromOffset(260, 54),
-		Position = UDim2.new(0.5, -130, 0.55, 148),
+		Size = UDim2.fromOffset(320, 66),
+		Position = UDim2.new(0.5, -160, 0.55, 176),
 		Text = "⬆ UPGRADES",
 		BackgroundColor3 = C.panelLight,
 		Parent = menu,
@@ -83,9 +83,9 @@ function UiController:Start()
 	-- Daily missions (right side of the menu)
 	local missionsPanel = Ui.new("Frame", {
 		Name = "Missions",
-		Size = UDim2.fromOffset(300, 0),
+		Size = UDim2.fromOffset(360, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Position = UDim2.new(1, -320, 0.42, 0),
+		Position = UDim2.new(0, 20, 0.56, 0), -- left side, beside the play buttons
 		BackgroundColor3 = C.panel,
 		BackgroundTransparency = 0.15,
 		Parent = menu,
@@ -112,7 +112,7 @@ function UiController:Start()
 		missionLines[i] = Ui.label({
 			Size = UDim2.fromScale(1, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			TextSize = 15,
+			TextSize = 21,
 			TextWrapped = true,
 			Font = Ui.Fonts.body,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -146,7 +146,7 @@ function UiController:Start()
 			Size = UDim2.fromOffset(120, 36),
 			Position = UDim2.new(1, -136, 0, 16),
 			Text = "DEV +50k",
-			TextSize = 16,
+			TextSize = 22,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
 			Parent = menu,
 		}, function()
@@ -159,7 +159,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 24),
 		Position = UDim2.new(0, 0, 1, -40),
 		Text = "Steer with the MOUSE (or WASD). Hold CLICK / SPACE to BOOST. Skim rocks for combos, grab crystals and power-ups.",
-		TextSize = 16,
+		TextSize = 22,
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
@@ -170,10 +170,10 @@ function UiController:Start()
 	for i, mode in Config.Modes do
 		modeButtons[mode.id] = Ui.button({
 			Name = "Mode" .. mode.id,
-			Size = UDim2.fromOffset(170, 46),
-			Position = UDim2.new(0.5, -265 + (i - 1) * 180, 0.42, 0),
+			Size = UDim2.fromOffset(200, 58),
+			Position = UDim2.new(0.5, -310 + (i - 1) * 210, 0.42, 0),
 			Text = `{mode.icon} {mode.name}`,
-			TextSize = 20,
+			TextSize = 26,
 			Parent = menu,
 		}, function()
 			selectedMode = mode.id
@@ -183,7 +183,7 @@ function UiController:Start()
 	local modeHint = Ui.label({
 		Size = UDim2.new(1, 0, 0, 22),
 		Position = UDim2.new(0, 0, 0.42, 52),
-		TextSize = 16,
+		TextSize = 22,
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
@@ -192,7 +192,7 @@ function UiController:Start()
 		Size = UDim2.fromOffset(220, 34),
 		Position = UDim2.fromOffset(20, 16),
 		Text = "",
-		TextSize = 28,
+		TextSize = 36,
 		Font = Ui.Fonts.title,
 		TextColor3 = C.gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -213,7 +213,7 @@ function UiController:Start()
 		Size = UDim2.fromOffset(220, 18),
 		Position = UDim2.fromOffset(20, 72),
 		Text = "",
-		TextSize = 14,
+		TextSize = 20,
 		TextColor3 = C.muted,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = menu,
@@ -252,7 +252,7 @@ function UiController:Start()
 	------------------------------------------------------------------ hangar
 	local hangar = Ui.new("Frame", {
 		Name = "Hangar",
-		Size = UDim2.fromOffset(760, 460),
+		Size = UDim2.fromOffset(1000, 600),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
@@ -262,7 +262,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 50),
 		Text = "🚀 HANGAR",
-		TextSize = 30,
+		TextSize = 38,
 		TextColor3 = C.gold,
 		Parent = hangar,
 	})
@@ -311,14 +311,14 @@ function UiController:Start()
 		local current = player:GetAttribute("Ship")
 		for order, def in Config.Ships do
 			local card = Ui.new("Frame", {
-				Size = UDim2.fromOffset(200, 370),
+				Size = UDim2.fromOffset(250, 500),
 				BackgroundColor3 = C.panelLight,
 				LayoutOrder = order,
 				Parent = list,
 			}, { Ui.corner(12) })
 			-- spinning 3D preview of the ship
 			local viewport = Ui.new("ViewportFrame", {
-				Size = UDim2.new(1, -20, 0, 150),
+				Size = UDim2.new(1, -20, 0, 210),
 				Position = UDim2.fromOffset(10, 8),
 				BackgroundColor3 = Color3.fromRGB(8, 10, 22),
 				Ambient = Color3.fromRGB(170, 170, 190),
@@ -335,16 +335,16 @@ function UiController:Start()
 			table.insert(previews, model)
 			Ui.label({
 				Size = UDim2.new(1, 0, 0, 30),
-				Position = UDim2.fromOffset(0, 162),
+				Position = UDim2.fromOffset(0, 226),
 				Text = def.name,
-				TextSize = 24,
+				TextSize = 30,
 				Parent = card,
 			})
 			Ui.label({
-				Size = UDim2.new(1, -20, 0, 150),
-				Position = UDim2.fromOffset(10, 194),
+				Size = UDim2.new(1, -20, 0, 160),
+				Position = UDim2.fromOffset(10, 268),
 				Text = `Top speed  {def.maxSpeed}\nAcceleration  {def.accel}\nHandling  {def.handling}\nShields  {def.shields}`,
-				TextSize = 17,
+				TextSize = 23,
 				TextColor3 = C.muted,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				Font = Ui.Fonts.body,
@@ -354,8 +354,8 @@ function UiController:Start()
 			local selected = current == def.id
 			Ui.button({
 				Name = "Ship" .. def.id,
-				Size = UDim2.new(1, -20, 0, 50),
-				Position = UDim2.new(0, 10, 1, -60),
+				Size = UDim2.new(1, -20, 0, 60),
+				Position = UDim2.new(0, 10, 1, -72),
 				BackgroundColor3 = if selected then C.good elseif has then C.accent else C.gold,
 				Text = if selected then "SELECTED" elseif has then "SELECT" else Format.credits(def.price),
 				Parent = card,
@@ -380,7 +380,7 @@ function UiController:Start()
 	------------------------------------------------------------------ upgrades
 	local upgrades = Ui.new("Frame", {
 		Name = "Upgrades",
-		Size = UDim2.fromOffset(600, 560),
+		Size = UDim2.fromOffset(760, 700),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
@@ -390,7 +390,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 50),
 		Text = "⬆ UPGRADES",
-		TextSize = 30,
+		TextSize = 38,
 		TextColor3 = C.gold,
 		Parent = upgrades,
 	})
@@ -420,7 +420,7 @@ function UiController:Start()
 		for order, def in Config.Upgrades do
 			local level = player:GetAttribute("Up_" .. def.id) or 0
 			local row = Ui.new("Frame", {
-				Size = UDim2.new(1, 0, 0, 74),
+				Size = UDim2.new(1, 0, 0, 92),
 				BackgroundColor3 = C.panelLight,
 				LayoutOrder = order,
 				Parent = upgradeRows,
@@ -429,7 +429,7 @@ function UiController:Start()
 				Size = UDim2.new(0.62, 0, 0, 30),
 				Position = UDim2.fromOffset(14, 6),
 				Text = `{def.icon} {def.name}`,
-				TextSize = 20,
+				TextSize = 26,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = row,
 			})
@@ -440,7 +440,7 @@ function UiController:Start()
 					"□",
 					def.max - level
 				)}`,
-				TextSize = 15,
+				TextSize = 21,
 				TextColor3 = C.muted,
 				Font = Ui.Fonts.body,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -449,8 +449,8 @@ function UiController:Start()
 			local maxed = level >= def.max
 			Ui.button({
 				Name = "Up" .. def.id,
-				Size = UDim2.new(0.32, 0, 0, 50),
-				Position = UDim2.new(0.66, 0, 0, 12),
+				Size = UDim2.new(0.32, 0, 0, 64),
+				Position = UDim2.new(0.66, 0, 0, 14),
 				BackgroundColor3 = if maxed then C.panel else C.gold,
 				Text = if maxed then "MAX" else Format.credits(Config.upgradePrice(def, level)),
 				Parent = row,
@@ -466,7 +466,7 @@ function UiController:Start()
 		end
 		-- engine trails (cosmetic)
 		local trailRow = Ui.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 120),
+			Size = UDim2.new(1, 0, 0, 150),
 			BackgroundTransparency = 1,
 			LayoutOrder = 100,
 			Parent = upgradeRows,
@@ -479,7 +479,7 @@ function UiController:Start()
 			Parent = trailRow,
 		})
 		local buttons = Ui.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 86),
+			Size = UDim2.new(1, 0, 0, 104),
 			Position = UDim2.fromOffset(0, 30),
 			BackgroundTransparency = 1,
 			Parent = trailRow,
@@ -497,10 +497,10 @@ function UiController:Start()
 			local colors = def.colors or { C.accent }
 			local button = Ui.button({
 				Name = "Trail" .. def.id,
-				Size = UDim2.fromOffset(88, 86),
+				Size = UDim2.fromOffset(110, 104),
 				LayoutOrder = order,
 				BackgroundColor3 = colors[1],
-				TextSize = 15,
+				TextSize = 21,
 				TextWrapped = true,
 				Text = if equipped
 					then `{def.name}\n✓`
@@ -546,7 +546,7 @@ function UiController:Start()
 	local distanceLabel = Ui.label({
 		Size = UDim2.new(1, 0, 0, 60),
 		Position = UDim2.fromOffset(0, 20),
-		TextSize = 52,
+		TextSize = 60,
 		Font = Ui.Fonts.title,
 		TextStrokeTransparency = 0.3,
 		Parent = hud,
@@ -554,7 +554,7 @@ function UiController:Start()
 	local infoLabel = Ui.label({
 		Size = UDim2.new(1, 0, 0, 26),
 		Position = UDim2.fromOffset(0, 80),
-		TextSize = 20,
+		TextSize = 26,
 		TextColor3 = C.muted,
 		TextStrokeTransparency = 0.4,
 		Parent = hud,
@@ -563,7 +563,7 @@ function UiController:Start()
 		Text = "",
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromScale(0, 0.3),
-		TextSize = 40,
+		TextSize = 48,
 		Font = Ui.Fonts.title,
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
@@ -598,7 +598,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 30),
 		Position = UDim2.new(0, 0, 1, -70),
 		Text = "SPACE / tap to skip",
-		TextSize = 20,
+		TextSize = 26,
 		TextColor3 = C.muted,
 		TextStrokeTransparency = 0.4,
 		Visible = false,
@@ -611,7 +611,7 @@ function UiController:Start()
 	------------------------------------------------------------------ results
 	local results = Ui.new("Frame", {
 		Name = "Results",
-		Size = UDim2.fromOffset(460, 330),
+		Size = UDim2.fromOffset(600, 440),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
@@ -622,22 +622,22 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromOffset(0, 10),
 		Text = "💥 CRASHED",
-		TextSize = 34,
+		TextSize = 42,
 		TextColor3 = C.danger,
 		Parent = results,
 	})
 	local resultText = Ui.label({
-		Size = UDim2.new(1, -40, 0, 150),
+		Size = UDim2.new(1, -40, 0, 270),
 		Position = UDim2.fromOffset(20, 64),
-		TextSize = 20,
+		TextSize = 26,
 		Font = Ui.Fonts.body,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = results,
 	})
 	Ui.button({
 		Name = "Again",
-		Size = UDim2.fromOffset(200, 56),
-		Position = UDim2.new(0, 20, 1, -76),
+		Size = UDim2.fromOffset(260, 68),
+		Position = UDim2.new(0, 24, 1, -90),
 		Text = "▶ AGAIN",
 		BackgroundColor3 = C.good,
 		Parent = results,
@@ -646,8 +646,8 @@ function UiController:Start()
 		UiController.Play()
 	end)
 	Ui.button({
-		Size = UDim2.fromOffset(200, 56),
-		Position = UDim2.new(1, -220, 1, -76),
+		Size = UDim2.fromOffset(260, 68),
+		Position = UDim2.new(1, -284, 1, -90),
 		Text = "MENU",
 		BackgroundColor3 = C.panelLight,
 		Parent = results,
@@ -700,7 +700,7 @@ function UiController:Start()
 	------------------------------------------------------------------ revive offer
 	local revive = Ui.new("Frame", {
 		Name = "Revive",
-		Size = UDim2.fromOffset(420, 230),
+		Size = UDim2.fromOffset(540, 290),
 		Position = UDim2.fromScale(0.5, 0.45),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
@@ -713,7 +713,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromOffset(0, 10),
 		Text = "CONTINUE?",
-		TextSize = 40,
+		TextSize = 48,
 		Font = Ui.Fonts.title,
 		TextColor3 = C.good,
 		ZIndex = 16,
@@ -775,7 +775,7 @@ function UiController:Start()
 		Size = UDim2.new(1, 0, 0, 24),
 		Position = UDim2.new(0, 0, 1, -44),
 		Text = "Keep your distance, crystals and combo bonus!",
-		TextSize = 16,
+		TextSize = 22,
 		TextColor3 = C.muted,
 		ZIndex = 16,
 		Parent = revive,
@@ -811,7 +811,7 @@ function UiController:Start()
 		end
 		local panel = Ui.new("Frame", {
 			Name = "Daily",
-			Size = UDim2.fromOffset(640, 300),
+			Size = UDim2.fromOffset(700, 340),
 			Position = UDim2.fromScale(0.5, 0.5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = C.panel,
@@ -823,7 +823,7 @@ function UiController:Start()
 			Size = UDim2.new(1, 0, 0, 50),
 			Position = UDim2.fromOffset(0, 8),
 			Text = "🎁 DAILY REWARD",
-			TextSize = 36,
+			TextSize = 44,
 			Font = Ui.Fonts.title,
 			TextColor3 = C.gold,
 			ZIndex = 21,
@@ -833,7 +833,7 @@ function UiController:Start()
 			Size = UDim2.new(1, 0, 0, 24),
 			Position = UDim2.fromOffset(0, 56),
 			Text = `{claim.streak}-day streak! Come back tomorrow for more.`,
-			TextSize = 18,
+			TextSize = 24,
 			TextColor3 = C.muted,
 			ZIndex = 21,
 			Parent = panel,
@@ -857,7 +857,7 @@ function UiController:Start()
 				Size = UDim2.new(1, 0, 0, 30),
 				Position = UDim2.fromOffset(0, 8),
 				Text = if day == 7 then "DAY 7⭐" else `DAY {day}`,
-				TextSize = 18,
+				TextSize = 24,
 				ZIndex = 22,
 				Parent = tile,
 			})
@@ -890,7 +890,7 @@ function UiController:Start()
 		Text = "",
 		Size = UDim2.new(1, 0, 0, 34),
 		Position = UDim2.new(0, 0, 1, -90),
-		TextSize = 22,
+		TextSize = 28,
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 		Parent = gui,
