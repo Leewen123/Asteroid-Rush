@@ -15,3 +15,10 @@
 - **No more invisible walls:** the field is endless in every direction. Space is cut into 60x60x30 cells; cells around and ahead of the ship are filled from a per-cell seed and cleared when left behind / far to the side. Mouse now sets the drift direction (dead zone in the centre) instead of a target inside a box. Tested: drifted to x=95 (old wall at 55) with 275 rocks around the ship, ~2,000 rocks total at 60 FPS (first try was 3,700 → cut cells and view distance); screenshot.
 - **Fixes:** stats line overlapped the title; UI frames named (Menu/Hangar/Hud/Results) for tests.
 - **Note:** saving doesn't work in this unsaved place (Studio API access off): progress resets each playtest until the place is published with API access on.
+
+## 2026-11-24: Run 4, upgrades, daily missions, rock shapes, slow-mo crash (user requests)
+- **Upgrades** (⬆ UPGRADES on the menu): Power-up Duration (+1s/level, 5), Magnet Range (+8 studs/level, 5), Extra Shield (+1/run, 2), Head Start (+400 m/level, 3); price = base × (level+1). Server cap allows the head start distance.
+- **Daily missions** (panel on the menu): 3 per UTC day from a pool of 7 (fly 1,500/3,000 m, 25 crystals, x8 combo, 5 runs, 3 power-ups, 800 m in Hardcore), progressed at run end, paid automatically. Verified while the user played: two missions completed in one Hardcore run (1,513 m, x19 combo) and paid out.
+- **DEV +50k** button (Studio only) since saving is off in the unpublished place.
+- **User requests:** rocks now come as round boulders, tumbling blocks, flat slabs and lumpy clusters; 30% rotate in place (only near the ship). Crash plays in **slow motion** (0.3x, ~6.7s): the part the rock hit blows off first (tested: the Nose was 12.6 studs away while the rest was intact), then the whole ship explodes 0.45s (crash time) later; **Space / tap skips** (tested: skipped at 4.3s). Screenshots of both.
+- Not visually checked yet: the Upgrades window and missions panel layout (the user was playing).

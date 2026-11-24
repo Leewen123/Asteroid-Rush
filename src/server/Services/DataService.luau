@@ -20,6 +20,8 @@ local function default()
 		bests = {}, -- [modeId] = best distance
 		runs = 0,
 		crystals = 0,
+		upgrades = {}, -- [upgradeId] = level
+		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
 end
 
@@ -75,6 +77,9 @@ function DataService:Sync(player: Player)
 	end
 	player:SetAttribute("Ship", profile.ship)
 	player:SetAttribute("OwnedShips", table.concat(owned, ","))
+	for id, level in profile.upgrades do
+		player:SetAttribute("Up_" .. id, level)
+	end
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Best.Value = math.floor(profile.best)

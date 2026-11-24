@@ -2,7 +2,9 @@
 -- on the client (instant response at high speed); the server checks the numbers are plausible
 -- for the ship and time flown before paying out.
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
@@ -27,7 +29,8 @@ function GameService:_endRun(player: Player, result)
 	local ship = Config.ship(profile.ship)
 	local mode = Config.mode(run.mode)
 	local topSpeed = ship.maxSpeed * mode.speed * R.boostMultiplier
-	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50)
+	local headStart = (profile.upgrades.HeadStart or 0) * Config.HeadStartPerLevel
+	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50 + headStart)
 	local crystals = math.clamp(math.floor(tonumber(result.crystals) or 0), 0, math.floor(distance / R.slab) + 1)
 	local nearMisses = math.clamp(math.floor(tonumber(result.nearMissCredits) or 0), 0, math.floor(distance / 4))
 
@@ -36,6 +39,19 @@ function GameService:_endRun(player: Player, result)
 	profile.credits += earned
 	profile.crystals += crystals
 	profile.runs += 1
+	-- daily missions
+	local missionCredits = self:_progressMissions(player, profile, {
+		distance = distance,
+		crystals = crystals,
+		bestCombo = math.clamp(math.floor(tonumber(result.bestCombo) or 0), 0, math.floor(distance / 4)),
+		runs = 1,
+		powerups = math.clamp(math.floor(tonumber(result.powerups) or 0), 0, math.floor(distance / 300) + 1),
+		hardcoreDistance = if mode.id == "Hardcore" then distance else 0,
+	})
+	if missionCredits > 0 then
+		profile.credits += missionCredits
+		earned += missionCredits
+	end
 	local best = profile.bests[mode.id] or 0
 	local newBest = distance > best
 	if newBest then
@@ -45,6 +61,87 @@ function GameService:_endRun(player: Player, result)
 	end
 	data:Sync(player)
 	return true, { earned = earned, distance = math.floor(distance), best = best, newBest = newBest, mode = mode.name }
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- Today's 3 missions (re-rolled each UTC day, same pick for the whole day)
+function GameService:_missions(player: Player, profile)
+	if not profile.missions or profile.missions.day ~= today() then
+		local pool = table.clone(Config.Missions)
+		local rng = Random.new(player.UserId + today() * 7)
+		local list = {}
+		for _ = 1, 3 do
+			local def = table.remove(pool, rng:NextInteger(1, #pool))
+			table.insert(list, { id = def.id, progress = 0, done = false })
+		end
+		profile.missions = { day = today(), list = list }
+	end
+	local view = {}
+	for _, m in profile.missions.list do
+		for _, def in Config.Missions do
+			if def.id == m.id then
+				table.insert(
+					view,
+					{ text = def.text, progress = m.progress, target = def.target, reward = def.reward, done = m.done }
+				)
+			end
+		end
+	end
+	player:SetAttribute("Missions", HttpService:JSONEncode(view))
+	return profile.missions
+end
+
+-- Advance missions with a finished run; returns credits paid for completed ones
+function GameService:_progressMissions(player: Player, profile, stats): number
+	local paid = 0
+	for _, m in self:_missions(player, profile).list do
+		local def
+		for _, d in Config.Missions do
+			if d.id == m.id then
+				def = d
+			end
+		end
+		if def and not m.done then
+			local value = stats[def.stat] or 0
+			m.progress = if def.kind == "run" then math.max(m.progress, value) else m.progress + value
+			m.progress = math.min(m.progress, def.target)
+			if m.progress >= def.target then
+				m.done = true
+				paid += def.reward
+			end
+		end
+	end
+	self:_missions(player, profile)
+	return paid
+end
+
+function GameService:_upgrade(player: Player, id: string)
+	local data = self.services.DataService
+	local profile = data:Get(player)
+	local def
+	for _, d in Config.Upgrades do
+		if d.id == id then
+			def = d
+		end
+	end
+	if not def then
+		return false, "Unknown upgrade."
+	end
+	local level = profile.upgrades[id] or 0
+	if level >= def.max then
+		return false, "Already maxed."
+	end
+	local price = Config.upgradePrice(def, level)
+	if profile.credits < price then
+		return false, `You need {Format.credits(price)}.`
+	end
+	profile.credits -= price
+	profile.upgrades[id] = level + 1
+	data:Sync(player)
+	return true, `{def.name} upgraded to level {level + 1}!`
 end
 
 function GameService:_buy(player: Player, id: string)
@@ -83,11 +180,29 @@ function GameService:Start()
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
 		elseif action == "EndRun" then
 			return self:_endRun(player, arg)
+		elseif action == "Upgrade" and typeof(arg) == "string" then
+			return self:_upgrade(player, arg)
+		elseif action == "DevCredits" and RunService:IsStudio() then
+			local profile = self.services.DataService:Get(player)
+			profile.credits += 50000
+			self.services.DataService:Sync(player)
+			return true, "+50,000 (Studio dev)"
 		elseif action == "Ship" and typeof(arg) == "string" then
 			return self:_buy(player, arg)
 		end
 		return false, "Unknown request."
 	end
+	task.spawn(function()
+		while true do
+			for _, player in game:GetService("Players"):GetPlayers() do
+				local profile = self.services.DataService:Get(player)
+				if profile then
+					self:_missions(player, profile)
+				end
+			end
+			task.wait(5)
+		end
+	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		runStarted[player] = nil
 	end)

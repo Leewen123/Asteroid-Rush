@@ -132,6 +132,7 @@ Config.Run = {
 	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)
 	cellsY = 2,
 	launchZone = 120, -- no rocks in the first studs of a run
+	spinChance = 0.3, -- share of rocks that rotate
 	slab = 30, -- studs of depth per spawn row
 	baseRocks = 3, -- rocks per row at the start
 	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown
@@ -156,6 +157,38 @@ Config.Powerups = {
 	Magnet = { icon = "🧲", color = Color3.fromRGB(255, 80, 80), text = "MAGNET" },
 	Bubble = { icon = "🫧", color = Color3.fromRGB(110, 210, 255), text = "BUBBLE SHIELD" },
 	Double = { icon = "✖2", color = Color3.fromRGB(255, 220, 60), text = "DOUBLE CREDITS" },
+}
+
+-- Permanent upgrades (credits). price = base * (level + 1) for the next level.
+Config.Upgrades = {
+	{ id = "Duration", name = "Power-up Duration", icon = "⏱", max = 5, base = 600, desc = "+1s per level" },
+	{ id = "Magnet", name = "Magnet Range", icon = "🧲", max = 5, base = 500, desc = "+8 studs per level" },
+	{ id = "Shield", name = "Extra Shield", icon = "🛡", max = 2, base = 4000, desc = "+1 shield per run" },
+	{ id = "HeadStart", name = "Head Start", icon = "🚀", max = 3, base = 2500, desc = "start 400 m further" },
+}
+Config.HeadStartPerLevel = 400
+
+function Config.upgradePrice(def, level: number): number
+	return def.base * (level + 1)
+end
+
+-- Daily missions: 3 per UTC day from this pool. kind: "run" = best single-run value,
+-- "total" = summed over the day's runs. stat comes from the run result.
+Config.Missions = {
+	{ id = "Fly1500", kind = "run", stat = "distance", target = 1500, reward = 400, text = "Fly 1,500 m in one run" },
+	{ id = "Fly3000", kind = "run", stat = "distance", target = 3000, reward = 900, text = "Fly 3,000 m in one run" },
+	{ id = "Crystals25", kind = "total", stat = "crystals", target = 25, reward = 350, text = "Collect 25 crystals" },
+	{ id = "Combo8", kind = "run", stat = "bestCombo", target = 8, reward = 400, text = "Reach a x8 combo" },
+	{ id = "Runs5", kind = "total", stat = "runs", target = 5, reward = 250, text = "Play 5 runs" },
+	{ id = "Powerups3", kind = "total", stat = "powerups", target = 3, reward = 350, text = "Grab 3 power-ups" },
+	{
+		id = "Hardcore800",
+		kind = "run",
+		stat = "hardcoreDistance",
+		target = 800,
+		reward = 700,
+		text = "Fly 800 m in HARDCORE",
+	},
 }
 
 -- Zones cycle every Config.Run.zoneLength studs: rock colours, fog and accent

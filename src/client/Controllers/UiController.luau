@@ -1,7 +1,9 @@
 -- Menus and HUD: main menu (PLAY / HANGAR), hangar with ship cards, in-run HUD with popups,
 -- and the results screen after a crash.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -67,6 +69,92 @@ function UiController:Start()
 	}, function()
 		UiController.OpenHangar()
 	end)
+	Ui.button({
+		Name = "UpgradesButton",
+		Size = UDim2.fromOffset(260, 54),
+		Position = UDim2.new(0.5, -130, 0.55, 148),
+		Text = "⬆ UPGRADES",
+		BackgroundColor3 = C.panelLight,
+		Parent = menu,
+	}, function()
+		UiController.OpenUpgrades()
+	end)
+
+	-- Daily missions (right side of the menu)
+	local missionsPanel = Ui.new("Frame", {
+		Name = "Missions",
+		Size = UDim2.fromOffset(300, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.new(1, -320, 0.42, 0),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0.15,
+		Parent = menu,
+	}, {
+		Ui.corner(12),
+		Ui.new("UIPadding", {
+			PaddingTop = UDim.new(0, 10),
+			PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
+		}),
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Text = "📋 DAILY MISSIONS",
+		TextColor3 = C.gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 0,
+		Parent = missionsPanel,
+	})
+	local missionLines = {}
+	for i = 1, 3 do
+		missionLines[i] = Ui.label({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			TextSize = 15,
+			TextWrapped = true,
+			Font = Enum.Font.GothamMedium,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = i,
+			Parent = missionsPanel,
+		})
+	end
+	local function refreshMissions()
+		local ok, list = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Missions") or "[]")
+		list = if ok then list else {}
+		for i, line in missionLines do
+			local m = list[i]
+			line.Visible = m ~= nil
+			if m then
+				line.Text = if m.done
+					then `✅ {m.text}`
+					else `▫️ {m.text}\n     {Format.number(m.progress)}/{Format.number(m.target)} · {Format.credits(
+						m.reward
+					)}`
+				line.TextColor3 = if m.done then C.good else C.text
+			end
+		end
+	end
+	player:GetAttributeChangedSignal("Missions"):Connect(refreshMissions)
+	refreshMissions()
+
+	-- Studio-only dev button: credits for testing (saving is off in an unpublished place)
+	if RunService:IsStudio() then
+		Ui.button({
+			Name = "Dev",
+			Size = UDim2.fromOffset(120, 36),
+			Position = UDim2.new(1, -136, 0, 16),
+			Text = "DEV +50k",
+			TextSize = 16,
+			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
+			Parent = menu,
+		}, function()
+			local ok, message = Remotes.Request:InvokeServer("DevCredits")
+			UiController:Toast(message, if ok then C.good else C.danger)
+		end)
+	end
+
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Position = UDim2.new(0, 0, 1, -40),
@@ -224,6 +312,102 @@ function UiController:Start()
 		renderHangar()
 	end
 
+	------------------------------------------------------------------ upgrades
+	local upgrades = Ui.new("Frame", {
+		Name = "Upgrades",
+		Size = UDim2.fromOffset(560, 420),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		Parent = gui,
+	}, { Ui.corner(14) })
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Text = "⬆ UPGRADES",
+		TextSize = 30,
+		TextColor3 = C.gold,
+		Parent = upgrades,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(1, -50, 0, 10),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		Parent = upgrades,
+	}, function()
+		upgrades.Visible = false
+		menu.Visible = true
+	end)
+	local upgradeRows = Ui.new("Frame", {
+		Size = UDim2.new(1, -30, 1, -70),
+		Position = UDim2.fromOffset(15, 60),
+		BackgroundTransparency = 1,
+		Parent = upgrades,
+	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	local function renderUpgrades()
+		for _, child in upgradeRows:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		for order, def in Config.Upgrades do
+			local level = player:GetAttribute("Up_" .. def.id) or 0
+			local row = Ui.new("Frame", {
+				Size = UDim2.new(1, 0, 0, 74),
+				BackgroundColor3 = C.panelLight,
+				LayoutOrder = order,
+				Parent = upgradeRows,
+			}, { Ui.corner(10) })
+			Ui.label({
+				Size = UDim2.new(0.62, 0, 0, 30),
+				Position = UDim2.fromOffset(14, 6),
+				Text = `{def.icon} {def.name}`,
+				TextSize = 20,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = row,
+			})
+			Ui.label({
+				Size = UDim2.new(0.62, 0, 0, 24),
+				Position = UDim2.fromOffset(14, 40),
+				Text = `{def.desc} · level {level}/{def.max}  {string.rep("■", level)}{string.rep(
+					"□",
+					def.max - level
+				)}`,
+				TextSize = 15,
+				TextColor3 = C.muted,
+				Font = Enum.Font.GothamMedium,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = row,
+			})
+			local maxed = level >= def.max
+			Ui.button({
+				Name = "Up" .. def.id,
+				Size = UDim2.new(0.32, 0, 0, 50),
+				Position = UDim2.new(0.66, 0, 0, 12),
+				BackgroundColor3 = if maxed then C.panel else C.gold,
+				TextColor3 = if maxed then C.muted else Color3.fromRGB(30, 25, 10),
+				Text = if maxed then "MAX" else Format.credits(Config.upgradePrice(def, level)),
+				Parent = row,
+			}, function()
+				if maxed then
+					return
+				end
+				local ok, message = Remotes.Request:InvokeServer("Upgrade", def.id)
+				UiController:Toast(message, if ok then C.good else C.danger)
+				task.wait(0.2)
+				renderUpgrades()
+			end)
+		end
+	end
+
+	function UiController.OpenUpgrades()
+		menu.Visible = false
+		upgrades.Visible = true
+		renderUpgrades()
+	end
+
 	------------------------------------------------------------------ HUD
 	local hud = Ui.new(
 		"Frame",
@@ -273,6 +457,22 @@ function UiController:Start()
 		popupTween =
 			TweenService:Create(popup, TweenInfo.new(0.9), { TextTransparency = 1, TextStrokeTransparency = 1 })
 		popupTween:Play()
+	end)
+
+	-- "SPACE to skip" while the slow-motion crash plays
+	local skipHint = Ui.label({
+		Name = "SkipHint",
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0, 0, 1, -70),
+		Text = "SPACE / tap to skip",
+		TextSize = 20,
+		TextColor3 = C.muted,
+		TextStrokeTransparency = 0.4,
+		Visible = false,
+		Parent = gui,
+	})
+	FlightController.Crashing.Event:Connect(function(on)
+		skipHint.Visible = on
 	end)
 
 	------------------------------------------------------------------ results

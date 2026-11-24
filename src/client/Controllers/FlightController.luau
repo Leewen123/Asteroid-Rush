@@ -18,6 +18,7 @@ local FlightController = {}
 FlightController.Changed = Instance.new("BindableEvent")
 FlightController.Ended = Instance.new("BindableEvent")
 FlightController.Popup = Instance.new("BindableEvent") -- (text, color)
+FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slow-motion crash plays)
 
 local running = false
 
@@ -133,11 +134,19 @@ function FlightController:Run(shipId: string, modeId: string?)
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local origin = R.origin
-	local z = 0 -- distance flown (ship at origin + (x, y, -z))
+	-- Permanent upgrades
+	local function up(id: string): number
+		return player:GetAttribute("Up_" .. id) or 0
+	end
+	local headStart = up("HeadStart") * Config.HeadStartPerLevel
+	local powerupSeconds = R.powerupSeconds + up("Duration")
+	local magnetRange = 30 + up("Magnet") * 8
+	local z = headStart -- distance flown (ship at origin + (x, y, -z))
+	local powerupsTaken = 0
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
-	local shields = def.shields
+	local shields = def.shields + up("Shield")
 	local invulnerableUntil = 0
 	local crystals, nearMissCredits, combo, bestCombo = 0, 0, 0, 0
 	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)
@@ -165,12 +174,24 @@ function FlightController:Run(shipId: string, modeId: string?)
 	-- rocks per cell = rocks per (old) row scaled by the cell's share of that row's area
 	local areaShare = (C * C) / (R.halfWidth * 2 * R.halfHeight * 2)
 
+	-- Remove an entry's parts (rocks can be made of several lumps)
+	local function kill(entry)
+		entry.part:Destroy()
+		if entry.lumps then
+			for _, lump in entry.lumps do
+				lump.part:Destroy()
+			end
+		end
+	end
+
+	local spinning = {} -- rocks that rotate in place
+
 	local function spawnCell(cx: number, cy: number, cz: number)
 		local key = `{cx},{cy},{cz}`
 		local entries = {}
 		cells[key] = { cx = cx, cy = cy, cz = cz, entries = entries }
 		local rowZ = cz * R.slab
-		if rowZ < R.launchZone then
+		if rowZ < R.launchZone + headStart then
 			return -- clear launch zone
 		end
 		local cellRng = Random.new(bit32.bxor(runSeed, cx * 73856093, cy * 19349663, cz * 83492791))
@@ -183,16 +204,77 @@ function FlightController:Run(shipId: string, modeId: string?)
 			local rx = x0 + cellRng:NextNumber(0, C)
 			local ry = y0 + cellRng:NextNumber(0, C)
 			local rz = rowZ + cellRng:NextNumber(0, R.slab)
+			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
+			local color = zone.rock:Lerp(Color3.new(0, 0, 0), cellRng:NextNumber(0, 0.25))
+			local center = origin + Vector3.new(rx, ry, -rz)
+			local rot = CFrame.Angles(
+				cellRng:NextNumber(0, math.pi * 2),
+				cellRng:NextNumber(0, math.pi * 2),
+				cellRng:NextNumber(0, math.pi * 2)
+			)
+			local d = radius * 2
+			local kind = cellRng:NextNumber()
 			local rock = part({
 				Name = "Rock",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * radius * 2,
-				Position = origin + Vector3.new(rx, ry, -rz),
-				Color = zone.rock:Lerp(Color3.new(0, 0, 0), cellRng:NextNumber(0, 0.25)),
+				Color = color,
 				Material = Enum.Material.Rock,
 				Parent = folder,
 			})
-			local entry = { part = rock, radius = radius, x = rx, y = ry, z = rz, passed = false }
+			local lumps = nil
+			if kind < 0.35 then
+				rock.Shape = Enum.PartType.Ball
+				rock.Size = Vector3.one * d
+			elseif kind < 0.65 then
+				rock.Size = Vector3.new(
+					d * cellRng:NextNumber(0.7, 1),
+					d * cellRng:NextNumber(0.6, 0.95),
+					d * cellRng:NextNumber(0.7, 1)
+				)
+			elseif kind < 0.8 then
+				rock.Shape = Enum.PartType.Cylinder
+				rock.Size = Vector3.new(d * 0.45, d, d)
+			else
+				rock.Shape = Enum.PartType.Ball
+				rock.Size = Vector3.one * d * 0.8
+				lumps = {}
+				for _ = 1, 2 do
+					local offset = CFrame.new(cellRng:NextUnitVector() * d * 0.3)
+					local lump = part({
+						Name = "Rock",
+						Shape = Enum.PartType.Ball,
+						Size = Vector3.one * d * cellRng:NextNumber(0.45, 0.6),
+						Color = color:Lerp(Color3.new(0, 0, 0), 0.1),
+						Material = Enum.Material.Rock,
+						Parent = folder,
+					})
+					table.insert(lumps, { part = lump, offset = offset })
+				end
+			end
+			local entry = {
+				part = rock,
+				lumps = lumps,
+				radius = radius * 0.92,
+				x = rx,
+				y = ry,
+				z = rz,
+				passed = false,
+				center = center,
+				rot = rot,
+			}
+			local function place()
+				rock.CFrame = CFrame.new(center) * entry.rot
+				if lumps then
+					for _, lump in lumps do
+						lump.part.CFrame = CFrame.new(center) * entry.rot * lump.offset
+					end
+				end
+			end
+			place()
+			entry.place = place
+			if cellRng:NextNumber() < R.spinChance then
+				entry.spin = CFrame.fromAxisAngle(cellRng:NextUnitVector(), cellRng:NextNumber(0.4, 1.6))
+				table.insert(spinning, entry)
+			end
 			table.insert(rocks, entry)
 			table.insert(entries, entry)
 		end
@@ -270,7 +352,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 				then
 					for _, entry in cell.entries do
 						entry.dead = true
-						entry.part:Destroy()
+						kill(entry)
 					end
 					cells[key] = nil
 				end
@@ -278,76 +360,139 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 	end
 
-	local function finish()
+	local function finish(hitPos: Vector3?)
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
-		-- Crash: the ship breaks into pieces that tumble away, a fireball grows and fades, a flash,
-		-- the engine's boom, and the camera shakes while it pulls back a little
+		FlightController.Crashing:Fire(true)
+		-- Crash in slow motion: the part the rock hit blows off first (a wing, the nose...), then the
+		-- whole ship explodes. Space skips straight to the results.
 		local center = ship.PrimaryPart.Position
-		local explosion = Instance.new("Explosion")
-		explosion.Position = center
-		explosion.BlastRadius = 12
-		explosion.BlastPressure = 0
-		explosion.DestroyJointRadiusPercent = 0
-		explosion.Parent = folder
-		local pieces = {}
+		hitPos = hitPos or center
+		local shipParts = {}
 		for _, p in ship:GetDescendants() do
-			if p:IsA("BasePart") then
-				local away = (p.Position - center)
-				away = if away.Magnitude > 0.1 then away.Unit else rng:NextUnitVector()
-				table.insert(pieces, {
-					part = p,
-					velocity = away * rng:NextNumber(25, 45)
-						+ rng:NextUnitVector() * 12
-						+ Vector3.new(0, 0, -speed * 0.25),
-					spin = CFrame.Angles(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8)),
-				})
+			if p:IsA("BasePart") and p.Name ~= "BubbleFx" then
+				table.insert(shipParts, p)
 				local emitter = p:FindFirstChildOfClass("ParticleEmitter")
 				if emitter then
 					emitter.Enabled = false
 				end
 			end
 		end
-		local fireball = part({
-			Name = "Fireball",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(2, 2, 2),
-			Position = center,
-			Color = Color3.fromRGB(255, 150, 40),
-			Material = Enum.Material.Neon,
-			Parent = folder,
-		})
-		local flash = Instance.new("PointLight")
-		flash.Color = Color3.fromRGB(255, 170, 80)
-		flash.Range = 60
-		flash.Brightness = 12
-		flash.Parent = fireball
-		local smoke = Instance.new("ParticleEmitter")
-		smoke.Color = ColorSequence.new(Color3.fromRGB(90, 80, 75))
-		smoke.Size = NumberSequence.new(3, 9)
-		smoke.Transparency = NumberSequence.new(0.3, 1)
-		smoke.Lifetime = NumberRange.new(0.8, 1.4)
-		smoke.Speed = NumberRange.new(6, 14)
-		smoke.SpreadAngle = Vector2.new(180, 180)
-		smoke.Rate = 0
-		smoke.Parent = fireball
-		smoke:Emit(40)
+		-- the ship part closest to the rock takes the hit
+		local hitPart, hitDist = nil, math.huge
+		for _, p in shipParts do
+			if p.Name ~= "Engine" and p.Name ~= "Cockpit" then
+				local dist = (p.Position - hitPos).Magnitude
+				if dist < hitDist then
+					hitPart, hitDist = p, dist
+				end
+			end
+		end
+		local impact = hitPart and hitPart.Position or center
+
+		local function fireballAt(pos: Vector3, color: Color3)
+			local ball = part({
+				Name = "Fireball",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(1, 1, 1),
+				Position = pos,
+				Color = color,
+				Material = Enum.Material.Neon,
+				Parent = folder,
+			})
+			local light = Instance.new("PointLight")
+			light.Color = color
+			light.Range = 50
+			light.Brightness = 10
+			light.Parent = ball
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Color = ColorSequence.new(Color3.fromRGB(90, 80, 75))
+			smoke.Size = NumberSequence.new(2, 8)
+			smoke.Transparency = NumberSequence.new(0.3, 1)
+			smoke.Lifetime = NumberRange.new(1.5, 2.5)
+			smoke.Speed = NumberRange.new(3, 8)
+			smoke.SpreadAngle = Vector2.new(180, 180)
+			smoke.Rate = 0
+			smoke.TimeScale = 0.4
+			smoke.Parent = ball
+			smoke:Emit(30)
+			return ball, light
+		end
+
+		-- pieces: { part, velocity, spin, free }
+		local pieces = {}
+		local drift = Vector3.new(vx * 0.3, vy * 0.3, -speed * 0.35) -- the wreck keeps gliding forward
+		for _, p in shipParts do
+			table.insert(pieces, {
+				part = p,
+				velocity = drift,
+				spin = CFrame.Angles(0.6, 0.3, 1.2),
+				free = false,
+			})
+		end
+		local function blowOff(piece, from: Vector3, force: number)
+			local away = piece.part.Position - from
+			away = if away.Magnitude > 0.1 then away.Unit else rng:NextUnitVector()
+			piece.free = true
+			piece.velocity = drift + away * force * rng:NextNumber(0.7, 1.2) + rng:NextUnitVector() * force * 0.3
+			piece.spin = CFrame.Angles(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8))
+		end
+		-- 1) the hit part breaks off with a small blast at the impact point
+		local small, smallLight = fireballAt(impact, Color3.fromRGB(255, 190, 80))
+		for _, piece in pieces do
+			if piece.part == hitPart then
+				blowOff(piece, hitPos, 30)
+			end
+		end
+
+		local skip = false
+		local skipConn = UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
+				skip = true
+			end
+		end)
+		local SLOW = 0.3 -- slow-motion speed
+		local LENGTH = 2 -- seconds of (slowed) crash time
+		local big, bigLight = nil, nil
+		local simT = 0
 		local camFrom = camera.CFrame
-		local t0 = os.clock()
-		while os.clock() - t0 < 1.6 do
-			local dt = task.wait()
-			local t = (os.clock() - t0) / 1.6
+		local wreckCenter = center
+		while simT < LENGTH and not skip do
+			local dt = task.wait() * SLOW
+			simT += dt
+			-- 2) the whole ship goes up a moment later
+			if not big and simT > 0.45 then
+				wreckCenter = ship.PrimaryPart.Position
+				big, bigLight = fireballAt(wreckCenter, Color3.fromRGB(255, 140, 40))
+				for _, piece in pieces do
+					if not piece.free then
+						blowOff(piece, wreckCenter, 40)
+					end
+				end
+			end
 			for _, piece in pieces do
-				piece.velocity *= 0.985
+				if piece.free then
+					piece.velocity *= 0.99
+				end
 				piece.part.CFrame = (piece.part.CFrame + piece.velocity * dt) * piece.spin:Lerp(CFrame.new(), 1 - dt)
 			end
-			fireball.Size = Vector3.one * (2 + 22 * math.sqrt(math.min(t * 2, 1)))
-			fireball.Transparency = math.clamp(t * 1.4, 0, 1)
-			flash.Brightness = 12 * (1 - t)
-			local shake = (1 - t) * 0.6
-			camera.CFrame = (camFrom + (camFrom.Position - center).Unit * t * 10)
+			local st = math.min(simT / 0.6, 1)
+			small.Size = Vector3.one * (1 + 9 * math.sqrt(st))
+			small.Transparency = st
+			smallLight.Brightness = 10 * (1 - st)
+			if big then
+				local bt = math.min((simT - 0.45) / 1.2, 1)
+				big.Size = Vector3.one * (2 + 24 * math.sqrt(math.min(bt * 2, 1)))
+				big.Transparency = bt
+				bigLight.Brightness = 14 * (1 - bt)
+			end
+			-- camera: slow pull back with a shake that fades
+			local shake = math.max(0, 0.5 - simT * 0.25)
+			camera.CFrame = (camFrom + (camFrom.Position - wreckCenter).Unit * simT * 6)
 				* CFrame.new((rng:NextNumber() - 0.5) * shake, (rng:NextNumber() - 0.5) * shake, 0)
 		end
+		skipConn:Disconnect()
+		FlightController.Crashing:Fire(false)
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		camera.CameraType = Enum.CameraType.Custom
@@ -360,6 +505,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			crystals = crystals,
 			nearMissCredits = nearMissCredits + math.floor(bonusCredits),
 			bestCombo = bestCombo,
+			powerups = powerupsTaken,
 			duration = os.clock() - started,
 		})
 	end
@@ -423,6 +569,16 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 		-- Spawn ahead / clean up behind
 		updateCells()
+		-- rotate the spinning rocks that are close enough to matter
+		for i = #spinning, 1, -1 do
+			local rock = spinning[i]
+			if rock.dead or rock.z < z - 20 then
+				table.remove(spinning, i)
+			elseif rock.z < z + 260 then
+				rock.rot = rock.rot * rock.spin:Lerp(CFrame.new(), 1 - dt)
+				rock.place()
+			end
+		end
 		local shipPos = origin + Vector3.new(x, y, -z)
 		local bank = CFrame.Angles(math.rad(vy * -0.25), 0, math.rad(-vx * 0.5))
 		FlightController.placeShip(ship, CFrame.new(shipPos) * bank)
@@ -442,25 +598,25 @@ function FlightController:Run(shipId: string, modeId: string?)
 		for i = #rocks, 1, -1 do
 			local rock = rocks[i]
 			if rock.dead or rock.z < z - 20 then
-				rock.part:Destroy()
+				kill(rock)
 				table.remove(rocks, i)
 			elseif math.abs(rock.z - z) < rock.radius + R.shipRadius then
 				local gap = Vector2.new(rock.x - x, rock.y - y).Magnitude - rock.radius
 				if gap < R.shipRadius and (active.Bubble or 0) > now then
-					rock.part:Destroy()
+					kill(rock)
 					table.remove(rocks, i)
 					FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
 				elseif gap < R.shipRadius and now > invulnerableUntil then
 					if shields > 0 then
 						shields -= 1
 						invulnerableUntil = now + R.invulnerableAfterHit
-						rock.part:Destroy()
+						kill(rock)
 						table.remove(rocks, i)
 						combo = 0
 						FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))
 					else
 						-- finish() waits (explosion), so it can't run inside the render step itself
-						task.spawn(finish)
+						task.spawn(finish, rock.center)
 						return
 					end
 				elseif gap < R.shipRadius + R.nearMiss and not rock.passed then
@@ -481,7 +637,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 				table.remove(gems, i)
 			elseif
 				math.abs(gem.z - z) < 3
-				and Vector2.new(gem.x - x, gem.y - y).Magnitude < (if (active.Magnet or 0) > now then 30 else 4)
+				and Vector2.new(gem.x - x, gem.y - y).Magnitude
+					< (if (active.Magnet or 0) > now then magnetRange else 4)
 			then
 				crystals += 1
 				if (active.Double or 0) > now then
@@ -499,7 +656,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 				pu.part:Destroy()
 				table.remove(powerups, i)
 			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
-				active[pu.id] = now + R.powerupSeconds
+				active[pu.id] = now + powerupSeconds
+				powerupsTaken += 1
 				local info = Config.Powerups[pu.id]
 				FlightController.Popup:Fire(`{info.icon} {info.text}!`, info.color)
 				pu.part:Destroy()
