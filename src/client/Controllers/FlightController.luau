@@ -280,6 +280,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local comets = {} -- rocks that move across the field
 	local rings = {}
 	local burstUntil = 0 -- speed burst after a ring
+	local holes = {}
+	local gates = {}
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
@@ -491,6 +493,89 @@ function FlightController:Run(shipId: string, modeId: string?)
 			}
 			table.insert(rocks, entry)
 			table.insert(comets, entry)
+			table.insert(entries, entry)
+		end
+		-- black hole: a deadly core that pulls the ship sideways when close
+		if rowZ > R.holeFrom and cellRng:NextNumber() < R.holeChance * areaShare then
+			local hx, hy = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
+			local center = origin + Vector3.new(hx, hy, -rowZ)
+			local core = part({
+				Name = "Rock",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * R.holeCore * 2,
+				Position = center,
+				Color = Color3.new(0, 0, 0),
+				Material = Enum.Material.SmoothPlastic,
+				Parent = folder,
+			})
+			local disc = part({
+				Name = "HoleDisc",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.3, R.holeCore * 5, R.holeCore * 5),
+				CFrame = CFrame.new(center) * CFrame.Angles(0, math.rad(90), math.rad(70)),
+				Color = Color3.fromRGB(255, 120, 40),
+				Material = Enum.Material.Neon,
+				Transparency = 0.35,
+				Parent = folder,
+			})
+			local glow = Instance.new("PointLight")
+			glow.Color = Color3.fromRGB(170, 80, 255)
+			glow.Range = 30
+			glow.Brightness = 3
+			glow.Parent = disc
+			local entry = {
+				part = core,
+				lumps = { { part = disc } },
+				radius = R.holeCore,
+				x = hx,
+				y = hy,
+				z = rowZ,
+				passed = true, -- no near-miss popup for the core
+				center = center,
+				rot = CFrame.new(),
+				place = function() end,
+			}
+			table.insert(rocks, entry)
+			table.insert(holes, entry)
+			table.insert(entries, entry)
+		end
+		-- laser gate: a beam across the cell that blinks on and off
+		if rowZ > R.gateFrom and cellRng:NextNumber() < R.gateChance * areaShare then
+			local gy = y0 + cellRng:NextNumber(8, C - 8)
+			local center = origin + Vector3.new(x0 + C / 2, gy, -rowZ)
+			local beam = part({
+				Name = "Laser",
+				Size = Vector3.new(C, 1.4, 1.4), -- thick enough to read at speed
+				Position = center,
+				Color = Color3.fromRGB(255, 40, 60),
+				Material = Enum.Material.Neon,
+				Parent = folder,
+			})
+			local posts = {}
+			for _, side in { -1, 1 } do
+				local post = part({
+					Name = "LaserPost",
+					Size = Vector3.new(1.4, 3, 1.4),
+					Position = center + Vector3.new(side * C / 2, 0, 0),
+					Color = Color3.fromRGB(60, 60, 70),
+					Material = Enum.Material.Metal,
+					Parent = folder,
+				})
+				table.insert(posts, { part = post })
+			end
+			local entry = {
+				part = beam,
+				lumps = posts,
+				x0 = x0,
+				x1 = x0 + C,
+				x = x0 + C / 2,
+				y = gy,
+				z = rowZ,
+				radius = 1,
+				center = center,
+				phase = cellRng:NextNumber(0, R.gatePeriod),
+			}
+			table.insert(gates, entry)
 			table.insert(entries, entry)
 		end
 		-- bonus ring to fly through
@@ -921,6 +1006,58 @@ function FlightController:Run(shipId: string, modeId: string?)
 				end
 				kill(ring)
 				table.remove(rings, i)
+			end
+		end
+		-- black holes pull the ship sideways when it passes close
+		for i = #holes, 1, -1 do
+			local hole = holes[i]
+			if hole.dead or hole.z < z - 30 then
+				table.remove(holes, i)
+			elseif math.abs(hole.z - z) < R.holeRadius then
+				local toHole = Vector2.new(hole.x - x, hole.y - y)
+				local dist = toHole.Magnitude
+				if dist < R.holeRadius and dist > 0.5 then
+					local strength = R.holePull * (1 - dist / R.holeRadius) * (1 - math.abs(hole.z - z) / R.holeRadius)
+					x += toHole.Unit.X * strength * dt
+					y += toHole.Unit.Y * strength * dt
+				end
+				hole.lumps[1].part.CFrame *= CFrame.Angles(dt * 4, 0, 0) -- spin the disc
+			end
+		end
+		-- laser gates blink; crossing a lit beam is a crash
+		local clock = os.clock()
+		for i = #gates, 1, -1 do
+			local gate = gates[i]
+			if gate.dead then
+				table.remove(gates, i)
+			else
+				local on = (clock + gate.phase) % R.gatePeriod < R.gatePeriod / 2
+				gate.part.Transparency = if on then 0 else 0.85
+				if gate.z < z then
+					if
+						on
+						and math.abs(gate.y - y) < 1.8
+						and x > gate.x0
+						and x < gate.x1
+						and clock > invulnerableUntil
+					then
+						if (active.Bubble or 0) > clock then
+							FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
+						elseif shields > 0 then
+							shields -= 1
+							invulnerableUntil = clock + R.invulnerableAfterHit
+							FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))
+						else
+							table.remove(gates, i)
+							task.spawn(finish, gate)
+							return
+						end
+					elseif not on and math.abs(gate.y - y) < 4 and x > gate.x0 and x < gate.x1 then
+						FlightController.Popup:Fire("TIMED IT!", Color3.fromRGB(255, 220, 90))
+						bonusCredits += 10
+					end
+					table.remove(gates, i)
+				end
 			end
 		end
 		-- rotate the spinning rocks that are close enough to matter

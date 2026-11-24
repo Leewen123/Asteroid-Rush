@@ -239,6 +239,14 @@ Config.Run = {
 	ringRadius = 6,
 	ringCredits = 25,
 	ringBurstSeconds = 1.5,
+	holeChance = 0.02, -- black holes per cell (x area share) after holeFrom
+	holeFrom = 1500,
+	holePull = 70, -- sideways pull (studs/s) at the edge of the core, fading out to holeRadius
+	holeRadius = 45,
+	holeCore = 4,
+	gateChance = 0.035, -- laser gates per cell (x area share) after gateFrom
+	gateFrom = 1000,
+	gatePeriod = 1.6, -- seconds per on/off cycle (on for half)
 	reviveBase = 200, -- continue after a crash: cost = reviveBase + distance * revivePerStud (once per run)
 	revivePerStud = 0.2,
 	reviveSeconds = 5, -- time to decide

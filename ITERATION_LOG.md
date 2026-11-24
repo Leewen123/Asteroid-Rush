@@ -57,3 +57,8 @@
 - **Music:** "Beyond the Atmosphere" loops in the menu, "Starlight Run" during runs (switches on play / results).
 - **Tested:** menu music playing (both 240s tracks loaded); Store window screenshot with the 6 items.
 - **For the user:** create the 3 passes and 3 products in Creator Hub (needs the place published) and send the ids.
+
+## 2026-11-24: Run 12, black holes + laser gates (late-run hazards)
+- **Black holes** (after 1,500 m): black core (deadly, counts as a rock) with a spinning neon accretion disc and purple glow; within 45 studs (sideways and in depth) they pull the ship toward the core (up to 70 studs/s near it).
+- **Laser gates** (after 1,000 m): a red beam across a cell between two posts, blinking with a 1.6s cycle (on half the time, random phase per gate). Crossing a lit beam = crash (shield / bubble protect); slipping through while it's off near the beam pays "TIMED IT!" +10 credits. Beam thickened to 1.4 studs after the first screenshot (too thin to read).
+- **Tested** (Head Start 3 → start at 1,200 m): 8 gates in range with 3 lit at that instant (blinking works), 2 black holes. Not yet seen up close: the black hole pull, a "TIMED IT!" pass.
