@@ -22,3 +22,7 @@
 - **DEV +50k** button (Studio only) since saving is off in the unpublished place.
 - **User requests:** rocks now come as round boulders, tumbling blocks, flat slabs and lumpy clusters; 30% rotate in place (only near the ship). Crash plays in **slow motion** (0.3x, ~6.7s): the part the rock hit blows off first (tested: the Nose was 12.6 studs away while the rest was intact), then the whole ship explodes 0.45s (crash time) later; **Space / tap skips** (tested: skipped at 4.3s). Screenshots of both.
 - Not visually checked yet: the Upgrades window and missions panel layout (the user was playing).
+
+## 2026-11-24: Run 5, cinematic crash camera + shattering asteroid (user requests)
+- **Slow-motion camera:** cuts to a side view on the side away from the rock, slightly behind, then orbits the wreck (0.5 rad per crash-second) while pulling back, FOV 60, fading shake; rocks between the camera and the wreck fade out (LocalTransparencyModifier). First version sat on the rock's side (the rock filled the screen), the second ended up behind the ship on head-on hits; now always a side view (screenshot).
+- **The asteroid explodes too:** the rock that hit you breaks into 9 tumbling chunks (animated in slow motion with the ship pieces) with a dust burst; the original rock is removed. Tested: 9 chunks present 1s after impact.

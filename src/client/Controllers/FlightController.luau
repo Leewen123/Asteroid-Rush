@@ -360,14 +360,14 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 	end
 
-	local function finish(hitPos: Vector3?)
+	local function finish(hitRock)
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Crashing:Fire(true)
 		-- Crash in slow motion: the part the rock hit blows off first (a wing, the nose...), then the
 		-- whole ship explodes. Space skips straight to the results.
 		local center = ship.PrimaryPart.Position
-		hitPos = hitPos or center
+		local hitPos = if hitRock then hitRock.center else center
 		local shipParts = {}
 		for _, p in ship:GetDescendants() do
 			if p:IsA("BasePart") and p.Name ~= "BubbleFx" then
@@ -445,6 +445,52 @@ function FlightController:Run(shipId: string, modeId: string?)
 			end
 		end
 
+		-- the asteroid shatters too: chunks fly outward (animated with the ship pieces), dust burst
+		if hitRock then
+			local zone = Config.Zones[zoneFor(hitRock.z)]
+			local r = hitRock.radius
+			local chunkColor = hitRock.part.Color
+			for _ = 1, 9 do
+				local chunk = part({
+					Name = "RockChunk",
+					Size = Vector3.new(
+						r * rng:NextNumber(0.35, 0.7),
+						r * rng:NextNumber(0.3, 0.6),
+						r * rng:NextNumber(0.35, 0.7)
+					),
+					CFrame = CFrame.new(hitRock.center + rng:NextUnitVector() * r * 0.4)
+						* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
+					Color = chunkColor,
+					Material = Enum.Material.Rock,
+					Parent = folder,
+				})
+				local piece = { part = chunk, velocity = Vector3.zero, spin = CFrame.new(), free = false }
+				blowOff(piece, hitRock.center, 22)
+				piece.velocity -= drift * 0.8 -- the rock wasn't moving: only a little of the ship's push
+				table.insert(pieces, piece)
+			end
+			local burst = Instance.new("ParticleEmitter")
+			burst.Color = ColorSequence.new(chunkColor:Lerp(zone.fog, 0.3))
+			burst.Size = NumberSequence.new(r * 0.4, r * 1.2)
+			burst.Transparency = NumberSequence.new(0.2, 1)
+			burst.Lifetime = NumberRange.new(1.5, 2.5)
+			burst.Speed = NumberRange.new(4, 12)
+			burst.SpreadAngle = Vector2.new(180, 180)
+			burst.Rate = 0
+			burst.TimeScale = 0.4
+			local holder = part({
+				Name = "DustBurst",
+				Size = Vector3.one,
+				Position = hitRock.center,
+				Transparency = 1,
+				Parent = folder,
+			})
+			burst.Parent = holder
+			burst:Emit(25)
+			kill(hitRock)
+			hitRock.dead = true
+		end
+
 		local skip = false
 		local skipConn = UserInputService.InputBegan:Connect(function(input)
 			if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
@@ -455,7 +501,11 @@ function FlightController:Run(shipId: string, modeId: string?)
 		local LENGTH = 2 -- seconds of (slowed) crash time
 		local big, bigLight = nil, nil
 		local simT = 0
-		local camFrom = camera.CFrame
+		-- start the orbit on the side the rock came from (so the hit is in view)
+		local side = hitPos - center
+		-- side view: the camera goes to the side away from the rock (so the rock that hit doesn't fill
+		-- the screen), slightly behind the ship; angle 0 = +X, pi/2 = +Z (behind)
+		local orbitStart = if side.X > 0 then math.pi - 0.35 else 0.35
 		local wreckCenter = center
 		while simT < LENGTH and not skip do
 			local dt = task.wait() * SLOW
@@ -486,10 +536,34 @@ function FlightController:Run(shipId: string, modeId: string?)
 				big.Transparency = bt
 				bigLight.Brightness = 14 * (1 - bt)
 			end
-			-- camera: slow pull back with a shake that fades
-			local shake = math.max(0, 0.5 - simT * 0.25)
-			camera.CFrame = (camFrom + (camFrom.Position - wreckCenter).Unit * simT * 6)
+			-- cinematic camera: cut to a side view of the impact, then slowly orbit the wreck while
+			-- pulling back, with a shake that fades
+			local focus = if big then wreckCenter:Lerp(ship.PrimaryPart.Position, 0.3) else impact
+			local orbit = orbitStart + simT * 0.5 -- radians
+			local dist = 16 + simT * 7
+			local height = 5 + simT * 2
+			local camPos = focus + Vector3.new(math.cos(orbit) * dist, height, math.sin(orbit) * dist)
+			local shake = math.max(0, 0.6 - simT * 0.3)
+			camera.CFrame = CFrame.lookAt(camPos, focus)
 				* CFrame.new((rng:NextNumber() - 0.5) * shake, (rng:NextNumber() - 0.5) * shake, 0)
+			camera.FieldOfView = 60
+			-- fade rocks that come between the camera and the wreck
+			local lineDir = focus - camPos
+			local lineLen = lineDir.Magnitude
+			lineDir = lineDir.Unit
+			for _, rock in rocks do
+				if not rock.dead and math.abs(rock.z - z) < 80 then
+					local t = math.clamp((rock.center - camPos):Dot(lineDir), 0, lineLen)
+					local blocking = (camPos + lineDir * t - rock.center).Magnitude < rock.radius + 1.5
+					local fade = if blocking then 0.85 else 0
+					rock.part.LocalTransparencyModifier = fade
+					if rock.lumps then
+						for _, lump in rock.lumps do
+							lump.part.LocalTransparencyModifier = fade
+						end
+					end
+				end
+			end
 		end
 		skipConn:Disconnect()
 		FlightController.Crashing:Fire(false)
@@ -616,7 +690,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 						FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))
 					else
 						-- finish() waits (explosion), so it can't run inside the render step itself
-						task.spawn(finish, rock.center)
+						task.spawn(finish, rock)
 						return
 					end
 				elseif gap < R.shipRadius + R.nearMiss and not rock.passed then
