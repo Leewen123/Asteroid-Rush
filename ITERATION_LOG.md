@@ -39,3 +39,8 @@
 - **Bonus rings** (after 200 m): 12-segment neon rings; fly through the middle for +25 credits and a 1.5s speed burst (counts as boost). Density trimmed after the first test (34 rings in range → ~2/3).
 - **Engine trails** (cosmetic, Upgrades window): Stock, Fire 3k, Ice 3k, Toxic 6k, Gold 15k, Rainbow 40k; gradient particle trail behind the engine; buttons show the gradient, equipped one has a white border. Server buys/equips (`profile.trails`, `trail`).
 - **Tested:** bought + equipped Rainbow (DEV credits), trails row screenshot; a run had 34 rings and 9 comets in range, rings visible in the screenshot. Not yet seen: the rainbow trail in flight, a ring pass.
+
+## 2026-11-24: Run 8, player levels + daily login streak
+- **Levels/XP:** each run gives XP = distance/10 + crystals×2 + best combo×3; XP to next level = 100 × level^1.4; reaching level L pays L×150 credits. Menu shows "⭐ LEVEL N" with an XP bar; results show "+XP" and "LEVEL UP!" (+ toast). Saved (`profile.level`, `xp`).
+- **Daily login streak:** claimed automatically on the first check of a new UTC day: 200, 400, 600, 900, 1,300, 1,800, 3,000 (day 7), resets after a missed day. Popup with 7 tiles (today highlighted, past days ✓) and a CLAIM button.
+- **Tested:** popup appeared ~5s after joining with day 1 highlighted, credits 0 → 200 (screenshot); level badge + XP bar on the menu; a 292 m run gave +29 XP (results line and attribute 29/100). Not yet seen: an actual level-up.

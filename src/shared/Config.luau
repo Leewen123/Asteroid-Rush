@@ -172,6 +172,22 @@ function Config.trail(id: string?)
 	return Config.Trails[1]
 end
 
+-- Player level: XP per run = distance / xpPerStuds + crystals * xpPerCrystal + best combo * xpPerCombo
+Config.Levels = {
+	xpPerStuds = 10,
+	xpPerCrystal = 2,
+	xpPerCombo = 3,
+	rewardPerLevel = 150, -- credits for reaching level L = L * rewardPerLevel
+}
+
+-- XP needed to go from `level` to `level + 1`
+function Config.xpForLevel(level: number): number
+	return math.floor(100 * level ^ 1.4)
+end
+
+-- Daily login streak rewards (day 1..7, then loops)
+Config.DailyRewards = { 200, 400, 600, 900, 1300, 1800, 3000 }
+
 -- Sound effects (Creator Store ids)
 Config.Sounds = {
 	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed

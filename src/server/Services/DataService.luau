@@ -2,7 +2,10 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local STORE = "SpaceData_v1"
 
@@ -22,6 +25,9 @@ local function default()
 		crystals = 0,
 		upgrades = {}, -- [upgradeId] = level
 		trails = { Default = true },
+		level = 1,
+		xp = 0,
+		daily = { day = 0, streak = 0 },
 		trail = "Default",
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
@@ -78,6 +84,9 @@ function DataService:Sync(player: Player)
 		player:SetAttribute("Best_" .. modeId, best)
 	end
 	player:SetAttribute("Ship", profile.ship)
+	player:SetAttribute("Level", profile.level)
+	player:SetAttribute("XP", profile.xp)
+	player:SetAttribute("XPNext", Config.xpForLevel(profile.level))
 	player:SetAttribute("Trail", profile.trail)
 	local trails = {}
 	for id in profile.trails do

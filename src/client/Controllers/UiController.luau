@@ -187,6 +187,48 @@ function UiController:Start()
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
+	local levelBadge = Ui.label({
+		Name = "Level",
+		Size = UDim2.fromOffset(220, 34),
+		Position = UDim2.fromOffset(20, 16),
+		Text = "",
+		TextSize = 28,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = menu,
+	})
+	local xpBar = Ui.new("Frame", {
+		Size = UDim2.fromOffset(220, 14),
+		Position = UDim2.fromOffset(20, 54),
+		BackgroundColor3 = C.panel,
+		Parent = menu,
+	}, { Ui.corner(7), Ui.new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(15, 12, 30) }) })
+	local xpFill = Ui.new("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.gold,
+		Parent = xpBar,
+	}, { Ui.corner(7) })
+	local xpText = Ui.label({
+		Size = UDim2.fromOffset(220, 18),
+		Position = UDim2.fromOffset(20, 72),
+		Text = "",
+		TextSize = 14,
+		TextColor3 = C.muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = menu,
+	})
+	local function refreshLevel()
+		local xp, nextXp = player:GetAttribute("XP") or 0, player:GetAttribute("XPNext") or 100
+		levelBadge.Text = `⭐ LEVEL {player:GetAttribute("Level") or 1}`
+		xpFill.Size = UDim2.fromScale(math.clamp(xp / nextXp, 0, 1), 1)
+		xpText.Text = `{Format.number(xp)} / {Format.number(nextXp)} XP`
+	end
+	for _, attribute in { "Level", "XP", "XPNext" } do
+		player:GetAttributeChangedSignal(attribute):Connect(refreshLevel)
+	end
+	refreshLevel()
+
 	function refreshStats()
 		local mode = Config.mode(selectedMode)
 		for id, button in modeButtons do
@@ -623,7 +665,11 @@ function UiController:Start()
 					result.distance
 				)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
 					result.earned
-				)}`
+				)}   ·   +{result.xp} XP`
+			if #result.levelsGained > 0 then
+				resultText.Text ..= `\n⭐ LEVEL UP! Level {result.level}`
+				UiController:Toast(`⭐ LEVEL {result.level}!`, C.gold)
+			end
 		else
 			resultText.Text = tostring(result)
 		end
@@ -650,6 +696,92 @@ function UiController:Start()
 	Ui.stylePanel(upgrades, C.gold)
 	Ui.stylePanel(results, C.danger)
 	Ui.stylePanel(missionsPanel, C.gold)
+
+	------------------------------------------------------------------ daily reward popup
+	local function showDaily()
+		local ok, claim = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("DailyClaim") or "")
+		if not ok or typeof(claim) ~= "table" then
+			return
+		end
+		local old = gui:FindFirstChild("Daily")
+		if old then
+			old:Destroy()
+		end
+		local panel = Ui.new("Frame", {
+			Name = "Daily",
+			Size = UDim2.fromOffset(640, 300),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = C.panel,
+			ZIndex = 20,
+			Parent = gui,
+		}, { Ui.corner(16) })
+		Ui.stylePanel(panel, C.gold)
+		Ui.label({
+			Size = UDim2.new(1, 0, 0, 50),
+			Position = UDim2.fromOffset(0, 8),
+			Text = "🎁 DAILY REWARD",
+			TextSize = 36,
+			Font = Ui.Fonts.title,
+			TextColor3 = C.gold,
+			ZIndex = 21,
+			Parent = panel,
+		})
+		Ui.label({
+			Size = UDim2.new(1, 0, 0, 24),
+			Position = UDim2.fromOffset(0, 56),
+			Text = `{claim.streak}-day streak! Come back tomorrow for more.`,
+			TextSize = 18,
+			TextColor3 = C.muted,
+			ZIndex = 21,
+			Parent = panel,
+		})
+		for day, amount in Config.DailyRewards do
+			local isToday = day == claim.slot
+			local tile = Ui.new("Frame", {
+				Size = UDim2.fromOffset(80, 110),
+				Position = UDim2.fromOffset(20 + (day - 1) * 87, 92),
+				BackgroundColor3 = if isToday then C.good elseif day < claim.slot then C.panelLight else C.panel,
+				ZIndex = 21,
+				Parent = panel,
+			}, {
+				Ui.corner(10),
+				Ui.new("UIStroke", {
+					Thickness = if isToday then 4 else 2,
+					Color = if isToday then Color3.new(1, 1, 1) else Color3.fromRGB(15, 12, 30),
+				}),
+			})
+			Ui.label({
+				Size = UDim2.new(1, 0, 0, 30),
+				Position = UDim2.fromOffset(0, 8),
+				Text = if day == 7 then "DAY 7⭐" else `DAY {day}`,
+				TextSize = 18,
+				ZIndex = 22,
+				Parent = tile,
+			})
+			Ui.label({
+				Size = UDim2.new(1, 0, 0, 40),
+				Position = UDim2.fromOffset(0, 50),
+				Text = if day < claim.slot then "✓" else `◆{Format.number(amount)}`,
+				TextSize = if day < claim.slot then 30 else 18,
+				TextColor3 = if day < claim.slot then C.good else C.gold,
+				ZIndex = 22,
+				Parent = tile,
+			})
+		end
+		Ui.button({
+			Name = "Claim",
+			Size = UDim2.fromOffset(240, 56),
+			Position = UDim2.new(0.5, -120, 1, -72),
+			Text = `CLAIM ◆{Format.number(claim.reward)}`,
+			BackgroundColor3 = C.good,
+			ZIndex = 21,
+			Parent = panel,
+		}, function()
+			panel:Destroy()
+		end)
+	end
+	player:GetAttributeChangedSignal("DailyClaim"):Connect(showDaily)
 
 	------------------------------------------------------------------ toasts
 	local toast = Ui.label({

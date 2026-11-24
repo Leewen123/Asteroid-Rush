@@ -52,6 +52,20 @@ function GameService:_endRun(player: Player, result)
 		profile.credits += missionCredits
 		earned += missionCredits
 	end
+	-- XP and levels
+	local bestCombo = math.clamp(math.floor(tonumber(result.bestCombo) or 0), 0, math.floor(distance / 4))
+	local L = Config.Levels
+	local xp = math.floor(distance / L.xpPerStuds + crystals * L.xpPerCrystal + bestCombo * L.xpPerCombo)
+	profile.xp += xp
+	local levelsGained = {}
+	while profile.xp >= Config.xpForLevel(profile.level) do
+		profile.xp -= Config.xpForLevel(profile.level)
+		profile.level += 1
+		local reward = profile.level * L.rewardPerLevel
+		profile.credits += reward
+		earned += reward
+		table.insert(levelsGained, profile.level)
+	end
 	local best = profile.bests[mode.id] or 0
 	local newBest = distance > best
 	if newBest then
@@ -60,7 +74,17 @@ function GameService:_endRun(player: Player, result)
 		profile.best = math.max(profile.best, best)
 	end
 	data:Sync(player)
-	return true, { earned = earned, distance = math.floor(distance), best = best, newBest = newBest, mode = mode.name }
+	return true,
+		{
+			earned = earned,
+			distance = math.floor(distance),
+			best = best,
+			newBest = newBest,
+			mode = mode.name,
+			xp = xp,
+			levelsGained = levelsGained,
+			level = profile.level,
+		}
 end
 
 local function today(): number
@@ -116,6 +140,24 @@ function GameService:_progressMissions(player: Player, profile, stats): number
 	end
 	self:_missions(player, profile)
 	return paid
+end
+
+-- Daily login streak: claimed automatically on the first check of a new UTC day
+function GameService:_daily(player: Player, profile)
+	local day = today()
+	if profile.daily.day == day then
+		return
+	end
+	profile.daily.streak = if profile.daily.day == day - 1 then profile.daily.streak + 1 else 1
+	profile.daily.day = day
+	local slot = (profile.daily.streak - 1) % #Config.DailyRewards + 1
+	local reward = Config.DailyRewards[slot]
+	profile.credits += reward
+	self.services.DataService:Sync(player)
+	player:SetAttribute(
+		"DailyClaim",
+		HttpService:JSONEncode({ slot = slot, streak = profile.daily.streak, reward = reward, at = os.time() })
+	)
 end
 
 function GameService:_upgrade(player: Player, id: string)
@@ -215,6 +257,7 @@ function GameService:Start()
 				local profile = self.services.DataService:Get(player)
 				if profile then
 					self:_missions(player, profile)
+					self:_daily(player, profile)
 				end
 			end
 			task.wait(5)
