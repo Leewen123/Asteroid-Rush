@@ -274,6 +274,10 @@ function FlightController:Run(shipId: string, modeId: string?)
 		return player:GetAttribute("Up_" .. id) or 0
 	end
 	local headStart = up("HeadStart") * Config.HeadStartPerLevel
+	-- Studio test switch: DevStartDistance starts the run further (never in live games)
+	if RunService:IsStudio() and player:GetAttribute("DevStartDistance") then
+		headStart = player:GetAttribute("DevStartDistance")
+	end
 	-- personal best for this mode: a glowing finish line in the field, "NEW RECORD!" when passed
 	local bestDistance = player:GetAttribute("Best_" .. mode.id) or 0
 	local recordBeaten = bestDistance <= 0
@@ -289,6 +293,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local burstUntil = 0 -- speed burst after a ring
 	local holes = {}
 	local gates = {}
+	local giants = {} -- huge meteorites crossing the field, smashing the rocks in their way
+	local roll = 0 -- ship roll (Q / E); the camera rolls with it and steering follows the view
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
@@ -504,6 +510,48 @@ function FlightController:Run(shipId: string, modeId: string?)
 			}
 			table.insert(rocks, entry)
 			table.insert(comets, entry)
+			table.insert(entries, entry)
+		end
+		-- giant meteorite: a huge rock crossing the field fast, smashing smaller rocks on its way
+		if cellRng:NextNumber() < diff.giants * areaShare then
+			local r = cellRng:NextNumber(R.giantRadius[1], R.giantRadius[2])
+			local side = if cellRng:NextNumber() < 0.5 then -1 else 1
+			local gx = x0 + C / 2 - side * R.giantStartOffset
+			local gy = y0 + cellRng:NextNumber(0, C)
+			local giant = part({
+				Name = "Rock",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * r * 2,
+				Position = origin + Vector3.new(gx, gy, -rowZ),
+				Color = Color3.fromRGB(120, 70, 50),
+				Material = Enum.Material.CrackedLava,
+				Parent = folder,
+			})
+			local smashDust = Instance.new("ParticleEmitter")
+			smashDust.Color = ColorSequence.new(Color3.fromRGB(150, 130, 110))
+			smashDust.Size = NumberSequence.new(3, 10)
+			smashDust.Transparency = NumberSequence.new(0.2, 1)
+			smashDust.Lifetime = NumberRange.new(0.8, 1.4)
+			smashDust.Speed = NumberRange.new(10, 25)
+			smashDust.SpreadAngle = Vector2.new(180, 180)
+			smashDust.Rate = 0
+			smashDust.Parent = giant
+			local entry = {
+				part = giant,
+				radius = r * 0.95,
+				x = gx,
+				y = gy,
+				z = rowZ,
+				passed = false,
+				center = giant.Position,
+				rot = CFrame.new(),
+				place = function() end,
+				vx = side * cellRng:NextNumber(R.giantSpeed[1], R.giantSpeed[2]),
+				vy = cellRng:NextNumber(-6, 6),
+				dust = smashDust,
+			}
+			table.insert(rocks, entry)
+			table.insert(giants, entry)
 			table.insert(entries, entry)
 		end
 		-- black hole: a deadly core that pulls the ship sideways when close
@@ -1009,6 +1057,12 @@ function FlightController:Run(shipId: string, modeId: string?)
 		else
 			tvx, tvy = kx * def.handling, ky * def.handling
 		end
+		-- roll with Q / E; screen-space steering is turned into the rolled view's directions
+		local rollInput = (if UserInputService:IsKeyDown(Enum.KeyCode.Q) then 1 else 0)
+			- (if UserInputService:IsKeyDown(Enum.KeyCode.E) then 1 else 0)
+		roll += rollInput * R.rollSpeed * dt
+		local cr, sr = math.cos(roll), math.sin(roll)
+		tvx, tvy = tvx * cr - tvy * sr, tvx * sr + tvy * cr
 		vx += (tvx - vx) * math.clamp(dt * 10, 0, 1)
 		vy += (tvy - vy) * math.clamp(dt * 10, 0, 1)
 		-- no walls: the field is endless in every direction
@@ -1056,6 +1110,31 @@ function FlightController:Run(shipId: string, modeId: string?)
 				end
 				FlightController.Popup:Fire("🏆 NEW RECORD!", Color3.fromRGB(255, 215, 60))
 				sfx.powerup:Play()
+			end
+		end
+		-- giants cross the field and smash every rock they touch
+		for i = #giants, 1, -1 do
+			local g = giants[i]
+			if g.dead or g.z < z - 60 then
+				table.remove(giants, i)
+			elseif g.z < z + 600 then
+				g.x += g.vx * dt
+				g.y += g.vy * dt
+				g.center = origin + Vector3.new(g.x, g.y, -g.z)
+				g.part.CFrame = CFrame.new(g.center) * CFrame.Angles(0, 0, -g.x * 0.03)
+				for _, rock in rocks do
+					if
+						rock ~= g
+						and not rock.dead
+						and math.abs(rock.z - g.z) < g.radius + rock.radius
+						and Vector2.new(rock.x - g.x, rock.y - g.y).Magnitude < g.radius + rock.radius
+						and not table.find(giants, rock)
+					then
+						kill(rock)
+						rock.dead = true
+						g.dust:Emit(6)
+					end
+				end
 			end
 		end
 		-- comets drift across the field (only the ones close enough to matter)
@@ -1150,8 +1229,12 @@ function FlightController:Run(shipId: string, modeId: string?)
 			end
 		end
 		local shipPos = origin + Vector3.new(x, y, -z)
-		local bank = CFrame.Angles(math.rad(vy * -0.25), 0, math.rad(-vx * 0.5))
-		FlightController.placeShip(ship, CFrame.new(shipPos) * bank)
+		local bank
+		local rollCf = CFrame.Angles(0, 0, roll)
+		-- bank from the steering as seen in the rolled view
+		local svx, svy = vx * cr + vy * sr, -vx * sr + vy * cr
+		bank = CFrame.Angles(math.rad(svy * -0.25), 0, math.rad(-svx * 0.5))
+		FlightController.placeShip(ship, CFrame.new(shipPos) * rollCf * bank)
 		local blink = os.clock() < invulnerableUntil and math.floor(os.clock() * 10) % 2 == 0
 		for _, p in ship:GetChildren() do
 			if p:IsA("BasePart") then
@@ -1278,8 +1361,12 @@ function FlightController:Run(shipId: string, modeId: string?)
 		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
 		sfx.engine.PlaybackSpeed = 0.8 + t * 0.5 + (if boosting then 0.2 else 0)
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
-		camera.CFrame =
-			CFrame.lookAt(shipPos + Vector3.new(-vx * 0.03, 3.2 + shake, 14), shipPos + Vector3.new(0, 1, -30))
+		-- the camera rolls with the ship
+		camera.CFrame = CFrame.lookAt(
+			shipPos + rollCf:VectorToWorldSpace(Vector3.new(-svx * 0.03, 3.2 + shake, 14)),
+			shipPos + rollCf:VectorToWorldSpace(Vector3.new(0, 1, -30)),
+			rollCf.UpVector
+		)
 
 		FlightController.Changed:Fire({
 			distance = z,

@@ -324,6 +324,10 @@ Config.Run = {
 	holeRadius = 45,
 	holeCore = 4,
 	gatePeriod = 1.6, -- seconds per on/off cycle (on for half)
+	rollSpeed = 2.6, -- radians per second (Q / E)
+	giantRadius = { 18, 28 }, -- giant meteorites (spawn chance per biome in Config.Biomes)
+	giantSpeed = { 30, 50 },
+	giantStartOffset = 140, -- they enter from the side
 	reviveBase = 200, -- continue after a crash: cost = reviveBase + distance * revivePerStud (once per run)
 	revivePerStud = 0.2,
 	reviveSeconds = 5, -- time to decide

@@ -83,3 +83,8 @@
 ## 2026-11-25: Playtest feedback, section 3 (feedback)
 - **Shield hit:** both options are in so they can be compared in play: (a) the ship already blinks during the post-hit invulnerability; (b) new: a blue ForceField bubble pops around the ship, grows and fades in 0.6s. Tested: flash seen on a real shield hit (Extra Shield bought with DEV credits).
 - **Crystal pickup:** a 💎 flies from the pickup point to a new ◆ wallet counter (top-right of the run HUD), which bounces with a coin-collect sound ("Coin Collect", 135483737426662, loads 0.87s). Tested with a Studio-only `DevMagnet` attribute (magnet always on): gem seen in flight, wallet reached ◆ 25.
+
+## 2026-11-25: Playtest feedback, section 2 (gameplay)
+- **Roll:** Q / E roll the ship (2.6 rad/s); the camera rolls with it (up vector follows the roll) and mouse / WASD steering is rotated into the rolled view so "up on screen" stays up. Banking is computed in view space. Tested: after holding Q 0.5s the camera was rolled -75° with the ship level on screen.
+- **Giant meteorites:** cracked-lava rocks (radius 18-28) entering from the side at 30-50 studs/s, from biome 3 (`giants` column of `Config.Biomes`); they destroy every rock they touch (dust burst) and are deadly like any rock. Tested at 4,500 m: 5 giants in range, 0 rocks overlapping any of them.
+- Studio-only test switches (player attributes): `DevMagnet` (magnet always on), `DevStartDistance` (start the run further).

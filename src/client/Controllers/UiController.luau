@@ -159,7 +159,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Position = UDim2.new(0, 0, 1, -40),
-		Text = "Steer with the MOUSE (or WASD). Hold CLICK / SPACE to BOOST. Skim rocks for combos, grab crystals and power-ups.",
+		Text = "Steer with the MOUSE (or WASD). Hold CLICK / SPACE to BOOST. Q / E to roll. Skim rocks for combos, grab crystals and power-ups.",
 		TextSize = 22,
 		TextColor3 = C.muted,
 		Parent = menu,
