@@ -1631,29 +1631,18 @@ function UiController:Start()
 		Visible = false,
 		Parent = gui,
 	})
-	local viewButtons = Ui.new("Frame", {
+	local viewButtons = Ui.label({
 		Name = "GarageView",
-		Size = UDim2.fromOffset(250, 60),
-		Position = UDim2.new(0, 24, 1, -64),
-		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(520, 30),
+		Position = UDim2.new(0, 24, 1, -56),
+		Text = "Right-click + drag to turn the ship  ·  wheel to zoom",
+		TextSize = 22,
+		TextColor3 = C.muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.4,
 		Visible = false,
 		Parent = gui,
-	}, { Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
-	for _, v in { { "<", -1, 0 }, { ">", 1, 0 }, { "-", 0, 1 }, { "+", 0, -1 } } do
-		Ui.button({
-			Size = UDim2.fromOffset(56, 56),
-			Text = v[1],
-			TextSize = 30,
-			BackgroundColor3 = C.panelLight,
-			Parent = viewButtons,
-		}, function()
-			if v[2] ~= 0 then
-				GarageController:Rotate(v[2])
-			else
-				GarageController:Zoom(v[3])
-			end
-		end)
-	end
+	})
 	local function closeGarage()
 		GarageController:Exit()
 		custom.Visible = false
@@ -1853,7 +1842,7 @@ function UiController:Start()
 				end
 			)
 			local help = Ui.label({
-				Text = "Click on your ship to add the part. R rotates it. Turn the view with < > or A / D.",
+				Text = "Click on your ship to add the part. R rotates it. Right-click + drag turns the view.",
 				TextSize = 16,
 				TextWrapped = true,
 				TextColor3 = C.muted,

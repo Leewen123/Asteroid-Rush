@@ -320,6 +320,28 @@ local function buildStation(
 	return model, fans, jumboText, jumbo
 end
 
+-- One spectator for other scenes (the hangar's catwalk crowd): body and blocky head with a face,
+-- facing the local +X of `base`. Returns the same entry shape as the grandstand fans.
+function FlightController.buildFan(parent: Instance, base: CFrame, rng: Random)
+	local body = part({
+		Size = Vector3.new(2, 3, 2.4),
+		CFrame = base,
+		Color = CROWD[rng:NextInteger(1, #CROWD)],
+		Material = Enum.Material.SmoothPlastic,
+		Parent = parent,
+	})
+	local head = part({
+		Size = Vector3.new(2, 2, 2),
+		CFrame = base * HEAD,
+		Color = SKIN[rng:NextInteger(1, #SKIN)],
+		Material = Enum.Material.SmoothPlastic,
+		Parent = parent,
+	})
+	local calm, shocked = drawFace(head)
+	return { body = body, head = head, base = base, phase = rng:NextNumber(0, 6.28), calm = calm, shocked = shocked }
+end
+FlightController.FAN_HEAD = HEAD
+
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
 function FlightController.buildShip(def, parent: Instance): Model
 	-- paint job (def.paint) recolours the ship; decoration (def.decor) is added after the model
@@ -752,6 +774,7 @@ function FlightController:Run(
 		crystal = sound("crystal", folder, 0.5),
 		powerup = sound("powerup", folder, 0.6),
 		boom = sound("boom", folder, 0.3), -- was 0.9: drowned the music (0.35)
+		cheer = sound("crowdCheer", folder, 0), -- short cheer bursts on close dodges
 		crowd = sound("crowdCheer", folder, 0, true), -- swells as you fly past the grandstands
 		gasp = sound("crowdGasp", folder, 0.4),
 		roar = sound("crowdCheer", folder, 0.5), -- one-shot at the finish line / podium
@@ -1432,6 +1455,7 @@ function FlightController:Run(
 		table.insert(stationPlan, { z = circuit.length, side = -1, finish = true })
 	end
 	local stations = {}
+	local cheerFade = 0 -- the dodge cheer starts fading after this (os.clock)
 	local racerNames = {}
 	for _, r in (opts and opts.racers) or {} do
 		table.insert(racerNames, r.name)
@@ -1507,7 +1531,9 @@ function FlightController:Run(
 						local tremble = math.sin(now * 40 + fan.phase) * 0.04
 						cf = fan.base * CFrame.Angles(0, 0, math.rad(18) + tremble)
 					else
-						local hop = math.max(0, math.sin(now * 9 + fan.phase)) * 1.6 * excite
+						local cheering = now < (st.cheerUntil or 0)
+						local hop = math.max(0, math.sin(now * (if cheering then 14 else 9) + fan.phase))
+							* (if cheering then 3 else 1.6 * excite)
 						cf = fan.base * CFrame.new(0, hop, 0)
 					end
 					fan.body.CFrame = cf
@@ -1529,10 +1555,32 @@ function FlightController:Run(
 				end
 			end
 		end
+		-- the dodge cheer fades out after a moment
+		if sfx.cheer.IsPlaying and os.clock() > cheerFade then
+			sfx.cheer.Volume -= 0.01
+			if sfx.cheer.Volume <= 0.01 then
+				sfx.cheer:Stop()
+			end
+		end
 		-- crowd ambience: the cheering swells near the grandstands (quiet while they're shocked)
 		if sfx.crowd.Parent then
 			local target = if loudest > 0.16 then (loudest - 0.15) * 0.6 else 0
 			sfx.crowd.Volume += (target - sfx.crowd.Volume) * 0.1
+		end
+	end
+	-- a close dodge: a short cheer (louder with the combo) and the nearby stands jump harder
+	local function crowdCheer(streak: number)
+		local volume = math.min(0.12 + streak * 0.025, 0.4)
+		if not sfx.cheer.IsPlaying or sfx.cheer.Volume < volume then
+			sfx.cheer.TimePosition = math.random() * 20 -- a fresh bit of the crowd loop each time
+			sfx.cheer.Volume = volume
+			sfx.cheer:Play()
+		end
+		cheerFade = os.clock() + 0.6
+		for _, st in stations do
+			if math.abs(st.z - z) < 400 then
+				st.cheerUntil = os.clock() + 1.2
+			end
 		end
 	end
 	-- a crash at distance crashZ: the stations close to it gasp for 3 seconds
@@ -2464,6 +2512,7 @@ function FlightController:Run(
 						then 2
 						else 1)
 					FlightController.Popup:Fire(`CLOSE! x{combo}`, Color3.fromRGB(255, 220, 90))
+					crowdCheer(combo)
 					sfx.whoosh.PlaybackSpeed = 0.9 + math.min(combo, 10) * 0.04
 					sfx.whoosh:Play()
 				end

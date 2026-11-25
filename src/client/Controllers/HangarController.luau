@@ -653,6 +653,12 @@ function HangarController:RaceIntro(data, seconds: number)
 			endAt = math.min(endAt, os.clock() + info.startIn - 2.7)
 		end
 	end)
+	-- the hangar crowd (HangarLifeController) cheers through the whole show
+	local cheerBurst = 0
+	local cheerConn = RunService.Heartbeat:Connect(function()
+		local burst = math.clamp(1 - (os.clock() - cheerBurst) / 1.2, 0, 1)
+		workspace:SetAttribute("HangarCheer", 0.35 + burst * 0.5)
+	end)
 	withCamera(function(camera)
 		local t0 = os.clock()
 		while not skip do
@@ -677,6 +683,11 @@ function HangarController:RaceIntro(data, seconds: number)
 				camera.CFrame = CFrame.lookAt(focus + Vector3.new(-8, 12, -34), focus) -- from the bay side, ships facing us
 				for _, g in grid do
 					if math.abs(g.pos.X - focus.X) < 14 or u > 0.98 then
+						if not g.revealed then
+							-- the catwalk crowd cheers each pilot as their name lights up
+							g.revealed = true
+							cheerBurst = os.clock()
+						end
 						g.label.TextTransparency = 0
 						g.label.TextStrokeTransparency = 0.2
 					end
@@ -773,6 +784,8 @@ function HangarController:RaceIntro(data, seconds: number)
 			:Play()
 		TweenService:Create(stroke, TweenInfo.new(0.7), { Transparency = 1, Thickness = 2 }):Play()
 		speech.Text = "GO GO GO!"
+		cheerConn:Disconnect()
+		workspace:SetAttribute("HangarCheer", 1)
 		-- group launch: every racer lifts off its cradle and blasts out of the bay together
 		-- (staggered a little), the camera chasing your ship among them
 		local rng = Random.new(data.seed or 1)
@@ -810,6 +823,10 @@ function HangarController:RaceIntro(data, seconds: number)
 	end)
 	conn:Disconnect()
 	voteConn:Disconnect()
+	cheerConn:Disconnect()
+	task.delay(2, function()
+		workspace:SetAttribute("HangarCheer", 0)
+	end)
 	task.delay(1.2, function()
 		overlay:Destroy()
 	end)

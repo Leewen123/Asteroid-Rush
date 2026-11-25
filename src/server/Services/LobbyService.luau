@@ -235,8 +235,8 @@ function LobbyService:_build(folder: Folder)
 	local adSpots = {
 		{ CFrame.new(-w / 2 + 1.5, 26, -20) * CFrame.Angles(0, math.pi / 2, 0), 1 },
 		{ CFrame.new(w / 2 - 1.5, 26, -20) * CFrame.Angles(0, -math.pi / 2, 0), 2 },
-		{ CFrame.new(-w / 2 + 1.5, 26, 40) * CFrame.Angles(0, math.pi / 2, 0), 3 },
-		{ CFrame.new(w / 2 - 1.5, 26, 40) * CFrame.Angles(0, -math.pi / 2, 0), 4 },
+		{ CFrame.new(-w / 2 + 1.5, 36, 40) * CFrame.Angles(0, math.pi / 2, 0), 3 },
+		{ CFrame.new(w / 2 - 1.5, 36, 40) * CFrame.Angles(0, -math.pi / 2, 0), 4 },
 		{ CFrame.new(-40, 30, 10), 5 },
 		{ CFrame.new(40, 30, 10), 6 },
 	}

@@ -25,6 +25,7 @@ GarageController.Changed = Instance.new("BindableEvent") -- build state changed 
 local open = false
 -- the orbit starts on the deck side (in front of the glass wall), the ship seen three-quarter
 local yaw, pitch, zoom = math.rad(215), math.rad(18), 40
+local dragging = false -- right mouse button held
 local building = false
 local tool = "place" -- or "delete"
 local partId = "Block"
@@ -271,6 +272,28 @@ function GarageController:Enter()
 		UserInputService.InputChanged:Connect(function(input, processed)
 			if not processed and input.UserInputType == Enum.UserInputType.MouseWheel then
 				GarageController:Zoom(-input.Position.Z)
+			elseif dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+				-- right-click drag turns the view around the ship
+				yaw -= input.Delta.X * 0.008
+				pitch = math.clamp(pitch + input.Delta.Y * 0.005, math.rad(-5), math.rad(60))
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed and input.UserInputType == Enum.UserInputType.MouseButton2 then
+				dragging = true
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				dragging = false
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			end
 		end)
 	)
@@ -296,6 +319,8 @@ function GarageController:Exit()
 	end
 	open = false
 	building = false
+	dragging = false
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	RunService:UnbindFromRenderStep("Garage")
 	for _, c in conns do
 		c:Disconnect()

@@ -212,3 +212,18 @@
   - Gibberish voice for the presenter: one blip every two letters at a random pitch while the speech bubble types (no real speech).
 - **6. Thruster VFX:** every engine (main, Nova's side pods, built thrusters) has a white-hot core, a coloured plume and heat sparks; under boost the core lengthens, the plume grows, sparks fly and the engine light brightens.
 - **Found:** the "empty race camera" seen in earlier tests is Studio's MCP execute tool resetting the camera to Custom after test scripts, not a game bug (the run's per-frame camera guard stays as a safeguard).
+
+## 2026-11-26: Cheers, a livelier hangar, right-drag in the garage
+- **Cheering:**
+  - Close dodges ("CLOSE!") trigger a short crowd cheer, louder with the combo; the nearby grandstands jump harder for a moment.
+  - Spectators on the hangar catwalk cheer through the whole pre-race show, with a burst as each racer's name lights up on the grid and a roar at GO.
+- **More life in the hangar** (`HangarLifeController`, client-side decoration):
+  - A giant screen over the deck streams a live simulated race as a 2D broadcast: stars and asteroids scrolling, six ship icons in their paint colours with names and positions, crashes, "X LEADS" / "X CRASHED!" banner, blinking LIVE.
+  - A live standings board for that race on the right wall.
+  - A Galaxia News screen on the left wall cycles headlines with a scrolling red ticker; your last race's headlines become the top stories.
+  - Catwalk crowd (idle sway, cheering on cue) and four hover drones with blinking lights under the ceiling.
+  - Two wall ads were raised so they don't overlap the screens.
+- **Garage:** right-click + drag turns the view around the ship (wheel zooms). The < > - + buttons are replaced by a hint.
+- **Found:**
+  - SurfaceGuis behind the Glass material don't render, so the big screen hangs on the concourse side of the glass.
+  - 3D ViewportFrames don't render on world screens here (a test cube in front of the viewport camera stayed invisible), hence the 2D broadcast. The on-screen Galaxia News page photos are unaffected.
