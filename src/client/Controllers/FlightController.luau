@@ -3,6 +3,7 @@
 -- Everything is local for instant response; the result is sent to the server at the end.
 -- Signals: FlightController.Changed (HUD state), FlightController.Ended (result table).
 
+local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -511,6 +512,45 @@ function FlightController.buildShip(def, parent: Instance): Model
 			)
 		end
 	end
+	-- modular parts (hangar BUILD tab): def.build = JSON string or list of { k, x, y, z, r, c }
+	local build = def.build
+	if typeof(build) == "string" then
+		local ok, decoded = pcall(HttpService.JSONDecode, HttpService, build)
+		build = if ok then decoded else nil
+	end
+	local thrusters = {}
+	for i, b in (if typeof(build) == "table" then build else {}) do
+		local kind = Config.buildPart(b.k)
+		if kind then
+			local cf = CFrame.new(b.x or 0, b.y or 0, b.z or 0) * CFrame.Angles(0, (b.r or 0) * math.pi / 2, 0)
+			local color = kind.fixedColor or Config.BuildColors[b.c or 1] or Color3.new(1, 1, 1)
+			local shape = if kind.shape == "Ball" then Enum.PartType.Ball else nil
+			local piece = add("Build_" .. kind.id, kind.size, cf, color, (Enum.Material :: any)[kind.material], shape)
+			piece:SetAttribute("BuildIndex", i)
+			if kind.thruster then
+				-- nozzle glow at the back (+Z) of the thruster
+				local nozzle = add(
+					"Build_Nozzle",
+					Vector3.new(kind.size.X * 0.7, kind.size.Y * 0.7, 0.1),
+					cf * CFrame.new(0, 0, kind.size.Z / 2 + 0.05),
+					def.glow,
+					Enum.Material.Neon
+				)
+				nozzle:SetAttribute("BuildIndex", i)
+				table.insert(thrusters, nozzle)
+			elseif kind.seat then
+				-- seat back
+				local back = add(
+					"Build_SeatBack",
+					Vector3.new(0.8, 0.9, 0.15),
+					cf * CFrame.new(0, 0.5, 0.35),
+					color,
+					Enum.Material.Fabric
+				)
+				back:SetAttribute("BuildIndex", i)
+			end
+		end
+	end
 	local light = Instance.new("PointLight")
 	light.Color = def.glow
 	light.Range = 12
@@ -538,6 +578,10 @@ function FlightController.buildShip(def, parent: Instance): Model
 	trail.Speed = NumberRange.new(0)
 	trail.EmissionDirection = Enum.NormalId.Back
 	trail.Parent = engine
+	for _, nozzle in thrusters do
+		local jet = trail:Clone()
+		jet.Parent = nozzle
+	end
 	if decors.Flames then
 		local flames = Instance.new("ParticleEmitter")
 		flames.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90), Color3.fromRGB(255, 60, 20))
@@ -596,6 +640,7 @@ function FlightController:Run(
 	def.trail = player:GetAttribute("Trail")
 	def.paint = player:GetAttribute("Paint")
 	def.decor = player:GetAttribute("Decor")
+	def.build = player:GetAttribute("Build")
 	local camera = workspace.CurrentCamera
 	local folder = Instance.new("Folder")
 	folder.Name = "Run"
@@ -1134,7 +1179,7 @@ function FlightController:Run(
 	local racerDefs = {} -- [name] = ship def with paint and decor (podium, news photos)
 	for _, r in (opts and opts.racers) or {} do
 		local d = table.clone(Config.ship(r.ship))
-		d.paint, d.decor = r.paint, r.decor
+		d.paint, d.decor, d.build = r.paint, r.decor, r.build
 		racerDefs[r.name] = d
 	end
 	local stationsReact: (number) -> () -- crowd gasps at a crash (defined with the stations below)
@@ -1199,7 +1244,7 @@ function FlightController:Run(
 						}
 						if r.state ~= "out" and r.state ~= "done" then
 							local ghostDef = table.clone(Config.ship(r.ship))
-							ghostDef.paint, ghostDef.decor = r.paint, r.decor
+							ghostDef.paint, ghostDef.decor, ghostDef.build = r.paint, r.decor, r.build
 							local model = FlightController.buildShip(ghostDef, folder)
 							for _, d in model:GetDescendants() do
 								if d:IsA("BasePart") then

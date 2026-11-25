@@ -191,3 +191,13 @@
   - Fans in every grandstand hold flags with racers' names.
   - Galaxia News: a holographic front page (scanlines, flicker): headline ("X WINS THE ROOKIE BELT!", or the winning team), sub-headline (2nd place, or "Photo finish!" under 0.6 s), a crash story ("X crashed 3 times!") with a crash photo, "Pilot of the day" with your ship and a quote, and a standings ticker. Photos are ViewportFrame scenes (the podium clone, a rebuilt crash).
   - Soft transition: fade to black, back to the lobby, fade in to the results.
+
+## 2026-11-26: Playtest round 5 (section 2: hangar and customization)
+- **3D hangar instead of the flat Customize panel:** HANGAR (menu button or the lounge terminal) fades into the mothership hangar. The camera orbits your ship on its display cradle (< > / A D turn, - + / wheel zoom, kept in front of the glass wall). A side panel has tabs: SHIPS (switch between owned ships, buy others), PAINT, DECOR, BUILD.
+- **Clean paints:** finishes are smooth with reflectance (gloss, chrome, gold, matte) instead of the crumpled Foil texture. New: Pearl (chrome) and Carbon (matte).
+- **Combinable decorations:** each decoration toggles on/off (stripes + lights + flames + spoiler...); None removes them all. Saved as a list.
+- **Modular building (v1):**
+  - 7 parts: hull block, wing plate, fin, cockpit, thruster (with its own engine jet), seat, light. 8 colours.
+  - Click on the ship to place a part: it snaps to a 0.25-stud grid against the face you clicked, with a see-through preview following the mouse. R rotates, DELETE tool, UNDO, CLEAR, SAVE.
+  - Up to 30 parts per ship. Saved per ship on the server (validated: known parts, on the grid, within 6 studs).
+  - Built parts show everywhere the ship appears: hangar display, races, ghost ships, pre-race grid, podium.

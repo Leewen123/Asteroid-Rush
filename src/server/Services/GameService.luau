@@ -376,6 +376,39 @@ function GameService:Start()
 			end
 			data:Sync(player)
 			return true, `{def.name} equipped!`
+		elseif action == "Build" and typeof(arg) == "table" then
+			-- save the modular parts of the current ship (validated: known parts, on the grid, in reach)
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			if #arg > Config.BuildMax then
+				return false, `At most {Config.BuildMax} parts.`
+			end
+			local clean = {}
+			for _, p in arg do
+				if typeof(p) ~= "table" or not Config.buildPart(p.k) then
+					return false, "Unknown part."
+				end
+				local function coord(v)
+					v = tonumber(v) or 0
+					return math.clamp(
+						math.round(v / Config.BuildGrid) * Config.BuildGrid,
+						-Config.BuildReach,
+						Config.BuildReach
+					)
+				end
+				table.insert(clean, {
+					k = p.k,
+					x = coord(p.x),
+					y = coord(p.y),
+					z = coord(p.z),
+					r = math.clamp(math.floor(tonumber(p.r) or 0), 0, 3),
+					c = math.clamp(math.floor(tonumber(p.c) or 1), 1, #Config.BuildColors),
+				})
+			end
+			profile.builds[profile.ship] = clean
+			data:Sync(player)
+			return true,
+				`Saved {#clean} part{if #clean == 1 then "" else "s"} on your {Config.ship(profile.ship).name}!`
 		elseif action == "Trail" and typeof(arg) == "string" then
 			local data = self.services.DataService
 			local profile = data:Get(player)

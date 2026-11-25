@@ -23,11 +23,12 @@ local displayed: Model? = nil
 local displayStand: Model? = nil
 local busy = false
 
-local function buildScaled(shipId: string, parent: Instance): Model
+local function buildScaled(shipId: string, parent: Instance, buildOverride: any?): Model
 	local def = table.clone(Config.ship(shipId))
 	def.trail = player:GetAttribute("Trail")
 	def.paint = player:GetAttribute("Paint")
 	def.decor = player:GetAttribute("Decor")
+	def.build = buildOverride or player:GetAttribute("Build")
 	local model = FlightController.buildShip(def, parent)
 	FlightController.placeShip(model, CFrame.new())
 	model:ScaleTo(H.shipScale)
@@ -116,7 +117,13 @@ local function displayCFrame(angle: number): CFrame
 end
 
 -- (Re)builds the parked ship on the display platform
-function HangarController:ShowShip(shipId: string?)
+-- The garage (GarageController) stops the turning and edits the build live
+HangarController.holdSpin = false
+function HangarController:GetDisplay(): (Model?, CFrame, number)
+	return displayed, displayCFrame(0), H.shipScale
+end
+
+function HangarController:ShowShip(shipId: string?, buildOverride: any?)
 	if displayed then
 		displayed:Destroy()
 		displayed = nil
@@ -128,7 +135,12 @@ function HangarController:ShowShip(shipId: string?)
 	if not shipId then
 		return
 	end
-	displayed = buildScaled(shipId, hangarFolder())
+	displayed = buildScaled(shipId, hangarFolder(), buildOverride)
+	for _, p in displayed:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanQuery = true -- the BUILD tool raycasts onto the ship
+		end
+	end
 	local drop, width = underside(displayed)
 	displayed:PivotTo(displayCFrame(0))
 	-- it rests (and turns) on a metal cradle instead of floating
@@ -524,7 +536,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	local n = #data.racers
 	for i, r in data.racers do
 		local def = table.clone(Config.ship(r.ship))
-		def.paint, def.decor = r.paint, r.decor
+		def.paint, def.decor, def.build = r.paint, r.decor, r.build
 		local model = FlightController.buildShip(def, folder)
 		FlightController.placeShip(model, CFrame.new())
 		model:ScaleTo(2.6)
@@ -858,11 +870,13 @@ function HangarController:IsBusy(): boolean
 end
 
 function HangarController:Start()
-	player:GetAttributeChangedSignal("Ship"):Connect(function()
-		if not busy then
-			HangarController:ShowShip(player:GetAttribute("Ship"))
-		end
-	end)
+	for _, attribute in { "Ship", "Paint", "Decor", "Build" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if not busy and not HangarController.holdSpin then
+				HangarController:ShowShip(player:GetAttribute("Ship"))
+			end
+		end)
+	end
 	HangarController:ShowShip(player:GetAttribute("Ship") or "Scout")
 	HangarController:BuildShowroom()
 	player:GetAttributeChangedSignal("OwnedShips"):Connect(function()
@@ -872,7 +886,11 @@ function HangarController:Start()
 	local angle = 0
 	RunService.Heartbeat:Connect(function(dt)
 		if displayed and displayed.Parent and not busy then
-			angle += dt * 0.35
+			if HangarController.holdSpin then
+				angle = 0
+			else
+				angle += dt * 0.35
+			end
 			displayed:PivotTo(displayCFrame(angle))
 		end
 	end)

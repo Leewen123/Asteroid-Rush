@@ -15,6 +15,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local FlightController = require(script.Parent.FlightController)
 local HangarController = require(script.Parent.HangarController)
+local GarageController = require(script.Parent.GarageController)
 
 local player = Players.LocalPlayer
 local C = Ui.Colors
@@ -1586,125 +1587,175 @@ function UiController:Start()
 	player:GetAttributeChangedSignal("Galaxy"):Connect(refreshGalaxyButton)
 	refreshGalaxyButton()
 
-	------------------------------------------------------------------ customize
+	------------------------------------------------------------------ hangar (customize in 3D)
+	-- The camera flies into the hangar to your ship (GarageController); this side panel switches
+	-- ships, paints, decorations and the modular BUILD tool.
 	local custom = Ui.new("Frame", {
 		Name = "Customize",
-		Size = UDim2.fromOffset(1040, 620),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(470, 600),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0.08,
 		Visible = false,
 		ZIndex = 10,
 		Parent = gui,
 	}, { Ui.corner(16) })
 	Ui.stylePanel(custom, Color3.fromRGB(255, 120, 200))
 	Ui.label({
-		Size = UDim2.new(1, 0, 0, 56),
-		Position = UDim2.fromOffset(0, 8),
-		Text = "🎨 CUSTOMIZE",
-		TextSize = 44,
+		Size = UDim2.new(1, -80, 0, 50),
+		Position = UDim2.fromOffset(20, 8),
+		Text = "HANGAR",
+		TextSize = 40,
 		Font = Ui.Fonts.title,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(255, 150, 210),
 		ZIndex = 11,
 		Parent = custom,
 	})
+	-- ship name, paint and decorations, bottom-left over the 3D view
+	local previewName = Ui.label({
+		Name = "GarageInfo",
+		Size = UDim2.new(1, -620, 0, 40),
+		Position = UDim2.new(0, 24, 1, -110),
+		Text = "",
+		TextSize = 30,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.3,
+		Visible = false,
+		Parent = gui,
+	})
+	local viewButtons = Ui.new("Frame", {
+		Name = "GarageView",
+		Size = UDim2.fromOffset(250, 60),
+		Position = UDim2.new(0, 24, 1, -64),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = gui,
+	}, { Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
+	for _, v in { { "<", -1, 0 }, { ">", 1, 0 }, { "-", 0, 1 }, { "+", 0, -1 } } do
+		Ui.button({
+			Size = UDim2.fromOffset(56, 56),
+			Text = v[1],
+			TextSize = 30,
+			BackgroundColor3 = C.panelLight,
+			Parent = viewButtons,
+		}, function()
+			if v[2] ~= 0 then
+				GarageController:Rotate(v[2])
+			else
+				GarageController:Zoom(v[3])
+			end
+		end)
+	end
+	local function closeGarage()
+		GarageController:Exit()
+		custom.Visible = false
+		previewName.Visible = false
+		viewButtons.Visible = false
+		menu.Visible = true
+	end
 	Ui.button({
 		Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.new(1, -62, 0, 12),
+		Position = UDim2.new(1, -62, 0, 10),
 		Text = "X",
 		BackgroundColor3 = C.danger,
 		ZIndex = 11,
 		Parent = custom,
-	}, function()
-		custom.Visible = false
-		menu.Visible = true
-	end)
-	-- live preview of your ship with its paint and decoration, slowly turning
-	local preview = Ui.new("ViewportFrame", {
-		Size = UDim2.fromOffset(380, 380),
-		Position = UDim2.fromOffset(24, 90),
-		BackgroundColor3 = Color3.fromRGB(8, 10, 22),
-		Ambient = Color3.fromRGB(170, 170, 190),
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(-1, -1, -1),
+	}, closeGarage)
+	-- tabs
+	local tabs = { "SHIPS", "PAINT", "DECOR", "BUILD" }
+	local currentTab = "SHIPS"
+	local tabButtons = {}
+	local content = Ui.new("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -130),
+		Position = UDim2.fromOffset(16, 118),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
 		ZIndex = 11,
 		Parent = custom,
-	}, { Ui.corner(10), Ui.new("UIStroke", { Color = Color3.fromRGB(255, 120, 200), Thickness = 2 }) })
-	local previewCam = Instance.new("Camera")
-	previewCam.FieldOfView = 40
-	previewCam.CFrame = CFrame.lookAt(Vector3.new(0, 5, 12), Vector3.zero)
-	previewCam.Parent = preview
-	preview.CurrentCamera = previewCam
-	local previewShip: Model? = nil
-	local previewName = Ui.label({
-		Size = UDim2.fromOffset(380, 40),
-		Position = UDim2.fromOffset(24, 480),
-		Text = "",
-		TextSize = 28,
-		ZIndex = 11,
-		Parent = custom,
+	}, {
+		Ui.new("UIGridLayout", {
+			CellSize = UDim2.fromOffset(136, 84),
+			CellPadding = UDim2.fromOffset(10, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
 	})
-	local function refreshPreview()
-		if previewShip then
-			previewShip:Destroy()
+	local renderCustom
+	for i, name in tabs do
+		tabButtons[name] = Ui.button({
+			Name = "Tab" .. name,
+			Size = UDim2.fromOffset(104, 46),
+			Position = UDim2.fromOffset(16 + (i - 1) * 110, 62),
+			Text = name,
+			TextSize = 20,
+			ZIndex = 11,
+			Parent = custom,
+		}, function()
+			currentTab = name
+			GarageController:SetBuilding(name == "BUILD")
+			renderCustom()
+		end)
+	end
+	local function chip(order: number, name: string, text: string, color: Color3, onClick: () -> ()): GuiButton
+		return Ui.button({
+			Name = name,
+			Text = text,
+			TextSize = 18,
+			TextWrapped = true,
+			BackgroundColor3 = color,
+			LayoutOrder = order,
+			ZIndex = 12,
+			Parent = content,
+		}, onClick)
+	end
+	local function request(action: string, arg: any)
+		local ok, message = Remotes.Request:InvokeServer(action, arg)
+		UiController:Toast(message, if ok then C.good else C.danger)
+	end
+	function renderCustom()
+		for name, button in tabButtons do
+			button.BackgroundColor3 = if name == currentTab then Color3.fromRGB(230, 90, 170) else C.panelLight
 		end
-		local def = table.clone(Config.ship(player:GetAttribute("Ship")))
-		def.paint = player:GetAttribute("Paint")
-		def.decor = player:GetAttribute("Decor")
-		def.trail = player:GetAttribute("Trail")
-		previewShip = FlightController.buildShip(def, preview)
+		for _, child in content:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		-- info line
 		local decorNames = {}
-		for _, id in string.split(def.decor or "", ",") do
+		for _, id in string.split(player:GetAttribute("Decor") or "", ",") do
 			if id ~= "" and id ~= "None" then
 				table.insert(decorNames, Config.decor(id).name)
 			end
 		end
-		previewName.Text = `{def.name} · {Config.paint(def.paint).name}`
-			.. (if #decorNames > 0 then " · " .. table.concat(decorNames, " + ") else "")
-	end
-	local spin = 0
-	RunService.Heartbeat:Connect(function(dt)
-		if custom.Visible and previewShip then
-			spin += dt * 0.6
-			FlightController.placeShip(previewShip, CFrame.Angles(0, spin, 0))
-		end
-	end)
-	local function section(title: string, y: number)
-		Ui.label({
-			Size = UDim2.fromOffset(580, 34),
-			Position = UDim2.fromOffset(430, y),
-			Text = title,
-			TextSize = 28,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = C.gold,
-			ZIndex = 11,
-			Parent = custom,
-		})
-		return Ui.new("Frame", {
-			Size = UDim2.fromOffset(590, 210),
-			Position = UDim2.fromOffset(430, y + 40),
-			BackgroundTransparency = 1,
-			ZIndex = 11,
-			Parent = custom,
-		}, {
-			Ui.new("UIGridLayout", {
-				CellSize = UDim2.fromOffset(138, 96),
-				CellPadding = UDim2.fromOffset(10, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		})
-	end
-	local paintGrid = section("PAINT JOBS", 80)
-	local decorGrid = section("DECORATIONS", 340)
-	local function renderCustom()
-		for _, grid in { paintGrid, decorGrid } do
-			for _, child in grid:GetChildren() do
-				if child:IsA("GuiButton") then
-					child:Destroy()
-				end
+		previewName.Text = `{Config.ship(player:GetAttribute("Ship")).name} · {Config.paint(
+			player:GetAttribute("Paint")
+		).name}` .. (if #decorNames > 0 then " · " .. table.concat(decorNames, " + ") else "")
+		if currentTab == "SHIPS" then
+			local owned = string.split(player:GetAttribute("OwnedShips") or "Scout", ",")
+			local current = player:GetAttribute("Ship")
+			for order, def in Config.Ships do
+				local has = table.find(owned, def.id) ~= nil
+				local on = current == def.id
+				chip(
+					order,
+					"GarageShip" .. def.id,
+					`{def.name}\n{if on then "FLYING" elseif has then "select" else Format.credits(def.price)}`,
+					if on then C.good elseif has then C.panelLight else C.gold,
+					function()
+						if not on then
+							request("Ship", def.id)
+						end
+					end
+				)
 			end
-		end
-		for kind, items in { Paint = Config.Paints, Decor = Config.Decors } do
+		elseif currentTab == "PAINT" or currentTab == "DECOR" then
+			local kind = if currentTab == "PAINT" then "Paint" else "Decor"
+			local items = if kind == "Paint" then Config.Paints else Config.Decors
 			local owned = string.split(player:GetAttribute("Owned" .. kind .. "s") or "", ",")
 			local equipped = player:GetAttribute(kind)
 			for order, def in items do
@@ -1712,34 +1763,27 @@ function UiController:Start()
 				local on = equipped == def.id or (equipped == nil and order == 1)
 				if kind == "Decor" then
 					-- several decorations at once: each one toggles; "None" removes them all
-					local equippedList = string.split(equipped or "None", ",")
-					on = table.find(equippedList, def.id) ~= nil
+					on = table.find(string.split(equipped or "None", ","), def.id) ~= nil
 				end
-				local label = if kind == "Paint" then def.name else `{def.icon} {def.name}`
-				local button = Ui.button({
-					Name = kind .. def.id,
-					Text = `{label}\n{if on
+				local button = chip(
+					order,
+					kind .. def.id,
+					`{def.name}\n{if on
 							and kind == "Decor"
 							and def.id ~= "None"
 						then "ON (remove)"
 						elseif on then "EQUIPPED"
 						elseif has then (if kind == "Decor" then "add" else "equip")
 						else Format.credits(def.price)}`,
-					TextSize = 18,
-					TextWrapped = true,
-					BackgroundColor3 = if on then C.good elseif has then C.panelLight else C.gold,
-					LayoutOrder = order,
-					ZIndex = 12,
-					Parent = if kind == "Paint" then paintGrid else decorGrid,
-				}, function()
-					if on and (kind == "Paint" or def.id == "None") then
-						return -- (decorations: clicking an equipped one removes it)
+					if on then C.good elseif has then C.panelLight else C.gold,
+					function()
+						if on and (kind == "Paint" or def.id == "None") then
+							return
+						end
+						request(kind, def.id)
 					end
-					local ok, message = Remotes.Request:InvokeServer(kind, def.id)
-					UiController:Toast(message, if ok then C.good else C.danger)
-				end)
+				)
 				if kind == "Paint" and def.color then
-					-- colour swatch along the top of the chip
 					Ui.new("Frame", {
 						Size = UDim2.new(1, -16, 0, 10),
 						Position = UDim2.fromOffset(8, 6),
@@ -1749,10 +1793,77 @@ function UiController:Start()
 					}, { Ui.corner(4), Ui.new("UIStroke", { Color = def.glow, Thickness = 2 }) })
 				end
 			end
+		else -- BUILD
+			local state = GarageController:State()
+			local order = 0
+			local function nextOrder()
+				order += 1
+				return order
+			end
+			for _, kind in Config.BuildParts do
+				chip(
+					nextOrder(),
+					"BuildPart" .. kind.id,
+					kind.name,
+					if state.tool == "place" and state.partId == kind.id
+						then Color3.fromRGB(230, 90, 170)
+						else C.panelLight,
+					function()
+						GarageController:SetPart(kind.id)
+					end
+				)
+			end
+			for i, color in Config.BuildColors do
+				local swatch = chip(nextOrder(), "BuildColor" .. i, "", color, function()
+					GarageController:SetColor(i)
+				end)
+				if state.colorIndex == i then
+					Ui.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4, Parent = swatch })
+				end
+			end
+			chip(
+				nextOrder(),
+				"BuildDelete",
+				"DELETE tool",
+				if state.tool == "delete" then C.danger else C.panelLight,
+				function()
+					GarageController:SetTool(if state.tool == "delete" then "place" else "delete")
+				end
+			)
+			chip(nextOrder(), "BuildUndo", "UNDO", C.panelLight, function()
+				GarageController:Undo()
+			end)
+			chip(nextOrder(), "BuildClear", "CLEAR ALL", C.panelLight, function()
+				GarageController:Clear()
+			end)
+			chip(
+				nextOrder(),
+				"BuildSave",
+				`SAVE\n{state.count}/{state.max} parts`,
+				if state.unsaved then C.good else C.panelLight,
+				function()
+					local ok, message = GarageController:Save()
+					UiController:Toast(message, if ok then C.good else C.danger)
+				end
+			)
+			local help = Ui.label({
+				Text = "Click on your ship to add the part. R rotates it. Turn the view with < > or A / D.",
+				TextSize = 16,
+				TextWrapped = true,
+				TextColor3 = C.muted,
+				LayoutOrder = nextOrder(),
+				ZIndex = 12,
+				Parent = content,
+			})
+			help.Size = UDim2.fromOffset(136, 84)
 		end
-		refreshPreview()
 	end
-	for _, attribute in { "Paint", "Decor", "OwnedPaints", "OwnedDecors", "Ship" } do
+	GarageController.Changed.Event:Connect(function()
+		if custom.Visible then
+			renderCustom()
+		end
+	end)
+	for _, attribute in { "Paint", "Decor", "OwnedPaints", "OwnedDecors", "OwnedShips", "Ship" } do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if custom.Visible then
 				renderCustom()
@@ -1763,7 +1874,7 @@ function UiController:Start()
 		Name = "CustomizeButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 280),
-		Text = "🎨 CUSTOMIZE",
+		Text = "HANGAR",
 		TextSize = 22,
 		BackgroundColor3 = Color3.fromRGB(230, 90, 170),
 		Parent = menu,
@@ -1771,9 +1882,18 @@ function UiController:Start()
 		UiController.Openers.Customize()
 	end)
 	UiController.Openers.Customize = function()
+		if GarageController:IsOpen() then
+			return
+		end
 		menu.Visible = false
-		custom.Visible = true
-		renderCustom()
+		RaceShow.fade(function()
+			currentTab = "SHIPS"
+			GarageController:Enter()
+			custom.Visible = true
+			previewName.Visible = true
+			viewButtons.Visible = true
+			renderCustom()
+		end)
 	end
 
 	UiController.Openers.Hangar = function()

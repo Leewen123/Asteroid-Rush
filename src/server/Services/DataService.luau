@@ -1,6 +1,7 @@
 -- Player profiles (DataStore, session-only fallback) mirrored to attributes and leaderstats.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,6 +31,7 @@ local function default()
 		decors = { None = true },
 		paint = "Factory",
 		decor = "None", -- equipped decorations: comma list ("None" = none)
+		builds = {}, -- [shipId] = { { k, x, y, z, r, c } } modular parts (hangar BUILD tab)
 		raceBests = {}, -- [circuitId] = best finish time (s)
 		galaxies = { MilkyWay = true },
 		galaxy = "MilkyWay",
@@ -100,6 +102,7 @@ function DataService:Sync(player: Player)
 	player:SetAttribute("Trail", profile.trail)
 	player:SetAttribute("Trophies", profile.trophies)
 	player:SetAttribute("Paint", profile.paint)
+	player:SetAttribute("Build", HttpService:JSONEncode(profile.builds[profile.ship] or {}))
 	player:SetAttribute("Decor", profile.decor)
 	for attribute, set in { OwnedPaints = profile.paints, OwnedDecors = profile.decors } do
 		local ids = {}

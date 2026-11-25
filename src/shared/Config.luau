@@ -630,6 +630,46 @@ Config.Decors = {
 	{ id = "Halo", name = "Halo", icon = "😇", price = 8000 },
 }
 
+-- Modular building (hangar BUILD tab): parts snapped onto the ship, saved per ship. Positions are
+-- in the ship's own space (studs, unscaled), on a `BuildGrid` grid, inside +-BuildReach.
+Config.BuildParts = {
+	{ id = "Block", name = "Hull block", size = Vector3.new(1, 1, 1), material = "Metal" },
+	{ id = "Plate", name = "Wing plate", size = Vector3.new(2, 0.2, 1.5), material = "Metal" },
+	{ id = "Fin", name = "Fin", size = Vector3.new(0.15, 1.2, 1.2), material = "Metal" },
+	{
+		id = "Cockpit",
+		name = "Cockpit",
+		size = Vector3.new(1, 0.6, 1.2),
+		material = "Glass",
+		fixedColor = Color3.fromRGB(70, 150, 230),
+	},
+	{ id = "Thruster", name = "Thruster", size = Vector3.new(0.8, 0.8, 1.2), material = "Metal", thruster = true },
+	{ id = "Seat", name = "Seat", size = Vector3.new(0.8, 0.9, 0.8), material = "Fabric", seat = true },
+	{ id = "Light", name = "Light", size = Vector3.new(0.4, 0.4, 0.4), material = "Neon", shape = "Ball" },
+}
+Config.BuildColors = {
+	Color3.fromRGB(235, 235, 240),
+	Color3.fromRGB(40, 42, 50),
+	Color3.fromRGB(220, 50, 50),
+	Color3.fromRGB(255, 150, 40),
+	Color3.fromRGB(255, 215, 60),
+	Color3.fromRGB(80, 200, 110),
+	Color3.fromRGB(70, 150, 255),
+	Color3.fromRGB(170, 90, 240),
+}
+Config.BuildMax = 30
+Config.BuildGrid = 0.25
+Config.BuildReach = 6
+
+function Config.buildPart(id: string?)
+	for _, p in Config.BuildParts do
+		if p.id == id then
+			return p
+		end
+	end
+	return nil
+end
+
 local function byId(list, id: string?)
 	for _, item in list do
 		if item.id == id then
