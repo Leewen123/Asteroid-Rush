@@ -52,7 +52,7 @@ function UiController:Start()
 	Ui.button({
 		Name = "Play",
 		Size = UDim2.fromOffset(320, 84),
-		Position = UDim2.new(0.5, -130, 0.55, 0),
+		Position = UDim2.new(0.5, -160, 0.55, 0), -- centred above HANGAR / UPGRADES
 		Text = "▶ PLAY",
 		TextSize = 42,
 		BackgroundColor3 = C.good,
@@ -1060,12 +1060,16 @@ function UiController:Start()
 	local menuMusic, runMusic = music("musicMenu"), music("musicRun")
 	menuMusic:Play()
 	UiController.Music = function(running: boolean)
-		if running then
+		if running and UiController.Mode() == "Zen" then
+			-- Zen keeps the calm menu track, a bit softer
+			menuMusic.Volume = 0.25
+		elseif running then
 			menuMusic:Pause()
 			runMusic.TimePosition = 0
 			runMusic:Play()
 		else
 			runMusic:Stop()
+			menuMusic.Volume = 0.35
 			menuMusic:Resume()
 		end
 	end

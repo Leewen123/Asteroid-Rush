@@ -302,7 +302,9 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local rng = Random.new()
 	local started = os.clock()
 	local lastMouse = UserInputService:GetMouseLocation()
-	local useMouse = true
+	-- The cursor starts where the PLAY button was (below the centre of the screen); steering from
+	-- it straight away made the ship sink at launch. Ignore the mouse until the player moves it.
+	local useMouse = false
 
 	local function zoneFor(dist: number)
 		return math.floor(dist / R.zoneLength) % #Config.Zones + 1
@@ -340,8 +342,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 		local cellRng = Random.new(bit32.bxor(runSeed, cx * 73856093, cy * 19349663, cz * 83492791))
 		local zone = Config.Zones[zoneFor(rowZ)]
 		-- gentle start: density ramps from 40% to 100% over the first rampLength studs
-		local ramp = 0.4 + 0.6 * math.clamp(rowZ / R.rampLength, 0, 1)
-		local perRow = math.min(R.maxRocks, (R.baseRocks + rowZ / 1000 * R.rocksPerKm) * mode.rocks) * ramp
+		local diff = Config.difficulty(rowZ, mode.calm)
+		local perRow = math.min(R.maxRocks, diff.rocks * mode.rocks)
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
 		for _ = 1, count do
@@ -461,7 +463,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			table.insert(entries, entry)
 		end
 		-- comet: a fiery rock drifting across the field
-		if rowZ > R.cometFrom and cellRng:NextNumber() < R.cometChance * areaShare then
+		if cellRng:NextNumber() < diff.comets * areaShare then
 			local r = cellRng:NextNumber(2.5, 4)
 			local cx0, cy0 = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local comet = part({
@@ -502,7 +504,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			table.insert(entries, entry)
 		end
 		-- black hole: a deadly core that pulls the ship sideways when close
-		if rowZ > R.holeFrom and cellRng:NextNumber() < R.holeChance * areaShare then
+		if cellRng:NextNumber() < diff.holes * areaShare then
 			local hx, hy = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local center = origin + Vector3.new(hx, hy, -rowZ)
 			local core = part({
@@ -546,7 +548,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			table.insert(entries, entry)
 		end
 		-- laser gate: a beam across the cell that blinks on and off
-		if rowZ > R.gateFrom and cellRng:NextNumber() < R.gateChance * areaShare then
+		if cellRng:NextNumber() < diff.gates * areaShare then
 			local gy = y0 + cellRng:NextNumber(8, C - 8)
 			local center = origin + Vector3.new(x0 + C / 2, gy, -rowZ)
 			local beam = part({
@@ -933,7 +935,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 			or os.clock() < burstUntil
 		local doubled = (active.Double or 0) > os.clock()
-		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
+		local flown = speed * Config.difficulty(z, mode.calm).speed * (if boosting then R.boostMultiplier else 1) * dt
 		z += flown
 		-- distance credits are paid by the server; the extra from boosting / Double is tracked here
 		local mult = (if boosting then R.boostCredits else 1) * (if doubled then 2 else 1)

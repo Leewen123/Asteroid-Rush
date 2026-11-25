@@ -32,7 +32,8 @@ function LeaderboardService:_build()
 	board.Name = "Leaderboard"
 	board.Anchored = true
 	board.Size = Vector3.new(30, 20, 1)
-	board.CFrame = CFrame.new(-36, 12, -20) * CFrame.Angles(0, math.rad(35), 0)
+	-- off to the side of the deck, clear of the menu title
+	board.CFrame = CFrame.new(-55, 12, 25) * CFrame.Angles(0, math.rad(75), 0)
 	board.Color = Color3.fromRGB(15, 15, 30)
 	board.Parent = workspace:WaitForChild("Lobby")
 	local gui = Instance.new("SurfaceGui")

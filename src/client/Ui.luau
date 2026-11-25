@@ -105,6 +105,13 @@ function Ui.button(props, onClick)
 	border.Color = Color3.fromRGB(15, 12, 30)
 	border.Parent = button
 	Ui.outline(button, 2)
+	-- grow from the centre when it bounces (UIScale grows from the AnchorPoint): re-anchor at the
+	-- centre while keeping the same on-screen spot
+	if button.AnchorPoint == Vector2.zero then
+		local size = button.Size
+		button.AnchorPoint = Vector2.new(0.5, 0.5)
+		button.Position += UDim2.new(size.X.Scale / 2, size.X.Offset / 2, size.Y.Scale / 2, size.Y.Offset / 2)
+	end
 	-- bounce on hover, squish on click
 	local scale = Instance.new("UIScale")
 	scale.Parent = button

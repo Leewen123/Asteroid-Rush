@@ -85,10 +85,13 @@ Config.Modes = {
 		id = "Zen",
 		name = "ZEN",
 		icon = "🌙",
-		speed = 0.65,
-		accel = 0.5,
-		rocks = 0.7,
-		credits = 0.5,
+		-- calm: slow, sparse, no comets / lasers / black holes / giants, difficulty never climbs past
+		-- biome 1, soft music
+		speed = 0.5,
+		accel = 0.35,
+		rocks = 0.45,
+		credits = 0.4,
+		calm = true,
 		color = Color3.fromRGB(110, 200, 255),
 	},
 	{
@@ -310,22 +313,15 @@ Config.Run = {
 	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)
 	cellsY = 2,
 	launchZone = 120, -- no rocks in the first studs of a run
-	rampLength = 600, -- asteroid density ramps up from 40% over this distance
 	spinChance = 0.3, -- share of rocks that rotate
-	cometChance = 0.06, -- per cell (x area share), after cometFrom studs: rocks crossing your path
-	cometFrom = 600,
 	cometSpeed = { 18, 38 },
 	ringChance = 0.08, -- per cell (x area share): fly through for credits + a speed burst
 	ringRadius = 6,
 	ringCredits = 25,
 	ringBurstSeconds = 1.5,
-	holeChance = 0.02, -- black holes per cell (x area share) after holeFrom
-	holeFrom = 1500,
 	holePull = 70, -- sideways pull (studs/s) at the edge of the core, fading out to holeRadius
 	holeRadius = 45,
 	holeCore = 4,
-	gateChance = 0.035, -- laser gates per cell (x area share) after gateFrom
-	gateFrom = 1000,
 	gatePeriod = 1.6, -- seconds per on/off cycle (on for half)
 	reviveBase = 200, -- continue after a crash: cost = reviveBase + distance * revivePerStud (once per run)
 	revivePerStud = 0.2,
@@ -333,8 +329,6 @@ Config.Run = {
 	reviveInvulnerable = 2.5,
 	reviveClear = 120, -- rocks cleared this far ahead (and 40% of it sideways)
 	slab = 30, -- studs of depth per spawn row
-	baseRocks = 3, -- rocks per row at the start
-	rocksPerKm = 2.5, -- extra rocks per row per 1000 studs flown
 	maxRocks = 14,
 	rockSize = { 4, 16 },
 	shipRadius = 2.2,
@@ -343,7 +337,7 @@ Config.Run = {
 	crystalValue = 5,
 	creditsPerStuds = 25, -- 1 credit per this many studs
 	nearMissCredits = 3, -- x combo multiplier
-	zoneLength = 2500,
+	zoneLength = 1500, -- one biome (medium length); see Config.Biomes
 	boostMultiplier = 1.5, -- hold Space / left mouse: faster, and credits x boostCredits while boosting
 	boostCredits = 1.5,
 	powerupChance = 0.04, -- per row
@@ -389,6 +383,55 @@ Config.Missions = {
 		text = "Fly 800 m in HARDCORE",
 	},
 }
+
+-- Difficulty per biome (one biome = Config.Run.zoneLength studs). Within a biome every value
+-- ramps from its own row toward the next biome's row, so difficulty climbs steadily.
+--   speed   : multiplier on the ship's speed
+--   rocks   : asteroids per row (before the mode multiplier)
+--   comets / gates / holes / giants : spawn chances (per cell, scaled by cell area), 0 = none
+-- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
+Config.Biomes = {
+	{ speed = 0.8, rocks = 2.0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ speed = 0.9, rocks = 3.5, comets = 0.03, gates = 0.015, holes = 0, giants = 0 },
+	{ speed = 1.0, rocks = 6.0, comets = 0.06, gates = 0.035, holes = 0.01, giants = 0.004 },
+	{ speed = 1.1, rocks = 8.5, comets = 0.08, gates = 0.05, holes = 0.02, giants = 0.008 },
+	{ speed = 1.2, rocks = 11, comets = 0.1, gates = 0.06, holes = 0.03, giants = 0.012 },
+}
+Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
+Config.MaxBiomeSpeed = 1.6 -- cap used by the server's distance check
+
+-- Difficulty values at distance z (lerped inside the biome toward the next one)
+function Config.difficulty(z: number, calm: boolean?)
+	local length = Config.Run.zoneLength
+	local index = math.floor(z / length) -- 0-based biome
+	local t = (z % length) / length
+	if calm then
+		index, t = 0, 0
+	end
+	local n = #Config.Biomes
+	local function row(i: number)
+		local loops = math.max(0, i - (n - 1))
+		local base = Config.Biomes[math.min(i + 1, n)]
+		local k = 1 + loops * Config.BiomeLoopRamp
+		return {
+			speed = math.min(base.speed * (1 + loops * 0.05), Config.MaxBiomeSpeed),
+			rocks = base.rocks * k,
+			comets = base.comets * k,
+			gates = base.gates * k,
+			holes = base.holes * k,
+			giants = base.giants * k,
+		}
+	end
+	local a, b = row(index), row(index + 1)
+	local out = {}
+	for key, value in a do
+		out[key] = value + (b[key] - value) * t
+	end
+	if calm then
+		out.comets, out.gates, out.holes, out.giants = 0, 0, 0, 0
+	end
+	return out
+end
 
 -- Zones cycle every Config.Run.zoneLength studs: rock colours, fog and accent
 Config.Zones = {

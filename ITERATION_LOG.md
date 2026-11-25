@@ -72,3 +72,10 @@
 ## 2026-11-24: Run 14, best-distance marker + lobby leaderboard
 - **Best marker:** a see-through gold finish-line disc (ForceField, follows the ship sideways) sits at your best distance for the mode, with a "🏁 YOUR BEST" tag; HUD shows "N m · 🏁 X to best"; passing it pops "🏆 NEW RECORD!". Tested: HUD "65 m · 🏁 113 to best" and the disc in view (made see-through after the first screenshot hid the rocks). Not yet seen: the NEW RECORD popup.
 - **Leaderboard:** "🏆 TOP PILOTS" board in the lobby, top 10 best distances, global OrderedDataStore when DataStores work, this server otherwise (footer says which). Tested: board text "#1 Wackzz 179 m · this server"; not yet seen visually.
+
+## 2026-11-25: Playtest feedback, section 1 (bugs & balance)
+- **Misaligned PLAY:** PLAY was positioned for its old 260px width (-130) after growing to 320px, and the hover bounce (UIScale) grew buttons from their top-left corner. Fixed both: PLAY at -160, and `Ui.button` re-anchors buttons at their centre so the bounce is symmetric (screenshot while hovering PLAY).
+- **Ship sank at launch:** steering followed the cursor's offset from screen centre immediately, and the cursor rests where PLAY was (below centre) → constant downward drift. Mouse steering now starts only once the mouse moves. Tested: 2.5s after launch with the cursor on PLAY the ship is at exactly (0, 0).
+- **Difficulty curve:** new `Config.Biomes` (5 rows: speed, rocks, comets, gates, holes, giants) + `Config.difficulty(z)` lerping inside each biome toward the next; biomes are 1,500 m; biome 3 = the old starting difficulty (6 rocks/row); after biome 5 values keep climbing (+12% per loop). Replaced the old per-feature thresholds (cometFrom etc., removed from config). Server distance cap includes the max biome speed. Tested: biome 1 loads ~1,300 rocks vs ~2,000 before; hands-off run 544 m.
+- **Zen:** speed x0.5, accel x0.35, rocks x0.45, credits x0.4, `calm` = difficulty frozen at biome 1 and no comets / lasers / black holes / giants; keeps the soft menu track instead of the run music.
+- Leaderboard board moved off to the side (it sat behind the menu title).
