@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -655,12 +656,49 @@ function HangarController:RaceIntro(data, seconds: number)
 		-- countdown shot: wide on the bay door, the lights go red one by one, then green
 		hint.Text = ""
 		local wide = CFrame.lookAt(Vector3.new(0, 18, bayZ + 80), Vector3.new(0, 14, bayZ))
+		-- Mario Kart-style countdown: each number slams in big and settles (with a beep and the
+		-- next light flashing on), GO! is green, higher-pitched, with a shockwave and sparks
+		local scale = Instance.new("UIScale")
+		scale.Parent = big
+		local beep = Instance.new("Sound")
+		beep.SoundId = Config.Sounds.beep
+		beep.Volume = 0.6
+		beep.Parent = overlay
+		local stepColors = {
+			[3] = Color3.fromRGB(255, 70, 60),
+			[2] = Color3.fromRGB(255, 160, 50),
+			[1] = Color3.fromRGB(255, 225, 60),
+		}
+		local function pop(color: Color3, pitch: number)
+			big.TextColor3 = color
+			scale.Scale = 2.4
+			TweenService
+				:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+				:Play()
+			beep.PlaybackSpeed = pitch
+			beep.TimePosition = 0
+			beep:Play()
+		end
+		local lastStep = nil
 		while os.clock() < endAt do
 			local left = endAt - os.clock()
 			camera.CFrame = wide
 			say(lines[3], 1)
 			local step = math.ceil(left)
-			big.Text = if step <= 3 then tostring(step) else "GET READY"
+			if step <= 3 and step ~= lastStep then
+				lastStep = step
+				big.Text = tostring(step)
+				pop(stepColors[step] or Color3.new(1, 1, 1), 1)
+				local lamp = lamps[4 - step]
+				if lamp then
+					local flash = Instance.new("PointLight")
+					flash.Color, flash.Range, flash.Brightness = Color3.fromRGB(255, 60, 40), 40, 6
+					flash.Parent = lamp
+					TweenService:Create(flash, TweenInfo.new(0.6), { Brightness = 1 }):Play()
+				end
+			elseif step > 3 then
+				big.Text = "GET READY"
+			end
 			for i, lamp in lamps do
 				lamp.Color = if 4 - step >= i then Color3.fromRGB(255, 40, 40) else Color3.fromRGB(50, 20, 20)
 			end
@@ -668,9 +706,41 @@ function HangarController:RaceIntro(data, seconds: number)
 		end
 		for _, lamp in lamps do
 			lamp.Color = Color3.fromRGB(60, 255, 90)
+			for _, flash in lamp:GetChildren() do
+				if flash:IsA("PointLight") then
+					flash.Color, flash.Brightness = Color3.fromRGB(60, 255, 90), 8
+				end
+			end
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Color = ColorSequence.new(Color3.fromRGB(150, 255, 150), Color3.fromRGB(60, 255, 90))
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new(0.6, 0)
+			sparks.Speed = NumberRange.new(20, 40)
+			sparks.SpreadAngle = Vector2.new(180, 180)
+			sparks.Lifetime = NumberRange.new(0.4, 0.8)
+			sparks.Rate = 0
+			sparks.Parent = lamp
+			sparks:Emit(40)
 		end
 		big.Text = "GO!"
-		big.TextColor3 = Color3.fromRGB(90, 255, 120)
+		pop(Color3.fromRGB(90, 255, 120), 1.7)
+		-- shockwave ring expanding from the middle of the screen
+		local ring = Instance.new("Frame")
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.38)
+		ring.Size = UDim2.fromOffset(120, 120)
+		ring.BackgroundTransparency = 1
+		ring.Parent = overlay
+		local ringCorner = Instance.new("UICorner")
+		ringCorner.CornerRadius = UDim.new(0.5, 0)
+		ringCorner.Parent = ring
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(90, 255, 120)
+		stroke.Thickness = 10
+		stroke.Parent = ring
+		TweenService:Create(ring, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(1400, 1400) })
+			:Play()
+		TweenService:Create(stroke, TweenInfo.new(0.7), { Transparency = 1, Thickness = 2 }):Play()
 		speech.Text = "GO GO GO!"
 		-- group launch: every racer lifts off its cradle and blasts out of the bay together
 		-- (staggered a little), the camera chasing your ship among them
