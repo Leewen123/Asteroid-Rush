@@ -47,6 +47,25 @@ local function surfaceText(p: BasePart, face: Enum.NormalId, text: string, color
 	label.Parent = gui
 end
 
+-- buildShip only creates the parts (each with an "Offset" attribute); they must be laid out
+-- before scaling or moving the model, or they all pile up on one point
+local function assemble(model: Model, cf: CFrame?)
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") and p:GetAttribute("Offset") then
+			p.CFrame = (cf or CFrame.new()) * (p:GetAttribute("Offset") :: CFrame)
+		end
+	end
+end
+
+-- point a ViewportFrame camera so the given model fills the frame (from a direction)
+local function frame(view: ViewportFrame, target: Model, direction: Vector3, fill: number?)
+	local cf, size = target:GetBoundingBox()
+	local cam = view.CurrentCamera :: Camera
+	local radius = size.Magnitude / 2
+	local distance = radius / math.tan(math.rad(cam.FieldOfView / 2)) * (fill or 1.05)
+	cam.CFrame = CFrame.lookAt(cf.Position + direction.Unit * distance, cf.Position)
+end
+
 local function nameTag(p: BasePart, text: string, color: Color3)
 	local tag = Instance.new("BillboardGui")
 	tag.Size = UDim2.fromScale(26, 5.5)
@@ -106,7 +125,10 @@ function RaceShow.podium(
 		local r = top[place]
 		if r then
 			local ship = buildShip(shipDef(r), model)
-			ship:ScaleTo(5.5) -- big: the podium is about the ships
+			assemble(ship)
+			-- as big as the step allows (the podium is about the ships): its widest side fits 24 studs
+			local _, raw = ship:GetBoundingBox()
+			ship:ScaleTo(math.min(5.5, 24 / math.max(raw.X, raw.Z)))
 			for _, d in ship:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.Anchored = true
@@ -115,9 +137,11 @@ function RaceShow.podium(
 			local cf, size = ship:GetBoundingBox()
 			local lift = ship:GetPivot().Position.Y - (cf.Position.Y - size.Y / 2)
 			local pos = (base * CFrame.new(dx, h + 0.6 + lift, 0)).Position
-			ship:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.pi, 0)) -- nose toward the camera
+			-- three-quarter view: each ship turned toward the middle, the winner slightly to one side
+			local yaw = math.pi + ({ -0.6, 0.7, -0.7 })[place]
+			ship:PivotTo(CFrame.new(pos) * CFrame.Angles(0, yaw, 0))
 			nameTag(ship.PrimaryPart :: BasePart, (string.gsub(r.name, "🤖 ", "")), color)
-			table.insert(ships, { model = ship, pos = pos, spin = (place - 2) * 0.4 })
+			table.insert(ships, { model = ship, pos = pos, yaw = yaw, spin = (place - 2) * 0.4 })
 		end
 	end
 	-- checkered flags on both sides
@@ -196,7 +220,7 @@ function RaceShow.podium(
 		local eye = center + Vector3.new(math.sin(a) * 72, 24 + math.sin(t * 0.5) * 4, math.cos(a) * 72)
 		camera.CFrame = CFrame.lookAt(eye, center + Vector3.new(0, 14, 0))
 		for _, s in ships do
-			s.model:PivotTo(CFrame.new(s.pos) * CFrame.Angles(0, math.pi + math.sin(t + s.spin) * 0.35, 0))
+			s.model:PivotTo(CFrame.new(s.pos) * CFrame.Angles(0, s.yaw + math.sin(t * 0.6 + s.spin) * 0.25, 0))
 		end
 		if t > nextBurst then
 			nextBurst = t + 0.5
@@ -380,8 +404,11 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 			-- frame the whole podium (flags included) from the front, slightly above
 			local cf, size = copy:GetBoundingBox()
 			local cam = view.CurrentCamera :: Camera
-			local distance = math.max(size.X, size.Y * 1.6) * 1.15
-			cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-0.25, 0.3, 1).Unit * distance, cf.Position)
+			local distance = math.max(size.X * 0.95, size.Y * 1.5)
+			cam.CFrame = CFrame.lookAt(
+				cf.Position + Vector3.new(-0.2, 0.18, 1).Unit * distance,
+				cf.Position - Vector3.new(0, size.Y * 0.12, 0)
+			)
 		end
 	end, Vector3.new(-18, 16, 46), Vector3.new(0, 7, 0))
 	label(page, {
@@ -400,28 +427,46 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		TextColor3 = Color3.fromRGB(255, 140, 110),
 	})
 	snapshot(page, UDim2.fromOffset(360, 170), UDim2.fromOffset(620, 170), function(view)
+		-- the crash: the ship tumbling away from the asteroid it clipped, a fireball, sparks of debris
+		local scene = Instance.new("Model")
+		scene.Parent = view
 		local def = racerDef(h.crashName)
+		local ship
 		if def then
-			local ship = buildShip(def, view)
-			ship:PivotTo(CFrame.Angles(0.4, 0.6, 0.9))
+			ship = buildShip(def, scene)
+			assemble(ship, CFrame.new(-2.5, 0.5, 0) * CFrame.Angles(0.35, 0.9, 0.7))
 		end
-		local rock =
-			part(view, Vector3.new(7, 7, 7), CFrame.new(4, -1, -4), Color3.fromRGB(110, 100, 95), Enum.Material.Rock)
+		local rock = part(
+			scene,
+			Vector3.new(9, 8, 9),
+			CFrame.new(5.5, -0.5, -3) * CFrame.Angles(0.4, 0.3, 0.2),
+			Color3.fromRGB(120, 108, 98),
+			Enum.Material.Rock
+		)
 		rock.Shape = Enum.PartType.Ball
-		local blast =
-			part(view, Vector3.new(5, 5, 5), CFrame.new(1.5, 0, -1.5), Color3.fromRGB(255, 150, 50), Enum.Material.Neon)
-		blast.Shape = Enum.PartType.Ball
-		blast.Transparency = 0.25
-		for i = 1, 6 do
-			local bit = part(
-				view,
-				Vector3.new(0.8, 0.5, 0.6),
-				CFrame.new(math.sin(i) * 5, math.cos(i * 2) * 3, -1) * CFrame.Angles(i, i * 2, 0),
-				Color3.fromRGB(90, 90, 100),
+		local fire = {
+			{ 3.2, Color3.fromRGB(255, 240, 180), 0 },
+			{ 4.6, Color3.fromRGB(255, 150, 40), 0.3 },
+			{ 6, Color3.fromRGB(230, 70, 30), 0.6 },
+		}
+		for _, f in fire do
+			local ball = part(scene, Vector3.one * f[1], CFrame.new(1.2, 0.3, -1), f[2], Enum.Material.Neon)
+			ball.Shape = Enum.PartType.Ball
+			ball.Transparency = f[3]
+		end
+		local rng = Random.new(7)
+		for _ = 1, 10 do
+			local dir = rng:NextUnitVector()
+			part(
+				scene,
+				Vector3.new(0.5, 0.25, 0.4) * rng:NextNumber(0.8, 1.6),
+				CFrame.new(Vector3.new(1.2, 0.3, -1) + dir * rng:NextNumber(3, 6))
+					* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
+				Color3.fromRGB(80, 80, 92),
 				Enum.Material.Metal
 			)
-			bit.Name = "Debris"
 		end
+		frame(view, scene, Vector3.new(0.15, 0.35, 1), 0.85)
 	end, Vector3.new(0, 4, 16), Vector3.new(1, 0, -1))
 	-- side story 2: the runner-up's ship
 	label(page, {
@@ -437,7 +482,8 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		local def = racerDef(pilot and pilot.name)
 		if def then
 			local ship = buildShip(def, view)
-			ship:PivotTo(CFrame.Angles(0, math.rad(150), 0))
+			assemble(ship, CFrame.Angles(0, math.rad(150), 0))
+			frame(view, ship, Vector3.new(0.6, 0.45, 1), 0.8)
 		end
 	end, Vector3.new(0, 4, 11), Vector3.zero)
 	local ordinal = { "1st", "2nd", "3rd" }

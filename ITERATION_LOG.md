@@ -242,3 +242,12 @@
 - **Podium:**
   - Steps 26 studs wide (were 14), heights 12/8/5, ships scaled ×5.5 (were ×2.2), name tags, flags, confetti and fireworks scaled up.
   - The real reason ships looked like board-game pieces: the podium camera kept the race's wide boost FOV (~107°). It is now 50°, orbiting at 72 studs.
+
+## 2026-11-26: Podium and news photos show real ships
+- **Bug:** ships built for the podium and the Galaxia News photos were never assembled. `buildShip` only creates parts with an `Offset` attribute (the race places them every frame), so they stayed piled on one point: the "monopoly figure" blocks.
+  - `RaceShow.assemble` now lays the parts out before scaling or moving. The pre-race grid and the showroom were already fine.
+- **Podium:** each ship is scaled to fit its 26-stud step (up to ×5.5) and turned three-quarter toward the camera, swaying gently.
+- **News photos:**
+  - The podium photo is framed tighter.
+  - The crash photo shows the ship tumbling off the asteroid it clipped, a three-layer fireball and debris.
+  - The "Pilot of the day" photo is auto-framed on the ship.
