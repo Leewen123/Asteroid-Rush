@@ -286,6 +286,10 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local magnetRange = 30 + up("Magnet") * 8
 	-- Studio test switch: the player attribute DevMagnet keeps the magnet on (never in live games)
 	local devMagnet = RunService:IsStudio() and player:GetAttribute("DevMagnet") == true
+	-- Studio test switch: DevGod = invincible (rocks and lasers are smashed instead of killing you)
+	local function devGod(): boolean
+		return RunService:IsStudio() and player:GetAttribute("DevGod") == true
+	end
 	local z = headStart -- distance flown (ship at origin + (x, y, -z))
 	local powerupsTaken = 0
 	local comets = {} -- rocks that move across the field
@@ -1198,7 +1202,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 						and x < gate.x1
 						and clock > invulnerableUntil
 					then
-						if (active.Bubble or 0) > clock then
+						if (active.Bubble or 0) > clock or devGod() then
 							FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
 						elseif shields > 0 then
 							shields -= 1
@@ -1261,7 +1265,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 				table.remove(rocks, i)
 			elseif math.abs(rock.z - z) < rock.radius + R.shipRadius then
 				local gap = Vector2.new(rock.x - x, rock.y - y).Magnitude - rock.radius
-				if gap < R.shipRadius and (active.Bubble or 0) > now then
+				if gap < R.shipRadius and ((active.Bubble or 0) > now or devGod()) then
 					kill(rock)
 					table.remove(rocks, i)
 					FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)

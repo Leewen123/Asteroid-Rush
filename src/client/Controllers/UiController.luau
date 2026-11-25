@@ -154,6 +154,21 @@ function UiController:Start()
 			local ok, message = Remotes.Request:InvokeServer("DevCredits")
 			UiController:Toast(message, if ok then C.good else C.danger)
 		end)
+		local godButton
+		godButton = Ui.button({
+			Name = "DevGod",
+			Size = UDim2.fromOffset(120, 36),
+			Position = UDim2.new(1, -136, 0, 216),
+			Text = "GOD: OFF",
+			TextSize = 20,
+			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
+			Parent = menu,
+		}, function()
+			local on = not player:GetAttribute("DevGod")
+			player:SetAttribute("DevGod", on)
+			godButton.Text = if on then "GOD: ON" else "GOD: OFF"
+			godButton.BackgroundColor3 = if on then C.good else Color3.fromRGB(120, 60, 200)
+		end)
 	end
 
 	Ui.label({
