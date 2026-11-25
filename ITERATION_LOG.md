@@ -94,3 +94,7 @@
 - **Galaxies** (`Config.Galaxies`, 🌌 button on the menu showing the current galaxy, picker window with a sky preview per card): Milky Way (free), Deep Space 5k, Nebula 15k, Purple Galaxy 30k, Planets 100k or the `PlanetsGalaxy` game pass. Unlock design: `price` (credits) and/or `pass` (Robux) per galaxy, so either can be plugged in. Server `Galaxy` action buys/selects (pass owners get it free); saved (`profile.galaxies`, `galaxy`). The run swaps in the galaxy's skybox and restores the lobby sky after.
 - Sky images taken from free Creator Store skyboxes (inserted with approval into ServerStorage, IDs copied, copies deleted; each contained 2 free-model scripts, never run). The first "Deep Space" pick was a sci-fi city skyline → replaced.
 - **Found:** skyboxes were almost black because the scene ran at midnight (Roblox dims skyboxes at night) → `ClockTime` 14 in the project file; the lobby now shows the Milky Way too. Screenshots: lobby with the Milky Way, a run in the Purple Galaxy.
+
+## 2026-11-25: Section 4a, mothership hangar lobby
+- Lobby rebuilt as a mothership hangar interior (`Config.Hangar` layout shared with the client for cutscenes): metal walls with neon strips, ceiling light panels, back catwalk, crates, crew door, display platform for your ship, launch rail, 4 launch pads, and an open bay door onto the Milky Way behind a see-through energy shield. Leaderboard moved above the catwalk.
+- The template Baseplate/SpawnLocation are removed at start (the Baseplate showed through the bay door).

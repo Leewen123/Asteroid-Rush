@@ -355,6 +355,21 @@ function Config.galaxy(id: string?)
 	return Config.Galaxies[1]
 end
 
+-- Mothership hangar (the lobby). Layout shared by the server (builds it) and the client (cutscenes).
+-- The bay door is the open front wall (-Z) looking out into space.
+Config.Hangar = {
+	size = Vector3.new(160, 50, 150), -- inside the walls, floor at y = 0, centred on x = 0, z = 0
+	bayWidth = 90,
+	bayHeight = 36,
+	spawn = Vector3.new(0, 0.5, 40),
+	displayPad = Vector3.new(38, 0, 10), -- your current ship is parked here
+	railStart = Vector3.new(0, 4, -20), -- launch rail toward the bay door
+	crewDoor = Vector3.new(76, 0, 40), -- the maintenance crew comes out of here
+	padY = 0.3,
+	pads = { Vector3.new(-48, 0, -40), Vector3.new(-48, 0, -14), Vector3.new(-48, 0, 12), Vector3.new(-48, 0, 38) },
+	shipScale = 2.5, -- ships look bigger parked in the hangar than in flight
+}
+
 -- Sound effects (Creator Store ids)
 Config.Sounds = {
 	engine = "rbxassetid://9119806932", -- ProSoundEffects synth drone, looped, pitch rises with speed
