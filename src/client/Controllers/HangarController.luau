@@ -335,6 +335,268 @@ function HangarController:Arrive(shipId: string)
 	busy = false
 end
 
+-- The holographic race presenter: a tall robot made of light on a floating stage, with a mic.
+-- Returns the model and the label of its speech bubble.
+local function presenter(parent: Instance): (Model, TextLabel)
+	local holo = Color3.fromRGB(90, 200, 255)
+	local speech: TextLabel
+	local model = kit("Presenter", parent, function(add)
+		add(
+			Vector3.new(1, 14, 14),
+			Vector3.new(0, 0.5, 0),
+			Color3.fromRGB(40, 44, 60),
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		).CFrame = CFrame.new(
+			0,
+			0.5,
+			0
+		) * CFrame.Angles(0, 0, math.rad(90))
+		add(
+			Vector3.new(1.1, 14.6, 14.6),
+			Vector3.new(0, 0.3, 0),
+			Color3.fromRGB(255, 200, 60),
+			Enum.Material.Neon,
+			Enum.PartType.Cylinder
+		).CFrame = CFrame.new(
+			0,
+			0.3,
+			0
+		) * CFrame.Angles(0, 0, math.rad(90))
+		local parts = {
+			add(Vector3.new(2.6, 1.2, 3), Vector3.new(0, 1.6, 0), holo, Enum.Material.ForceField), -- base
+			add(Vector3.new(3.2, 4.2, 2.2), Vector3.new(0, 4.4, 0), holo, Enum.Material.ForceField), -- body
+			add(
+				Vector3.new(2.6, 2.2, 2.2),
+				Vector3.new(0, 7.8, 0),
+				Color3.fromRGB(220, 240, 255),
+				Enum.Material.ForceField
+			), -- head
+			add(Vector3.new(2, 0.8, 0.1), Vector3.new(0, 7.9, -1.12), Color3.fromRGB(255, 230, 90), Enum.Material.Neon), -- eyes
+			add(Vector3.new(0.6, 3.4, 0.6), Vector3.new(-2, 4.6, -0.4), holo, Enum.Material.ForceField), -- arm (waving)
+			add(Vector3.new(0.6, 2.8, 0.6), Vector3.new(2, 5, -1), holo, Enum.Material.ForceField), -- mic arm
+			add(
+				Vector3.new(0.6, 0.6, 0.6),
+				Vector3.new(2, 6.6, -1.6),
+				Color3.fromRGB(40, 40, 40),
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			), -- mic
+		}
+		local bubble = Instance.new("BillboardGui")
+		bubble.Size = UDim2.fromScale(18, 5) -- studs: scales with distance like the presenter
+		bubble.StudsOffset = Vector3.new(0, 5, 0)
+		bubble.Parent = parts[3]
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		frame.Parent = bubble
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 16)
+		corner.Parent = frame
+		speech = Instance.new("TextLabel")
+		speech.Size = UDim2.new(1, -20, 1, -12)
+		speech.Position = UDim2.fromOffset(10, 6)
+		speech.BackgroundTransparency = 1
+		speech.Font = Enum.Font.FredokaOne
+		speech.TextScaled = true
+		speech.TextColor3 = Color3.fromRGB(25, 25, 40)
+		speech.Text = ""
+		speech.Parent = frame
+	end)
+	return model, speech
+end
+
+-- Pre-race show aboard the mothership, timed to end `seconds` from now: the presenter welcomes
+-- the racers, the camera runs along the grid of ships (name tags, paint jobs), then the countdown
+-- lights on the bay door. Space skips to "GET READY" (still waits for the real start, so every
+-- racer launches together).
+function HangarController:RaceIntro(data, seconds: number)
+	if busy then
+		return
+	end
+	busy = true
+	local folder = hangarFolder()
+	local circuit = Config.circuit(data.circuit)
+	local endAt = os.clock() + seconds
+	local bayZ = -H.size.Z / 2
+	-- presenter on a floating stage beside the bay door, facing the deck
+	local host, speech = presenter(folder)
+	local hostPos = Vector3.new(-48, 12, bayZ + 22)
+	host:PivotTo(CFrame.lookAt(hostPos, Vector3.new(0, 12, 20)))
+	-- giant screen above the bay with the circuit's name
+	local screen = Instance.new("Part")
+	screen.Anchored, screen.CanCollide = true, false
+	screen.Size = Vector3.new(70, 12, 1)
+	screen.CFrame = CFrame.new(0, H.bayHeight + 7, bayZ + 1)
+	screen.Color = Color3.fromRGB(10, 12, 25)
+	screen.Parent = folder
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Back
+	sg.CanvasSize = Vector2.new(700, 120)
+	sg.LightInfluence = 0
+	sg.Parent = screen
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.fromScale(1, 1)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.LuckiestGuy
+	title.TextScaled = true
+	title.TextColor3 = circuit.color
+	title.Text = `{circuit.icon} {circuit.name:upper()}  ·  {#data.racers} PILOTS`
+	title.Parent = sg
+	-- the grid: every racer's ship side by side in front of the bay, with name tags
+	local grid = {}
+	local n = #data.racers
+	for i, r in data.racers do
+		local def = table.clone(Config.ship(r.ship))
+		def.paint, def.decor = r.paint, r.decor
+		local model = FlightController.buildShip(def, folder)
+		FlightController.placeShip(model, CFrame.new())
+		model:ScaleTo(2.6)
+		local pos = Vector3.new((i - (n + 1) / 2) * 24, 4, -16) -- mid-hangar, in front of the display pad
+		model:PivotTo(CFrame.new(pos))
+		local tag = Instance.new("BillboardGui")
+		tag.Size = UDim2.fromScale(16, 3) -- studs
+		tag.StudsOffset = Vector3.new(0, 7, 0)
+		tag.Parent = model.PrimaryPart
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		local mine = r.name == player.DisplayName
+		label.TextColor3 = if mine then Color3.fromRGB(255, 215, 80) else Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0.2
+		label.Text = if mine then `⭐ {r.name}` else r.name
+		label.TextTransparency = 1
+		label.TextStrokeTransparency = 1
+		label.Parent = tag
+		grid[i] = { model = model, pos = pos, label = label }
+	end
+	-- countdown lights along the top of the bay door
+	local lamps = {}
+	for i = 1, 3 do
+		local lamp = Instance.new("Part")
+		lamp.Anchored, lamp.CanCollide = true, false
+		lamp.Shape = Enum.PartType.Ball
+		lamp.Size = Vector3.one * 5
+		lamp.Material = Enum.Material.Neon
+		lamp.Color = Color3.fromRGB(50, 20, 20)
+		lamp.Position = Vector3.new((i - 2) * 10, H.bayHeight - 4, bayZ + 2)
+		lamp.Parent = folder
+		lamps[i] = lamp
+	end
+	-- big countdown text on screen
+	local overlay = Instance.new("ScreenGui")
+	overlay.Name = "RaceIntro"
+	overlay.IgnoreGuiInset = true
+	overlay.Parent = player:WaitForChild("PlayerGui")
+	local big = Instance.new("TextLabel")
+	big.Size = UDim2.new(1, 0, 0, 160)
+	big.Position = UDim2.fromScale(0, 0.3)
+	big.BackgroundTransparency = 1
+	big.Font = Enum.Font.LuckiestGuy
+	big.TextSize = 140
+	big.TextColor3 = Color3.fromRGB(255, 220, 80)
+	big.TextStrokeTransparency = 0
+	big.Text = ""
+	big.Parent = overlay
+	local hint = Instance.new("TextLabel")
+	hint.Size = UDim2.new(1, 0, 0, 30)
+	hint.Position = UDim2.new(0, 0, 1, -60)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextSize = 26
+	hint.TextColor3 = Color3.fromRGB(200, 200, 220)
+	hint.TextStrokeTransparency = 0.4
+	hint.Text = "SPACE to skip"
+	hint.Parent = overlay
+
+	local function say(text: string, t: number)
+		-- typewriter effect over the first 40% of the line's time
+		local count = math.floor(#text * math.clamp(t / 0.4, 0, 1))
+		speech.Text = string.sub(text, 1, count)
+	end
+	local lines = {
+		`Welcome, space fans, to the {circuit.name}!`,
+		`{n} pilots on the grid tonight. Only one crosses first!`,
+		"Engines on... GET READY!",
+	}
+	-- time budget: welcome 30%, grid 40%, countdown the rest (at least 3 s)
+	local countdown = math.min(3, seconds * 0.4)
+	local shots = math.max(0, seconds - countdown)
+	local skip = false
+	local conn = UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
+			skip = true
+		end
+	end)
+	withCamera(function(camera)
+		local t0 = os.clock()
+		while not skip do
+			local t = os.clock() - t0
+			if t >= shots then
+				break
+			end
+			local k = t / math.max(shots, 0.01)
+			if k < 0.4 then
+				-- shot 1: the presenter waves and welcomes everyone
+				local u = k / 0.4
+				say(lines[1], u)
+				camera.CFrame = CFrame.lookAt(hostPos + Vector3.new(26 - 6 * u, 3, 16), hostPos + Vector3.new(0, 6, 0))
+				-- the stage gently bobs
+				host:PivotTo(CFrame.lookAt(hostPos + Vector3.new(0, math.sin(t * 2) * 0.6, 0), Vector3.new(0, 12, 20)))
+			else
+				-- shot 2: dolly along the grid, each name lights up as the camera passes it
+				local u = (k - 0.4) / 0.6
+				say(lines[2], u)
+				local first, last = grid[1].pos, grid[n].pos
+				local focus = first:Lerp(last, u)
+				camera.CFrame = CFrame.lookAt(focus + Vector3.new(-8, 12, -34), focus) -- from the bay side, ships facing us
+				for _, g in grid do
+					if math.abs(g.pos.X - focus.X) < 14 or u > 0.98 then
+						g.label.TextTransparency = 0
+						g.label.TextStrokeTransparency = 0.2
+					end
+				end
+			end
+			RunService.RenderStepped:Wait()
+		end
+		-- countdown shot: wide on the bay door, the lights go red one by one, then green
+		hint.Text = ""
+		local wide = CFrame.lookAt(Vector3.new(0, 18, bayZ + 80), Vector3.new(0, 14, bayZ))
+		while os.clock() < endAt do
+			local left = endAt - os.clock()
+			camera.CFrame = wide
+			say(lines[3], 1)
+			local step = math.ceil(left)
+			big.Text = if step <= 3 then tostring(step) else "GET READY"
+			for i, lamp in lamps do
+				lamp.Color = if 4 - step >= i then Color3.fromRGB(255, 40, 40) else Color3.fromRGB(50, 20, 20)
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, lamp in lamps do
+			lamp.Color = Color3.fromRGB(60, 255, 90)
+		end
+		big.Text = "GO!"
+		big.TextColor3 = Color3.fromRGB(90, 255, 120)
+	end)
+	conn:Disconnect()
+	task.delay(1.2, function()
+		overlay:Destroy()
+	end)
+	for _, g in grid do
+		g.model:Destroy()
+	end
+	host:Destroy()
+	screen:Destroy()
+	for _, lamp in lamps do
+		lamp:Destroy()
+	end
+	busy = false
+end
+
 function HangarController:IsBusy(): boolean
 	return busy
 end

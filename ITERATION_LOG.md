@@ -139,3 +139,20 @@
 - **Modes removed from the menu** (races use the Classic tuning). The Hardcore mission and achievement were replaced: "Cross the finish line twice" and "Champion: win 10 races". Launch-pad squads now pick a circuit (the leader's unlocks) and race together with bots.
 - **Tested:** Rookie race to the finish: 3rd/6, +6 🏆, standings correct, finish distance 2,500 m, time 18.3 s (before the fix it included the 1.8 s fly-through). Bots slowed to 105-150 (they won in 14 s before).
 - **Fixed while testing:** locked circuit buttons overflowed (now 2 lines); hangar signs showed through the menu (hidden while on the square, tracked as they replicate).
+
+## 2026-11-25: Playtest round 3: easier circuits, training, customization, crowd stations, pre-race show
+- **Easier circuits:** each circuit covers a lower stretch of the biome curve: Rookie 0→0.8, Comet 0.5→1.7, Nebula 1.2→2.6, Inferno 2→3.6 (was 0→1.5 / 1→2.8 / 2→4 / 3→5.5).
+- **Bots only fill empty seats:** the public queue waits 12 s for real players (3 s in Studio) and starts at once when 6 have joined. **🤖 TRAIN** starts a private race against bots right away: no trophies, no prize, results say "training".
+- **You no longer spawn on the menu:** the spawn is at the back of the hangar; the menu square (with the "▶ MENU" sign) is a separate pad in front of it.
+- **Customization** (🎨 CUSTOMIZE, turning 3D preview):
+  - 8 paint jobs: Factory, Crimson, Arctic, Toxic, Midnight, Sunset, Chrome (foil), Gold (foil).
+  - 6 decorations laid out from each ship's own parts: racing stripes, antennas, spoiler, red/green wing lights, engine flames, halo.
+  - 3 new ships on existing models: Blaze (Dart), Specter (Phantom), Titan (Nova, 3 shields).
+  - Racers' paint and decoration show on the ghost ships and on the pre-race grid; bots get random ones.
+- **Spectator space stations** along every circuit: hull, glass dome, antenna, a big screen with the circuit name, spotlights, flags and a 4-tier grandstand of fans who jump, harder as you fly by. One near the start, then every ~900 m alternating sides, and one each side of the finish ("🏁 FINISH 🏁"). Built ahead of the ship, removed once passed.
+- **Pre-race show** aboard the mothership (9 s, 5 s for training; the server's start time includes it so everyone launches together):
+  1. A holographic presenter on a floating stage welcomes the pilots (speech bubble, typewriter text); the screen above the bay shows "🟢 ROOKIE BELT · 6 PILOTS".
+  2. The camera dollies along the grid of all racers' ships (name tags, yours ⭐ gold).
+  3. Countdown: 3 lights over the bay go red one by one, big 3-2-1, all green, "GO!", then the launch.
+  - Space skips to the countdown, which still waits for the real start.
+- **Found:** a race once rendered empty with the camera reset to Custom (couldn't reproduce). The run now re-asserts the scripted camera every frame. The speech bubble didn't render with AlwaysOnTop, so it is sized in studs without it.

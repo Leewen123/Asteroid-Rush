@@ -946,7 +946,9 @@ function UiController:Start()
 
 	-- RACE: join the selected circuit's queue. The server answers with Race "Start" (below).
 	-- race = { circuit, seed, galaxy } from that event: launch for real.
-	function UiController.Play(race: { circuit: string, seed: number, galaxy: string? }?)
+	function UiController.Play(
+		race: { circuit: string, seed: number, galaxy: string?, startIn: number?, racers: any? }?
+	)
 		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
@@ -969,6 +971,10 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = false
 		UiController.Music(true)
+		-- the pre-race show fills the time until everyone launches (minus the launch cutscene)
+		if race.startIn and race.racers then
+			HangarController:RaceIntro(race, math.max(0, race.startIn - 2.7))
+		end
 		HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		hud.Visible = true
 		UiController.ResetWallet()
@@ -978,7 +984,13 @@ function UiController:Start()
 	Remotes.Race.OnClientEvent:Connect(function(kind: string, data)
 		if kind == "Start" then
 			selectedCircuit = data.circuit
-			UiController.Play({ circuit = data.circuit, seed = data.seed, galaxy = data.galaxy })
+			UiController.Play({
+				circuit = data.circuit,
+				seed = data.seed,
+				galaxy = data.galaxy,
+				startIn = data.startIn,
+				racers = data.racers,
+			})
 		elseif kind == "Over" then
 			local lines = {
 				`\n{data.circuit}{if data.training then " (training)" else ""}: {if data.finished

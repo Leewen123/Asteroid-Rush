@@ -90,7 +90,7 @@ function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: s
 	local race: Race = {
 		circuit = circuit,
 		seed = math.random(1, 1e6),
-		startAt = os.clock() + RACE.launchDelay,
+		startAt = os.clock() + RACE.launchDelay + (if training then RACE.trainingIntroSeconds else RACE.introSeconds),
 		racers = {},
 		over = false,
 		training = training == true,
@@ -113,7 +113,7 @@ function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: s
 	table.insert(races, race)
 	local list = {}
 	for _, r in race.racers do
-		table.insert(list, { name = r.name, ship = r.ship })
+		table.insert(list, { name = r.name, ship = r.ship, paint = r.paint, decor = r.decor })
 	end
 	for _, player in players do
 		self.services.GameService:BeginRun(player, "Classic")
@@ -123,7 +123,7 @@ function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: s
 			galaxy = galaxy or player:GetAttribute("Galaxy"),
 			racers = list,
 			training = race.training,
-			startIn = RACE.launchDelay,
+			startIn = race.startAt - os.clock(),
 		})
 	end
 end

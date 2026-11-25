@@ -481,6 +481,8 @@ Config.Race = {
 	racers = 6, -- bots fill every race up to this many racers
 	queueSeconds = 12, -- matchmaking wait for real players (3 in Studio); starts early when full
 	launchDelay = 2.8, -- the launch cutscene before everyone starts flying
+	introSeconds = 9, -- the pre-race show aboard the mothership (presenter, grid, countdown)
+	trainingIntroSeconds = 5,
 	-- trophies by finishing place (1st, 2nd, ...); eliminated racers get `eliminated`
 	trophies = { 12, 8, 6, 4, 3, 2, 1, 1 },
 	eliminated = 0,
