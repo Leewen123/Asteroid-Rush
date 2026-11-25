@@ -49,9 +49,10 @@ function GameService:_endRun(player: Player, result)
 	life.bestCombo =
 		math.max(life.bestCombo, math.clamp(math.floor(tonumber(result.bestCombo) or 0), 0, math.floor(distance / 4)))
 	life.totalPowerups += math.clamp(math.floor(tonumber(result.powerups) or 0), 0, math.floor(distance / 300) + 1)
-	if mode.id == "Hardcore" then
-		life.bestHardcore = math.max(life.bestHardcore, distance)
-	end
+	-- races: crossing the finish line (only believed when the distance reaches the line)
+	local length = self.services.RaceService:CircuitLength(player)
+	local finished = result.finished == true and length ~= nil and distance >= length - 5
+	self.services.RaceService:RunEnded(player, distance, finished, profile, tonumber(result.raceTime))
 	-- daily missions
 	local missionCredits = self:_progressMissions(player, profile, {
 		distance = distance,
@@ -59,7 +60,7 @@ function GameService:_endRun(player: Player, result)
 		bestCombo = math.clamp(math.floor(tonumber(result.bestCombo) or 0), 0, math.floor(distance / 4)),
 		runs = 1,
 		powerups = math.clamp(math.floor(tonumber(result.powerups) or 0), 0, math.floor(distance / 300) + 1),
-		hardcoreDistance = if mode.id == "Hardcore" then distance else 0,
+		finishes = if finished then 1 else 0,
 	})
 	if missionCredits > 0 then
 		profile.credits += missionCredits
@@ -98,6 +99,8 @@ function GameService:_endRun(player: Player, result)
 			distance = math.floor(distance),
 			best = best,
 			newBest = newBest,
+			finished = finished,
+			race = length ~= nil,
 			mode = mode.name,
 			xp = xp,
 			levelsGained = levelsGained,
@@ -291,6 +294,8 @@ function GameService:Start()
 		if action == "StartRun" then
 			self:BeginRun(player, arg)
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
+		elseif action == "JoinRace" or action == "LeaveRace" then
+			return self.services.RaceService:Request(player, action, arg)
 		elseif action == "PadSettings" or action == "PadLaunch" then
 			return self.services.PadService:Request(player, action, arg)
 		elseif action == "EndRun" then

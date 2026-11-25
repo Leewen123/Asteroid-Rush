@@ -25,6 +25,8 @@ local function default()
 		crystals = 0,
 		upgrades = {}, -- [upgradeId] = level
 		trails = { Default = true },
+		trophies = 0,
+		raceBests = {}, -- [circuitId] = best finish time (s)
 		galaxies = { MilkyWay = true },
 		galaxy = "MilkyWay",
 		level = 1,
@@ -92,6 +94,10 @@ function DataService:Sync(player: Player)
 	player:SetAttribute("XP", profile.xp)
 	player:SetAttribute("XPNext", Config.xpForLevel(profile.level))
 	player:SetAttribute("Trail", profile.trail)
+	player:SetAttribute("Trophies", profile.trophies)
+	for circuitId, time in profile.raceBests do
+		player:SetAttribute("RaceBest_" .. circuitId, time)
+	end
 	player:SetAttribute("Galaxy", profile.galaxy)
 	local galaxies = {}
 	for id in profile.galaxies do

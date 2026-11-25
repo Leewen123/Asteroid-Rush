@@ -1,12 +1,12 @@
 -- The 4 launch pads in the hangar: squads launch together. Step on a pad to join (the first player
--- is the leader); step off to leave. The leader picks the galaxy (one they own), the mode, the
--- max players (1-4) and friends-only, then LAUNCH: 3 s countdown, and every member still on the
--- pad starts a run with the same seed, galaxy and mode. Squadmates get each other's results.
+-- is the leader); step off to leave. The leader picks the galaxy (one they own), the circuit, the
+-- max players (1-4) and friends-only, then LAUNCH: 3 s countdown, and the squad races the
+-- leader's circuit together (RaceService; bots fill the rest). Squadmates get each other's results.
 --
 -- State is replicated through attributes on ReplicatedStorage.Pads.Pad<i>:
---   Leader (name), Members ("a,b"), Max, FriendsOnly, Galaxy, Mode, LaunchAt (os.time, 0 = none)
--- Client -> server: Request("PadSettings", {galaxy, mode, max, friendsOnly}), Request("PadLaunch")
--- Server -> client: Remotes.Squad ("Launch", {seed, galaxy, mode, squad}) / ("Result", {...}) / ("Toast", text)
+--   Leader (name), Members ("a,b"), Max, FriendsOnly, Galaxy, Circuit, LaunchAt (os.time, 0 = none)
+-- Client -> server: Request("PadSettings", {galaxy, circuit, max, friendsOnly}), Request("PadLaunch")
+-- Server -> client: Remotes.Squad ("Launch", {squad}) / ("Result", {...}) / ("Toast", text)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +27,7 @@ type Pad = {
 	label: TextLabel,
 	members: { Player },
 	galaxy: string,
-	mode: string,
+	circuit: string,
 	max: number,
 	friendsOnly: boolean,
 	launchAt: number,
@@ -73,19 +73,19 @@ function PadService:_publish(pad: Pad)
 	f:SetAttribute("Max", pad.max)
 	f:SetAttribute("FriendsOnly", pad.friendsOnly)
 	f:SetAttribute("Galaxy", pad.galaxy)
-	f:SetAttribute("Mode", pad.mode)
+	f:SetAttribute("Circuit", pad.circuit)
 	f:SetAttribute("LaunchAt", pad.launchAt)
 	local lock = if pad.friendsOnly then "  🔒 Friends" else ""
 	pad.label.Text = if leader
-		then `PAD {pad.index}  ·  {#pad.members}/{pad.max}{lock}\n{Config.galaxy(pad.galaxy).name}  ·  {Config.mode(
-			pad.mode
+		then `PAD {pad.index}  ·  {#pad.members}/{pad.max}{lock}\n{Config.circuit(pad.circuit).name}  ·  {Config.galaxy(
+			pad.galaxy
 		).name}`
 		else `PAD {pad.index}\nstep in to start a squad`
 end
 
 function PadService:_reset(pad: Pad)
 	pad.galaxy = "MilkyWay"
-	pad.mode = "Classic"
+	pad.circuit = "Rookie"
 	pad.max = 4
 	pad.friendsOnly = false
 	pad.launchAt = 0
@@ -142,19 +142,15 @@ end
 
 function PadService:_launch(pad: Pad)
 	local squad = table.clone(pad.members)
-	local seed = math.random(1, 1e6)
-	local mode = pad.mode
-	local galaxy = pad.galaxy
-	local gameService = self.services.GameService
 	for i, p in squad do
-		gameService:BeginRun(p, mode)
 		-- off the pad, so you come back to the spawn (and don't rejoin the pad) after the run
 		if p.Character then
 			p.Character:PivotTo(CFrame.new(H.spawn + Vector3.new((i - 2.5) * 2.4, 3, 0)))
 		end
 		squadOf[p] = squad
-		Remotes.Squad:FireClient(p, "Launch", { seed = seed, galaxy = galaxy, mode = mode, squad = names(squad) })
+		Remotes.Squad:FireClient(p, "Launch", { squad = names(squad) })
 	end
+	self.services.RaceService:StartRace(pad.circuit, squad, pad.galaxy)
 	table.clear(pad.members)
 	self:_reset(pad)
 	self:_publish(pad)
@@ -193,8 +189,13 @@ function PadService:Request(player: Player, action: string, arg: any): (boolean,
 			end
 			pad.galaxy = arg.galaxy
 		end
-		if typeof(arg.mode) == "string" then
-			pad.mode = Config.mode(arg.mode).id
+		if typeof(arg.circuit) == "string" then
+			local circuit = Config.circuit(arg.circuit)
+			local profile = self.services.DataService:Get(player)
+			if profile.trophies < circuit.trophies then
+				return false, `🔒 {circuit.name} needs {circuit.trophies} 🏆`
+			end
+			pad.circuit = circuit.id
 		end
 		if typeof(arg.max) == "number" then
 			pad.max = math.clamp(math.floor(arg.max), math.max(1, #pad.members), 4)
@@ -255,7 +256,7 @@ function PadService:Start()
 			label = label,
 			members = {},
 			galaxy = "MilkyWay",
-			mode = "Classic",
+			circuit = "Rookie",
 			max = 4,
 			friendsOnly = false,
 			launchAt = 0,

@@ -1,6 +1,6 @@
 -- Launch-pad squads on the client (server side: PadService). While you stand on a pad a SQUAD panel
--- shows the members and the pad settings; the leader can change them (galaxy, mode, players,
--- friends-only) and LAUNCH. Everyone then launches together (same seed, galaxy and mode), and
+-- shows the members and the pad settings; the leader can change them (galaxy, circuit, players,
+-- friends-only) and LAUNCH. The squad then races the circuit together (RaceService), and
 -- squadmates' results pop up as toasts.
 
 local Players = game:GetService("Players")
@@ -95,12 +95,16 @@ function SquadController:Start()
 	local galaxyButton = setting("PadGalaxy", 108, function()
 		send({ galaxy = nextOf(ownedGalaxies(), state.pad:GetAttribute("Galaxy")) })
 	end)
-	local modeButton = setting("PadMode", 160, function()
+	local modeButton = setting("PadCircuit", 160, function()
+		-- next circuit the leader has unlocked
+		local trophies = player:GetAttribute("Trophies") or 0
 		local ids = {}
-		for _, m in Config.Modes do
-			table.insert(ids, m.id)
+		for _, c in Config.Circuits do
+			if trophies >= c.trophies then
+				table.insert(ids, c.id)
+			end
 		end
-		send({ mode = nextOf(ids, state.pad:GetAttribute("Mode")) })
+		send({ circuit = nextOf(ids, state.pad:GetAttribute("Circuit")) })
 	end)
 	local maxButton = setting("PadMax", 212, function()
 		send({ max = state.pad:GetAttribute("Max") % 4 + 1 })
@@ -158,7 +162,8 @@ function SquadController:Start()
 			.. if state.leader then "\nYou lead: tap a setting to change it" else "\nThe leader picks the settings"
 		local arrow = ""
 		galaxyButton.Text = `🌌 {Config.galaxy(mine:GetAttribute("Galaxy")).name}{arrow}`
-		modeButton.Text = `🎮 {Config.mode(mine:GetAttribute("Mode")).name}{arrow}`
+		local circuit = Config.circuit(mine:GetAttribute("Circuit"))
+		modeButton.Text = `{circuit.icon} {circuit.name}{arrow}`
 		maxButton.Text = `👥 {max} {if max == 1 then "player" else "players"} max{arrow}`
 		friendsButton.Text = if mine:GetAttribute("FriendsOnly")
 			then `🔒 Friends only{arrow}`
@@ -196,7 +201,6 @@ function SquadController:Start()
 			state.launched = true
 			panel.Visible = false
 			UiController:Toast(`🚀 Squad launch: {data.squad:gsub(",", ", ")}`, C.good)
-			UiController.Play({ mode = data.mode, seed = data.seed, galaxy = data.galaxy })
 		elseif kind == "Result" then
 			UiController:Toast(`💥 {data.name} crashed at {data.text} m`, C.gold)
 		end

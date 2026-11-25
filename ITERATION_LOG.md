@@ -127,3 +127,15 @@
 - **Phase power-up (👻, purple):** 10 s (+ the Duration upgrade) of flying straight through rocks and lit lasers. The ship turns see-through and flickers in the last 2 s. No near-miss combos while phasing: the first test hit x45 by passing through rocks. Studio switch `DevPowerup` starts a run with any power-up.
 - **The game no longer speeds up:** each ship has a constant cruise speed (Scout 140 → Nova 200), reached ~2 s after launch; the biome speed multiplier and its server cap are gone. Hangar cards show Speed / Handling / Shields.
 - **Difficulty from patterns:** each biome adds **rock walls** (a 60×60 lattice too tight to fly through, with one hole to thread) and **pillars** (a column of rocks across the cell height). Rock density was lowered a bit to make room (biome 5: 11 → 8 per row). Tested at 4.7 km and 6.2 km: speed stays at cruise.
+
+## 2026-11-25: Battle-royale racing + top-right popups
+- **Popups in the top-right corner:** CLOSE!, NEW RECORD!, power-ups and racers out/finished stack under the wallet (max 5, newest on top, fade after 1.4 s) instead of the middle of the screen.
+- **The game is now a battle-royale race:**
+  - **4 circuits** (`Config.Circuits`): Rookie Belt 2.5 km (free), Comet Alley 3.5 km (40 🏆), Nebula Gauntlet 4.5 km (120 🏆), Inferno Rush 5.5 km (250 🏆). Each maps its length onto a stretch of the biome difficulty curve (`Config.circuitFieldZ`), so harder circuits mean denser patterns, never more speed.
+  - **Race flow:** RACE → matchmaking queue (6 s, 3 in Studio, cancelable). Server `RaceService` starts the race: same seed for everyone, bots (marked 🤖) fill to 6 racers.
+  - **In the race:** a crash eliminates you (no revive, no head start). Other racers fly as translucent ghost ships with name tags (positions relayed at 5 Hz via `Remotes.Race`, smoothed client-side). HUD shows "3rd / 6 · 🏁 225 m"; a checkered finish line spans the view.
+  - **Results:** standings (finishers by time, the eliminated by distance) once every player is done. Trophies by place (12/8/6/4/3/2), credits for the podium (circuit prize, half for 2nd/3rd).
+  - Finish time is the client's crossing time, clamped by the server between the fastest possible time and its own clock.
+- **Modes removed from the menu** (races use the Classic tuning). The Hardcore mission and achievement were replaced: "Cross the finish line twice" and "Champion: win 10 races". Launch-pad squads now pick a circuit (the leader's unlocks) and race together with bots.
+- **Tested:** Rookie race to the finish: 3rd/6, +6 🏆, standings correct, finish distance 2,500 m, time 18.3 s (before the fix it included the 1.8 s fly-through). Bots slowed to 105-150 (they won in 14 s before).
+- **Fixed while testing:** locked circuit buttons overflowed (now 2 lines); hangar signs showed through the menu (hidden while on the square, tracked as they replicate).

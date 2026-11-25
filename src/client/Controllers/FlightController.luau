@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local R = Config.Run
 local player = Players.LocalPlayer
@@ -230,8 +231,13 @@ function FlightController:IsRunning(): boolean
 end
 
 -- Start a run with the given ship id. Ends by firing Ended with the result.
--- opts (launch-pad squads): seed = same asteroid field for everyone, galaxy = the squad's sky.
-function FlightController:Run(shipId: string, modeId: string?, opts: { seed: number?, galaxy: string? }?)
+-- opts (races): seed = same asteroid field for everyone, galaxy = the sky, circuit = the race's
+-- circuit (finish line at its length; the other racers fly as ghost ships).
+function FlightController:Run(
+	shipId: string,
+	modeId: string?,
+	opts: { seed: number?, galaxy: string?, circuit: string? }?
+)
 	if running then
 		return
 	end
@@ -288,13 +294,15 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 	local function up(id: string): number
 		return player:GetAttribute("Up_" .. id) or 0
 	end
-	local headStart = up("HeadStart") * Config.HeadStartPerLevel
+	local circuit = if opts and opts.circuit then Config.circuit(opts.circuit) else nil
+	-- no head start in races (everyone starts on the same line)
+	local headStart = if circuit then 0 else up("HeadStart") * Config.HeadStartPerLevel
 	-- Studio test switch: DevStartDistance starts the run further (never in live games)
 	if RunService:IsStudio() and player:GetAttribute("DevStartDistance") then
 		headStart = player:GetAttribute("DevStartDistance")
 	end
 	-- personal best for this mode: a glowing finish line in the field, "NEW RECORD!" when passed
-	local bestDistance = player:GetAttribute("Best_" .. mode.id) or 0
+	local bestDistance = if circuit then 0 else player:GetAttribute("Best_" .. mode.id) or 0
 	local recordBeaten = bestDistance <= 0
 	local recordLine: BasePart? = nil
 	local powerupSeconds = R.powerupSeconds + up("Duration")
@@ -339,8 +347,12 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 	-- it straight away made the ship sink at launch. Ignore the mouse until the player moves it.
 	local useMouse = false
 
+	-- where a distance sits on the difficulty curve: a circuit maps its length onto its biomes
+	local function fieldZ(dist: number): number
+		return if circuit then Config.circuitFieldZ(circuit, dist) else dist
+	end
 	local function zoneFor(dist: number)
-		return math.floor(dist / R.zoneLength) % #Config.Zones + 1
+		return math.floor(fieldZ(dist) / R.zoneLength) % #Config.Zones + 1
 	end
 
 	-- Infinite asteroid field: space is cut into cells (cellSize x cellSize x slab). Cells around
@@ -375,7 +387,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 		local cellRng = Random.new(bit32.bxor(runSeed, cx * 73856093, cy * 19349663, cz * 83492791))
 		local zone = Config.Zones[zoneFor(rowZ)]
 		-- gentle start: density ramps from 40% to 100% over the first rampLength studs
-		local diff = Config.difficulty(rowZ, mode.calm)
+		local diff = Config.difficulty(fieldZ(rowZ), mode.calm)
 		local perRow = math.min(R.maxRocks, diff.rocks * mode.rocks)
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
@@ -758,6 +770,129 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 	end
 
 	local step -- the per-frame function (defined below, rebound after a revive)
+	local endRun -- clean up and fire Ended (defined below)
+	local raceTime: number? = nil -- seconds from the start to the finish line (races)
+
+	-- Races: the checkered finish line (follows the ship sideways so it always spans the view)
+	-- and ghost ships for the other racers, from the server's positions (5 Hz, smoothed here)
+	local finishLine: Model? = nil
+	local ghosts = {} -- [name] = { model, state, sx, sy, sz, vz, st, x, y, z }
+	local raceConn: RBXScriptConnection? = nil
+	local lastSent = 0
+	if circuit then
+		local line = Instance.new("Model")
+		line.Name = "FinishLine"
+		local tile = 40
+		for i = -6, 5 do
+			for j = -4, 3 do
+				part({
+					Name = "FinishTile",
+					Size = Vector3.new(tile, tile, 1),
+					CFrame = CFrame.new((i + 0.5) * tile, (j + 0.5) * tile, 0),
+					Color = if (i + j) % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(20, 20, 25),
+					Material = Enum.Material.Neon,
+					Transparency = 0.55,
+					Parent = line,
+				})
+			end
+		end
+		line.WorldPivot = CFrame.new()
+		line.Parent = folder
+		finishLine = line
+		raceConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, list)
+			if kind ~= "Pos" then
+				return
+			end
+			local now = os.clock()
+			for _, r in list do
+				if r.name ~= player.DisplayName then
+					local g = ghosts[r.name]
+					if not g then
+						g = {
+							state = r.state,
+							sx = r.x,
+							sy = r.y,
+							sz = r.z,
+							vz = 0,
+							st = now,
+							x = r.x,
+							y = r.y,
+							z = r.z,
+						}
+						if r.state == "flying" then
+							local model = FlightController.buildShip(Config.ship(r.ship), folder)
+							for _, d in model:GetDescendants() do
+								if d:IsA("BasePart") then
+									d.Transparency = math.max(d.Transparency, 0.45)
+								end
+							end
+							local tag = Instance.new("BillboardGui")
+							tag.Size = UDim2.fromOffset(160, 30)
+							tag.StudsOffset = Vector3.new(0, 4, 0)
+							tag.MaxDistance = 400
+							local text = Instance.new("TextLabel")
+							text.Size = UDim2.fromScale(1, 1)
+							text.BackgroundTransparency = 1
+							text.Font = Enum.Font.FredokaOne
+							text.TextScaled = true
+							text.TextColor3 = Color3.new(1, 1, 1)
+							text.TextStrokeTransparency = 0.3
+							text.Text = r.name
+							text.Parent = tag
+							tag.Parent = model.PrimaryPart
+							g.model = model
+						end
+						ghosts[r.name] = g
+					end
+					if g.state == "flying" and r.state ~= "flying" then
+						FlightController.Popup:Fire(
+							if r.state == "done" then `🏁 {r.name} finished` else `💥 {r.name} is OUT`,
+							if r.state == "done" then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 110, 90)
+						)
+						if g.model then
+							g.model:Destroy()
+							g.model = nil
+						end
+					end
+					g.state = r.state
+					if now > g.st then
+						g.vz = math.max(0, (r.z - g.sz) / (now - g.st))
+					end
+					g.sx, g.sy, g.sz, g.st = r.x, r.y, r.z, now
+				end
+			end
+		end)
+	end
+	-- per frame (races): move the ghosts, keep the finish line in front, send our position
+	local function raceStep(dt: number)
+		local now = os.clock()
+		for _, g in ghosts do
+			if g.model then
+				local k = math.min(1, dt * 6)
+				g.x += (g.sx - g.x) * k
+				g.y += (g.sy - g.y) * k
+				g.z = g.sz + g.vz * math.min(now - g.st, 0.6)
+				FlightController.placeShip(g.model, CFrame.new(origin + Vector3.new(g.x, g.y, -g.z)))
+			end
+		end
+		if finishLine then
+			finishLine:PivotTo(CFrame.new(origin + Vector3.new(x, y, -(circuit :: any).length)))
+		end
+		if now - lastSent > 0.2 then
+			lastSent = now
+			Remotes.Race:FireServer("Pos", x, y, z)
+		end
+	end
+	local function racePlace(): (number, number)
+		local place, total = 1, 1
+		for _, g in ghosts do
+			total += 1
+			if g.state == "done" or (g.state == "flying" and g.z > z) then
+				place += 1
+			end
+		end
+		return place, total
+	end
 	local revived = false
 
 	-- Shield hit feedback (b): a blue bubble pops around the ship and fades (the ship also blinks
@@ -998,7 +1133,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 		FlightController.Crashing:Fire(false)
 
 		-- Second chance (once per run): pay to keep flying from here
-		if not revived then
+		if not revived and not circuit then -- races: a crash is an elimination
 			reviveAnswer = nil
 			FlightController.ReviveOffer:Fire(math.floor(R.reviveBase + z * R.revivePerStud))
 			local waitUntil = os.clock() + R.reviveSeconds + 1
@@ -1037,6 +1172,14 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 				return
 			end
 		end
+		endRun(false)
+	end
+
+	-- after a crash (finished = false) or crossing a circuit's finish line
+	endRun = function(finished: boolean)
+		if raceConn then
+			raceConn:Disconnect()
+		end
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		runSky:Destroy()
@@ -1049,13 +1192,34 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 			root.Anchored = false
 		end
 		FlightController.Ended:Fire({
-			distance = z,
+			distance = if finished and circuit then circuit.length else z,
 			crystals = crystals,
 			nearMissCredits = nearMissCredits + math.floor(bonusCredits),
 			bestCombo = bestCombo,
 			powerups = powerupsTaken,
 			duration = os.clock() - started,
+			finished = finished,
+			raceTime = raceTime,
 		})
+	end
+
+	-- the finish line: a short fly-through with the camera left at the line, then the results
+	local function crossLine()
+		running = false
+		RunService:UnbindFromRenderStep("Flight")
+		FlightController.Popup:Fire("🏁 FINISH!", Color3.fromRGB(255, 220, 90))
+		raceTime = os.clock() - started -- the moment we crossed (the fly-through below doesn't count)
+		local eye = camera.CFrame.Position
+		local t0 = os.clock()
+		while os.clock() - t0 < 1.8 do
+			local dt = RunService.RenderStepped:Wait()
+			z += speed * dt
+			local pos = origin + Vector3.new(x, y, -z)
+			FlightController.placeShip(ship, CFrame.new(pos))
+			camera.CFrame = CFrame.lookAt(eye, pos)
+		end
+		sfx.engine:Stop()
+		endRun(true)
 	end
 
 	step = function(dt)
@@ -1067,6 +1231,13 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 		local doubled = (active.Double or 0) > os.clock()
 		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
 		z += flown
+		if circuit then
+			raceStep(dt)
+			if z >= circuit.length then
+				task.spawn(crossLine)
+				return
+			end
+		end
 		-- distance credits are paid by the server; the extra from boosting / Double is tracked here
 		local mult = (if boosting then R.boostCredits else 1) * (if doubled then 2 else 1)
 		bonusCredits += flown / R.creditsPerStuds * (mult - 1)
@@ -1441,6 +1612,12 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 			),
 			mode = mode.name,
 			boosting = boosting,
+			race = if circuit
+				then (function()
+					local place, total = racePlace()
+					return { place = place, total = total, toGo = circuit.length - z, circuit = circuit.name }
+				end)()
+				else nil,
 			powerups = (function()
 				local list = {}
 				for id, untilAt in active do

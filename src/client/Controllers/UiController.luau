@@ -47,6 +47,22 @@ function UiController:Start()
 		Visible = false,
 		Parent = gui,
 	})
+	-- the hangar's floating signs (pads, MENU) would show through the menu: hidden on the square
+	local signs: { BillboardGui } = {}
+	local signsHidden = false
+	task.spawn(function()
+		local lobby = workspace:WaitForChild("Lobby")
+		local function track(d: Instance)
+			if d:IsA("BillboardGui") then
+				table.insert(signs, d)
+				d.Enabled = not signsHidden
+			end
+		end
+		for _, d in lobby:GetDescendants() do
+			track(d)
+		end
+		lobby.DescendantAdded:Connect(track)
+	end)
 	RunService.Heartbeat:Connect(function()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -57,6 +73,12 @@ function UiController:Start()
 		end
 		menuGate.Visible = onSquare
 		squareHint.Visible = not onSquare and menu.Visible
+		if onSquare ~= signsHidden then
+			signsHidden = onSquare
+			for _, sign in signs do
+				sign.Enabled = not onSquare
+			end
+		end
 	end)
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 90),
@@ -80,7 +102,7 @@ function UiController:Start()
 		Name = "Play",
 		Size = UDim2.fromOffset(320, 84),
 		Position = UDim2.new(0.5, -160, 0.55, 0), -- centred above HANGAR / UPGRADES
-		Text = "▶ PLAY",
+		Text = "▶ RACE",
 		TextSize = 42,
 		BackgroundColor3 = C.good,
 		Parent = menu,
@@ -206,26 +228,31 @@ function UiController:Start()
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
-	-- Mode selector (Zen / Classic / Hardcore): changes speed, density and credits
-	local selectedMode = "Classic"
-	local modeButtons = {}
+	-- Circuit selector: 4 battle-royale circuits, easiest to hardest, unlocked with trophies
+	local selectedMode = "Classic" -- races always fly the Classic tuning; circuits set the difficulty
+	local selectedCircuit = "Rookie"
+	local circuitButtons = {}
 	local refreshStats
-	for i, mode in Config.Modes do
-		modeButtons[mode.id] = Ui.button({
-			Name = "Mode" .. mode.id,
-			Size = UDim2.fromOffset(200, 58),
-			Position = UDim2.new(0.5, -310 + (i - 1) * 210, 0.42, 0),
-			Text = `{mode.icon} {mode.name}`,
-			TextSize = 26,
+	for i, circuit in Config.Circuits do
+		circuitButtons[circuit.id] = Ui.button({
+			Name = "Circuit" .. circuit.id,
+			Size = UDim2.fromOffset(220, 58),
+			Position = UDim2.new(0.5, -455 + (i - 1) * 230, 0.42, 0),
+			Text = "",
+			TextSize = 22,
 			Parent = menu,
 		}, function()
-			selectedMode = mode.id
+			if (player:GetAttribute("Trophies") or 0) < circuit.trophies then
+				UiController:Toast(`🔒 {circuit.name} unlocks at {circuit.trophies} 🏆`, C.danger)
+				return
+			end
+			selectedCircuit = circuit.id
 			refreshStats()
 		end)
 	end
 	local modeHint = Ui.label({
 		Size = UDim2.new(1, 0, 0, 22),
-		Position = UDim2.new(0, 0, 0.42, 52),
+		Position = UDim2.new(0, 0, 0.42, 64),
 		TextSize = 22,
 		TextColor3 = C.muted,
 		Parent = menu,
@@ -273,23 +300,38 @@ function UiController:Start()
 	refreshLevel()
 
 	function refreshStats()
-		local mode = Config.mode(selectedMode)
-		for id, button in modeButtons do
-			local m = Config.mode(id)
-			button.BackgroundColor3 = if id == selectedMode then m.color else C.panelLight
-			button.TextColor3 = Color3.new(1, 1, 1)
+		local trophies = player:GetAttribute("Trophies") or 0
+		for id, button in circuitButtons do
+			local c = Config.circuit(id)
+			local locked = trophies < c.trophies
+			button.Text = if locked then `🔒 {c.name}\n{c.trophies} 🏆 to unlock` else `{c.icon} {c.name}`
+			button.TextSize = if locked then 18 else 22
+			button.BackgroundColor3 = if id == selectedCircuit then c.color elseif locked then C.panel else C.panelLight
+			button.TextColor3 = if locked then C.muted else Color3.new(1, 1, 1)
 		end
-		modeHint.Text = `Speed x{mode.speed} · Asteroids x{mode.rocks} · Credits x{mode.credits}`
-		stats.Text = `{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 {mode.name} best {Format.number(
-			player:GetAttribute("Best_" .. mode.id) or 0
-		)} m     🚀 {player:GetAttribute("Ship") or "Scout"}`
+		local circuit = Config.circuit(selectedCircuit)
+		local best = player:GetAttribute("RaceBest_" .. circuit.id)
+		modeHint.Text = `{Format.number(circuit.length)} m to the finish   ·   best {if best
+			then string.format("%.1f s", best)
+			else "—"}   ·   win {Format.credits(circuit.credits)}`
+		stats.Text =
+			`{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 {Format.number(trophies)} trophies     🚀 {player:GetAttribute(
+				"Ship"
+			) or "Scout"}`
 	end
-	for _, attribute in { "Credits", "Best_Zen", "Best_Classic", "Best_Hardcore", "Ship" } do
+	local watched = { "Credits", "Trophies", "Ship" }
+	for _, circuit in Config.Circuits do
+		table.insert(watched, "RaceBest_" .. circuit.id)
+	end
+	for _, attribute in watched do
 		player:GetAttributeChangedSignal(attribute):Connect(refreshStats)
 	end
 	refreshStats()
 	UiController.Mode = function()
 		return selectedMode
+	end
+	UiController.Circuit = function()
+		return selectedCircuit
 	end
 
 	------------------------------------------------------------------ hangar
@@ -669,18 +711,31 @@ function UiController:Start()
 		TextStrokeTransparency = 0.4,
 		Parent = hud,
 	})
-	local popup = Ui.label({
-		Text = "",
-		Size = UDim2.new(1, 0, 0, 50),
-		Position = UDim2.fromScale(0, 0.3),
-		TextSize = 48,
-		Font = Ui.Fonts.title,
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
+	-- popups (CLOSE!, NEW RECORD!, power-ups, racers out...) stack in the top-right corner, under the
+	-- wallet, so they never cover the asteroids ahead
+	local popupFeed = Ui.new("Frame", {
+		Name = "PopupFeed",
+		Size = UDim2.fromOffset(460, 300),
+		Position = UDim2.new(1, -20, 0, 100),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
 		Parent = hud,
+	}, {
+		Ui.new("UIListLayout", {
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 4),
+		}),
 	})
+	local popupCount = 0
 	FlightController.Changed.Event:Connect(function(state)
-		distanceLabel.Text = if state.toBest
+		local ordinal = { "1st", "2nd", "3rd" }
+		distanceLabel.Text = if state.race
+			then `{ordinal[state.race.place] or (state.race.place .. "th")} / {state.race.total}   ·   🏁 {Format.number(
+				math.max(0, state.race.toGo)
+			)} m`
+			elseif
+				state.toBest
 			then `{Format.number(state.distance)} m   ·   🏁 {Format.number(state.toBest)} to best`
 			else `{Format.number(state.distance)} m`
 		local extra = (if state.boosting then "   🔥 BOOST" else "")
@@ -688,20 +743,42 @@ function UiController:Start()
 		infoLabel.Text =
 			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}   ·   {state.zone}{extra}`
 	end)
-	local popupTween
 	FlightController.Popup.Event:Connect(function(text, color)
-		popup.Text = text
-		popup.TextColor3 = color
-		popup.TextTransparency = 0
-		local outline = popup:FindFirstChildOfClass("UIStroke")
-		outline.Transparency = 0
-		if popupTween then
-			popupTween:Cancel()
+		popupCount += 1
+		local line = Ui.label({
+			Text = text,
+			Size = UDim2.fromOffset(460, 36),
+			TextSize = 32,
+			Font = Ui.Fonts.title,
+			TextColor3 = color,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			LayoutOrder = -popupCount, -- newest on top
+			Parent = popupFeed,
+		})
+		-- at most 5 lines; each fades out after a moment
+		local lines = {}
+		for _, child in popupFeed:GetChildren() do
+			if child:IsA("TextLabel") then
+				table.insert(lines, child)
+			end
 		end
-		-- fade the text and its outline together
-		popupTween = TweenService:Create(popup, TweenInfo.new(0.9), { TextTransparency = 1 })
-		popupTween:Play()
-		TweenService:Create(outline, TweenInfo.new(0.9), { Transparency = 1 }):Play()
+		table.sort(lines, function(x, y)
+			return x.LayoutOrder < y.LayoutOrder
+		end)
+		for i = 6, #lines do
+			lines[i]:Destroy()
+		end
+		task.delay(1.4, function()
+			if line.Parent then
+				local outline = line:FindFirstChildOfClass("UIStroke")
+				TweenService:Create(line, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+				if outline then
+					TweenService:Create(outline, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+				end
+				task.wait(0.6)
+				line:Destroy()
+			end
+		end)
 	end)
 
 	-- "SPACE to skip" while the slow-motion crash plays
@@ -723,14 +800,15 @@ function UiController:Start()
 	------------------------------------------------------------------ results
 	local results = Ui.new("Frame", {
 		Name = "Results",
-		Size = UDim2.fromOffset(600, 440),
+		Size = UDim2.fromOffset(640, 620),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.panel,
 		Visible = false,
 		Parent = gui,
 	}, { Ui.corner(14) })
-	Ui.label({
+	local resultTitle = Ui.label({
+		Name = "Title",
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromOffset(0, 10),
 		Text = "💥 CRASHED",
@@ -739,9 +817,9 @@ function UiController:Start()
 		Parent = results,
 	})
 	local resultText = Ui.label({
-		Size = UDim2.new(1, -40, 0, 270),
+		Size = UDim2.new(1, -40, 0, 440),
 		Position = UDim2.fromOffset(20, 64),
-		TextSize = 26,
+		TextSize = 24,
 		Font = Ui.Fonts.body,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = results,
@@ -772,7 +850,17 @@ function UiController:Start()
 		hud.Visible = false
 		UiController.Music(false)
 		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
-		if ok then
+		resultTitle.Text = if ok and result.finished then "🏁 FINISHED!" else "💥 ELIMINATED"
+		resultTitle.TextColor3 = if ok and result.finished then C.gold else C.danger
+		if ok and result.race then
+			resultText.Text =
+				`Distance  {Format.number(result.distance)} m   ·   Crystals  {run.crystals}\nEarned  {Format.credits(
+					result.earned
+				)}   ·   +{result.xp} XP\n\n⏳ Waiting for the other racers...`
+			for _, name in result.achievements or {} do
+				resultText.Text ..= `\n🏆 {name}`
+			end
+		elseif ok then
 			resultText.Text =
 				`{result.mode}{if result.newBest then "  ·  🏆 NEW BEST!" else ""}\nDistance  {Format.number(
 					result.distance
@@ -792,30 +880,108 @@ function UiController:Start()
 		results.Visible = true
 	end)
 
-	-- squad (launch pad): { mode, seed, galaxy } given by the server, which already started the run
-	function UiController.Play(squad: { mode: string, seed: number, galaxy: string }?)
+	-- matchmaking overlay while the race fills up (bots join at the end of the countdown)
+	local queuePanel = Ui.new("Frame", {
+		Name = "Queue",
+		Size = UDim2.fromOffset(460, 190),
+		Position = UDim2.fromScale(0.5, 0.4),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 20,
+		Parent = gui,
+	}, { Ui.corner(14) })
+	Ui.stylePanel(queuePanel, C.gold)
+	local queueText = Ui.label({
+		Size = UDim2.new(1, -20, 0, 90),
+		Position = UDim2.fromOffset(10, 10),
+		Text = "",
+		TextSize = 30,
+		Font = Ui.Fonts.title,
+		TextWrapped = true,
+		ZIndex = 21,
+		Parent = queuePanel,
+	})
+	local queueUntil = 0
+	Ui.button({
+		Name = "CancelQueue",
+		Size = UDim2.fromOffset(200, 54),
+		Position = UDim2.new(0.5, -100, 1, -70),
+		Text = "CANCEL",
+		BackgroundColor3 = C.danger,
+		ZIndex = 21,
+		Parent = queuePanel,
+	}, function()
+		Remotes.Request:InvokeServer("LeaveRace")
+		queuePanel.Visible = false
+		menu.Visible = true
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			if queuePanel.Visible then
+				local c = Config.circuit(selectedCircuit)
+				queueText.Text = `{c.icon} {c.name}\nFinding racers... {math.max(0, queueUntil - os.time())}`
+			end
+		end
+	end)
+
+	-- RACE: join the selected circuit's queue. The server answers with Race "Start" (below).
+	-- race = { circuit, seed, galaxy } from that event: launch for real.
+	function UiController.Play(race: { circuit: string, seed: number, galaxy: string? }?)
 		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
-		local modeId = if squad then squad.mode else UiController.Mode()
-		local ok, shipId
-		if squad then
-			ok, shipId = true, player:GetAttribute("Ship") or "Scout"
-		else
-			ok, shipId = Remotes.Request:InvokeServer("StartRun", modeId)
-		end
-		if not ok then
-			UiController:Toast(tostring(shipId), C.danger)
+		if not race then
+			local ok, startsAt = Remotes.Request:InvokeServer("JoinRace", selectedCircuit)
+			if not ok then
+				UiController:Toast(tostring(startsAt), C.danger)
+				return
+			end
+			queueUntil = startsAt
+			menu.Visible = false
+			results.Visible = false
+			queuePanel.Visible = true
 			return
 		end
+		queuePanel.Visible = false
+		results.Visible = false
+		local modeId = "Classic"
+		local shipId = player:GetAttribute("Ship") or "Scout"
 		menu.Visible = false
 		hangar.Visible = false
 		UiController.Music(true)
 		HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		hud.Visible = true
 		UiController.ResetWallet()
-		FlightController:Run(shipId, modeId, squad and { seed = squad.seed, galaxy = squad.galaxy })
+		FlightController:Run(shipId, modeId, { seed = race.seed, galaxy = race.galaxy, circuit = race.circuit })
 	end
+
+	Remotes.Race.OnClientEvent:Connect(function(kind: string, data)
+		if kind == "Start" then
+			selectedCircuit = data.circuit
+			UiController.Play({ circuit = data.circuit, seed = data.seed, galaxy = data.galaxy })
+		elseif kind == "Over" then
+			local lines = { `\n{data.circuit}: {if data.finished then "you finished" else "you were eliminated"}` }
+			local ordinal = { "1st", "2nd", "3rd" }
+			for _, r in data.standings do
+				local mark = if r.place == data.place then "▶ " else ""
+				local tail = if r.state == "done"
+					then string.format("%.1f s", r.time or 0)
+					else `💥 {Format.number(r.distance)} m`
+				table.insert(lines, `{mark}{ordinal[r.place] or (r.place .. "th")}  {r.name}   {tail}`)
+			end
+			table.insert(
+				lines,
+				`\n+{data.trophies} 🏆{if data.credits > 0 then "   ·   +" .. Format.credits(data.credits) else ""}`
+			)
+			resultText.Text = resultText.Text:gsub("\n\n⏳ Waiting for the other racers%.%.%.", "")
+				.. table.concat(lines, "\n")
+			if data.place == 1 and data.finished then
+				UiController:Toast("🥇 YOU WON THE RACE!", C.gold)
+			end
+		end
+	end)
 
 	-- popular-game look for the windows
 	Ui.stylePanel(hangar, C.accent)
@@ -1308,10 +1474,7 @@ function UiController:Start()
 	local menuMusic, runMusic = music("musicMenu"), music("musicRun")
 	menuMusic:Play()
 	UiController.Music = function(running: boolean)
-		if running and UiController.Mode() == "Zen" then
-			-- Zen keeps the calm menu track, a bit softer
-			menuMusic.Volume = 0.25
-		elseif running then
+		if running then
 			menuMusic:Pause()
 			runMusic.TimePosition = 0
 			runMusic:Play()

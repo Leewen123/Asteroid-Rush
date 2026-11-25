@@ -276,12 +276,12 @@ Config.Achievements = {
 		desc = "Grab 25 power-ups",
 	},
 	{
-		id = "HardcoreHero",
-		name = "Hardcore Hero",
-		stat = "bestHardcore",
-		target = 2000,
+		id = "Champion",
+		name = "Champion",
+		stat = "wins",
+		target = 10,
 		reward = 2500,
-		desc = "Fly 2,000 m in HARDCORE",
+		desc = "Win 10 races",
 	},
 	{ id = "Collector", name = "Collector", stat = "shipsOwned", target = 3, reward = 1500, desc = "Own 3 ships" },
 	{
@@ -370,6 +370,97 @@ Config.Hangar = {
 	padY = 0.3,
 	pads = { Vector3.new(-48, 0, -40), Vector3.new(-48, 0, -14), Vector3.new(-48, 0, 12), Vector3.new(-48, 0, 38) },
 	shipScale = 4, -- ships look bigger parked in the hangar than in flight
+}
+
+-- Circuits: battle-royale races to a finish line, easiest to hardest. A crash eliminates you;
+-- first across the line wins. `trophies` = trophies needed to unlock. The asteroid field along a
+-- circuit follows the biome difficulty curve from biome `from` to biome `to` (0-based, fractional).
+Config.Circuits = {
+	{
+		id = "Rookie",
+		name = "Rookie Belt",
+		icon = "🟢",
+		length = 2500,
+		from = 0,
+		to = 1.5,
+		trophies = 0,
+		credits = 300,
+		color = Color3.fromRGB(90, 220, 130),
+	},
+	{
+		id = "Comet",
+		name = "Comet Alley",
+		icon = "🔵",
+		length = 3500,
+		from = 1,
+		to = 2.8,
+		trophies = 40,
+		credits = 700,
+		color = Color3.fromRGB(80, 170, 255),
+	},
+	{
+		id = "Nebula",
+		name = "Nebula Gauntlet",
+		icon = "🟣",
+		length = 4500,
+		from = 2,
+		to = 4,
+		trophies = 120,
+		credits = 1400,
+		color = Color3.fromRGB(180, 110, 255),
+	},
+	{
+		id = "Inferno",
+		name = "Inferno Rush",
+		icon = "🔴",
+		length = 5500,
+		from = 3,
+		to = 5.5,
+		trophies = 250,
+		credits = 2500,
+		color = Color3.fromRGB(255, 90, 60),
+	},
+}
+
+function Config.circuit(id: string?)
+	for _, circuit in Config.Circuits do
+		if circuit.id == id then
+			return circuit
+		end
+	end
+	return Config.Circuits[1]
+end
+
+-- Where a point of a circuit sits on the biome difficulty curve (in "field" studs)
+function Config.circuitFieldZ(circuit, z: number): number
+	local k = math.clamp(z / circuit.length, 0, 1)
+	return (circuit.from + (circuit.to - circuit.from) * k) * Config.Run.zoneLength
+end
+
+Config.Race = {
+	racers = 6, -- bots fill every race up to this many racers
+	queueSeconds = 6, -- matchmaking wait before the race starts (3 in Studio)
+	launchDelay = 2.8, -- the launch cutscene before everyone starts flying
+	-- trophies by finishing place (1st, 2nd, ...); eliminated racers get `eliminated`
+	trophies = { 12, 8, 6, 4, 3, 2, 1, 1 },
+	eliminated = 0,
+	winCredits = 1, -- x the circuit's `credits` for 1st, half for 2nd and 3rd
+	botSpeed = { 105, 150 }, -- cruise speeds (Scout 140, Nova 200; boosting goes faster)
+	botCrash = { Rookie = 0.3, Comet = 0.45, Nebula = 0.55, Inferno = 0.65 }, -- chance a bot crashes
+	botNames = {
+		"StarDash",
+		"NovaKid",
+		"Comet_Cat",
+		"OrbitAce",
+		"PixelPilot",
+		"MeteorMax",
+		"LunaLoop",
+		"ZeroG",
+		"AstroBean",
+		"QuasarQ",
+		"VoidRider",
+		"SkyRook",
+	},
 }
 
 -- Sound effects (Creator Store ids)
@@ -466,12 +557,12 @@ Config.Missions = {
 	{ id = "Runs5", kind = "total", stat = "runs", target = 5, reward = 250, text = "Play 5 runs" },
 	{ id = "Powerups3", kind = "total", stat = "powerups", target = 3, reward = 350, text = "Grab 3 power-ups" },
 	{
-		id = "Hardcore800",
-		kind = "run",
-		stat = "hardcoreDistance",
-		target = 800,
+		id = "Finish2",
+		kind = "total",
+		stat = "finishes",
+		target = 2,
 		reward = 700,
-		text = "Fly 800 m in HARDCORE",
+		text = "Cross the finish line twice",
 	},
 }
 
