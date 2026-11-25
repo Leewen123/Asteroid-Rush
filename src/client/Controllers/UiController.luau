@@ -13,6 +13,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(script.Parent.Parent.Ui)
 local FlightController = require(script.Parent.FlightController)
+local HangarController = require(script.Parent.HangarController)
 
 local player = Players.LocalPlayer
 local C = Ui.Colors
@@ -301,7 +302,13 @@ function UiController:Start()
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		Parent = hangar,
-	}, { Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12) }) })
+	}, {
+		Ui.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
 
 	local previews = {}
 	RunService.RenderStepped:Connect(function()
@@ -327,6 +334,7 @@ function UiController:Start()
 		local current = player:GetAttribute("Ship")
 		for order, def in Config.Ships do
 			local card = Ui.new("Frame", {
+				Name = "Card" .. def.id,
 				Size = UDim2.fromOffset(250, 500),
 				BackgroundColor3 = C.panelLight,
 				LayoutOrder = order,
@@ -381,6 +389,12 @@ function UiController:Start()
 				end
 				local ok, message = Remotes.Request:InvokeServer("Ship", def.id)
 				UiController:Toast(message, if ok then C.good else C.danger)
+				if ok and not has then
+					-- new ship: watch it arrive in the hangar
+					hangar.Visible = false
+					HangarController:Arrive(def.id)
+					hangar.Visible = true
+				end
 				task.wait(0.2)
 				renderHangar()
 			end)
@@ -753,7 +767,7 @@ function UiController:Start()
 	end)
 
 	function UiController.Play()
-		if FlightController:IsRunning() then
+		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
 		local ok, shipId = Remotes.Request:InvokeServer("StartRun", UiController.Mode())
@@ -763,9 +777,10 @@ function UiController:Start()
 		end
 		menu.Visible = false
 		hangar.Visible = false
+		UiController.Music(true)
+		HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		hud.Visible = true
 		UiController.ResetWallet()
-		UiController.Music(true)
 		FlightController:Run(shipId, UiController.Mode())
 	end
 
@@ -1175,6 +1190,7 @@ function UiController:Start()
 				or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
 			local selected = current == def.id
 			local card = Ui.new("Frame", {
+				Name = "Card" .. def.id,
 				Size = UDim2.fromOffset(180, 450),
 				BackgroundColor3 = C.panelLight,
 				LayoutOrder = order,

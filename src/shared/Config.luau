@@ -367,7 +367,7 @@ Config.Hangar = {
 	crewDoor = Vector3.new(76, 0, 40), -- the maintenance crew comes out of here
 	padY = 0.3,
 	pads = { Vector3.new(-48, 0, -40), Vector3.new(-48, 0, -14), Vector3.new(-48, 0, 12), Vector3.new(-48, 0, 38) },
-	shipScale = 2.5, -- ships look bigger parked in the hangar than in flight
+	shipScale = 4, -- ships look bigger parked in the hangar than in flight
 }
 
 -- Sound effects (Creator Store ids)

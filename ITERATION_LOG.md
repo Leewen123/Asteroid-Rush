@@ -98,3 +98,9 @@
 ## 2026-11-25: Section 4a, mothership hangar lobby
 - Lobby rebuilt as a mothership hangar interior (`Config.Hangar` layout shared with the client for cutscenes): metal walls with neon strips, ceiling light panels, back catwalk, crates, crew door, display platform for your ship, launch rail, 4 launch pads, and an open bay door onto the Milky Way behind a see-through energy shield. Leaderboard moved above the catwalk.
 - The template Baseplate/SpawnLocation are removed at start (the Baseplate showed through the bay door).
+
+## 2026-11-25: Section 4b, hangar cutscenes
+- New client `HangarController`: your current ship sits on the display platform (scaled ×4, slowly turning, rebuilt when you change ship).
+- **Launch cutscene** (on PLAY, 2.6 s, Space skips): the ship rolls down the rail, kicks to full thrust with camera shake and FOV punch, and leaves through the bay door; then the run's own camera takes over. Tested: run starts, HUD shows.
+- **Arrival cutscene** (after buying a ship): it flies in through the bay door, turns, lands on the platform, and 3 blocky crew members (jumpsuit, helmet, visor) run out of the crew door to it. Tested by buying the Viper.
+- Hangar and galaxy cards are named `Card<id>` so tests can click them by path; the hangar list now sorts by LayoutOrder (naming them broke the order).
