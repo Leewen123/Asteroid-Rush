@@ -62,6 +62,7 @@ end
 -- A spectator space station (races): a grandstand full of fans facing the track, with a hull,
 -- neon trim, spotlights, flags and a big screen. Built around (0, 0, 0) with the stands facing +X;
 -- the caller turns it toward the track. Returns the model and its fans (they cheer).
+local HEAD = CFrame.new(0, 2.5, 0) * CFrame.Angles(0, -math.pi / 2, 0) -- head on the body, face toward +X
 local CROWD = {
 	Color3.fromRGB(255, 80, 80),
 	Color3.fromRGB(80, 170, 255),
@@ -71,14 +72,70 @@ local CROWD = {
 	Color3.fromRGB(255, 150, 60),
 	Color3.fromRGB(240, 240, 250),
 }
+-- A fan's face, drawn on the front of the head: a smile normally; wide eyes with pupils, raised
+-- eyebrows and an open mouth when shocked. Returns the two expressions (toggle .Visible).
+local SKIN = {
+	Color3.fromRGB(255, 220, 185),
+	Color3.fromRGB(240, 195, 150),
+	Color3.fromRGB(205, 150, 105),
+	Color3.fromRGB(150, 100, 65),
+	Color3.fromRGB(105, 70, 45),
+}
+local function drawFace(head: BasePart): (Frame, Frame)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(100, 100)
+	gui.Parent = head
+	local ink = Color3.fromRGB(25, 20, 20)
+	local function frame(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, round: number?)
+		local f = Instance.new("Frame")
+		f.Position = UDim2.fromOffset(x, y)
+		f.Size = UDim2.fromOffset(w, h)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(round, 0)
+			c.Parent = f
+		end
+		f.Parent = parent
+		return f
+	end
+	local function layer(): Frame
+		local f = frame(gui, 0, 0, 100, 100, ink)
+		f.BackgroundTransparency = 1
+		return f
+	end
+	local calm = layer()
+	frame(calm, 28, 34, 10, 14, ink, 0.5)
+	frame(calm, 62, 34, 10, 14, ink, 0.5)
+	frame(calm, 30, 64, 40, 7, ink, 0.5) -- smile line
+	frame(calm, 26, 58, 7, 9, ink, 0.5) -- smile corners
+	frame(calm, 67, 58, 7, 9, ink, 0.5)
+	local shocked = layer()
+	shocked.Visible = false
+	for _, x in { 22, 56 } do
+		frame(shocked, x, 28, 22, 22, Color3.new(1, 1, 1), 0.5) -- wide eyes
+		frame(shocked, x + 7, 35, 8, 8, ink, 0.5) -- small pupils
+		frame(shocked, x - 1, 14, 24, 5, ink, 0.5) -- raised eyebrows
+	end
+	frame(shocked, 39, 58, 22, 28, ink, 0.5) -- open mouth
+	return calm, shocked
+end
+
 local function buildStation(
 	title: string,
 	seed: number
-): (
-	Model,
-	{ { body: BasePart, head: BasePart, base: CFrame, phase: number } },
-	{ BillboardGui }
-)
+): (Model, {
+	{
+		body: BasePart,
+		head: BasePart,
+		base: CFrame,
+		phase: number,
+		calm: Frame,
+		shocked: Frame,
+	}
+})
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
 	model.Name = "Station"
@@ -156,32 +213,20 @@ local function buildStation(
 				local color = CROWD[rng:NextInteger(1, #CROWD)]
 				local base = CFrame.new(x, y + 2.4, z + rng:NextNumber(-0.6, 0.6))
 				local body = box(Vector3.new(2, 3, 2.4), base, color, Enum.Material.SmoothPlastic)
-				local head = box(
-					Vector3.new(2, 2, 2),
-					base * CFrame.new(0, 2.5, 0),
-					Color3.fromRGB(255, 220, 180),
-					Enum.Material.SmoothPlastic,
-					Enum.PartType.Ball
-				)
-				table.insert(fans, { body = body, head = head, base = base, phase = rng:NextNumber(0, 6.28) })
+				-- blocky head with its face turned toward the track (+X)
+				local head =
+					box(Vector3.new(2, 2, 2), base * HEAD, SKIN[rng:NextInteger(1, #SKIN)], Enum.Material.SmoothPlastic)
+				local calm, shocked = drawFace(head)
+				table.insert(fans, {
+					body = body,
+					head = head,
+					base = base,
+					phase = rng:NextNumber(0, 6.28),
+					calm = calm,
+					shocked = shocked,
+				})
 			end
 		end
-	end
-	-- shock bubbles over some fans (shown when a ship crashes in front of them)
-	local shock = {}
-	for i = 1, #fans, 6 do
-		local bubble = Instance.new("BillboardGui")
-		bubble.Size = UDim2.fromScale(4, 4) -- studs
-		bubble.StudsOffset = Vector3.new(0, 3, 0)
-		bubble.Enabled = false
-		local face = Instance.new("TextLabel")
-		face.Size = UDim2.fromScale(1, 1)
-		face.BackgroundTransparency = 1
-		face.TextScaled = true
-		face.Text = ({ "😱", "😮", "🙀", "😨" })[rng:NextInteger(1, 4)]
-		face.Parent = bubble
-		bubble.Parent = fans[i].head
-		table.insert(shock, bubble)
 	end
 	-- flags and spotlights along the front rail
 	for z = -length / 2 + 10, length / 2 - 10, 20 do
@@ -204,7 +249,7 @@ local function buildStation(
 		spot.Parent = lamp
 	end
 	model.WorldPivot = CFrame.new()
-	return model, fans, shock
+	return model, fans
 end
 
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
@@ -1138,7 +1183,7 @@ function FlightController:Run(
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
-				local model, fans, shock = buildStation(title, runSeed + i)
+				local model, fans = buildStation(title, runSeed + i)
 				-- off to the side of the field, stands turned toward the track
 				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
@@ -1147,7 +1192,7 @@ function FlightController:Run(
 				for _, fan in fans do
 					fan.base = cf * fan.base
 				end
-				table.insert(stations, { model = model, fans = fans, shock = shock, z = plan.z, shockUntil = 0 })
+				table.insert(stations, { model = model, fans = fans, z = plan.z, shockUntil = 0, wasShocked = false })
 			end
 		end
 		for i = #stations, 1, -1 do
@@ -1157,11 +1202,15 @@ function FlightController:Run(
 				table.remove(stations, i)
 			else
 				local shocked = now < st.shockUntil
-				for _, bubble in st.shock do
-					bubble.Enabled = shocked
+				if shocked ~= st.wasShocked then
+					st.wasShocked = shocked
+					for _, fan in st.fans do
+						fan.calm.Visible = not shocked
+						fan.shocked.Visible = shocked
+					end
 				end
 				-- the crowd jumps, harder as you fly past; after a crash in front of them they freeze,
-				-- lean back from the track trembling, heads tilted, and gasp
+				-- lean back from the track trembling, heads tilted back, wide-eyed with open mouths
 				local excite = math.clamp(1 - math.abs(st.z - z) / 400, 0.15, 1)
 				for _, fan in st.fans do
 					local cf
@@ -1173,9 +1222,7 @@ function FlightController:Run(
 						cf = fan.base * CFrame.new(0, hop, 0)
 					end
 					fan.body.CFrame = cf
-					fan.head.CFrame = cf
-						* CFrame.new(0, 2.5, 0)
-						* (if shocked then CFrame.Angles(math.rad(-15), 0, 0) else CFrame.new())
+					fan.head.CFrame = cf * HEAD * (if shocked then CFrame.Angles(math.rad(12), 0, 0) else CFrame.new())
 				end
 			end
 		end
@@ -1190,6 +1237,11 @@ function FlightController:Run(
 	end
 	local function raceStep(dt: number)
 		local now = os.clock()
+		-- Studio test switch: DevShock makes the nearby crowd react as if a ship just crashed
+		if RunService:IsStudio() and player:GetAttribute("DevShock") then
+			player:SetAttribute("DevShock", nil)
+			stationsReact(z)
+		end
 		updateStations(now)
 		for _, g in ghosts do
 			if g.model then
