@@ -573,7 +573,9 @@ function UiController:Start()
 		Parent = hud,
 	})
 	FlightController.Changed.Event:Connect(function(state)
-		distanceLabel.Text = `{Format.number(state.distance)} m`
+		distanceLabel.Text = if state.toBest
+			then `{Format.number(state.distance)} m   ·   🏁 {Format.number(state.toBest)} to best`
+			else `{Format.number(state.distance)} m`
 		local extra = (if state.boosting then "   🔥 BOOST" else "")
 			.. (if state.powerups ~= "" then "   " .. state.powerups else "")
 		infoLabel.Text =

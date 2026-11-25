@@ -273,6 +273,10 @@ function FlightController:Run(shipId: string, modeId: string?)
 		return player:GetAttribute("Up_" .. id) or 0
 	end
 	local headStart = up("HeadStart") * Config.HeadStartPerLevel
+	-- personal best for this mode: a glowing finish line in the field, "NEW RECORD!" when passed
+	local bestDistance = player:GetAttribute("Best_" .. mode.id) or 0
+	local recordBeaten = bestDistance <= 0
+	local recordLine: BasePart? = nil
 	local powerupSeconds = R.powerupSeconds + up("Duration")
 	local magnetRange = 30 + up("Magnet") * 8
 	local z = headStart -- distance flown (ship at origin + (x, y, -z))
@@ -982,6 +986,47 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 		-- Spawn ahead / clean up behind
 		updateCells()
+		-- the record line follows the ship sideways so it's always in view, at the best distance
+		if not recordBeaten then
+			if not recordLine and bestDistance - z < R.viewDistance then
+				recordLine = part({
+					Name = "RecordLine",
+					Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(0.6, 70, 70),
+					Color = Color3.fromRGB(255, 215, 60),
+					Material = Enum.Material.ForceField, -- see-through shimmer, doesn't hide the rocks
+					Transparency = 0.2,
+					Parent = folder,
+				})
+				local tag = Instance.new("BillboardGui")
+				tag.Size = UDim2.fromOffset(260, 50)
+				tag.StudsOffset = Vector3.new(0, 40, 0)
+				tag.AlwaysOnTop = true
+				tag.LightInfluence = 0
+				local label = Instance.new("TextLabel")
+				label.Size = UDim2.fromScale(1, 1)
+				label.BackgroundTransparency = 1
+				label.Text = "🏁 YOUR BEST"
+				label.Font = Enum.Font.LuckiestGuy
+				label.TextScaled = true
+				label.TextColor3 = Color3.fromRGB(255, 215, 60)
+				label.TextStrokeTransparency = 0
+				label.Parent = tag
+				tag.Parent = recordLine
+			end
+			if recordLine then
+				recordLine.CFrame = CFrame.new(origin + Vector3.new(x, y, -bestDistance))
+					* CFrame.Angles(0, math.rad(90), 0)
+			end
+			if z >= bestDistance then
+				recordBeaten = true
+				if recordLine then
+					recordLine:Destroy()
+				end
+				FlightController.Popup:Fire("🏆 NEW RECORD!", Color3.fromRGB(255, 215, 60))
+				sfx.powerup:Play()
+			end
+		end
 		-- comets drift across the field (only the ones close enough to matter)
 		for i = #comets, 1, -1 do
 			local comet = comets[i]
@@ -1200,6 +1245,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 		FlightController.Changed:Fire({
 			distance = z,
+			toBest = if recordBeaten then nil else bestDistance - z,
 			speed = speed,
 			crystals = crystals,
 			combo = combo,

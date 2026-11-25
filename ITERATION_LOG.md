@@ -68,3 +68,7 @@
 - **Achievements** (🏆 TROPHIES button on the menu): 12 goals with credit rewards (First Flight, Kilometer, Deep Space 5 km, Marathon 25 km total, Crystal Hunter, Combo King x15, Combo God x40, Power Player, Hardcore Hero, Collector, Fleet Admiral, Veteran). Lifetime stats in `profile.life`; paid once (`profile.ach`), listed on the results screen ("🏆 First Flight (+◆100)"), window with ✅ and progress bars.
 - **Tested:** run 636 m → results showed "🏆 First Flight (+◆100)"; trophies window screenshot (First Flight done, Kilometer bar at ~64%).
 - Daily popup: guard so the same claim is shown only once (the double popup in the test was my script closing it before the claim existed).
+
+## 2026-11-24: Run 14, best-distance marker + lobby leaderboard
+- **Best marker:** a see-through gold finish-line disc (ForceField, follows the ship sideways) sits at your best distance for the mode, with a "🏁 YOUR BEST" tag; HUD shows "N m · 🏁 X to best"; passing it pops "🏆 NEW RECORD!". Tested: HUD "65 m · 🏁 113 to best" and the disc in view (made see-through after the first screenshot hid the rocks). Not yet seen: the NEW RECORD popup.
+- **Leaderboard:** "🏆 TOP PILOTS" board in the lobby, top 10 best distances, global OrderedDataStore when DataStores work, this server otherwise (footer says which). Tested: board text "#1 Wackzz 179 m · this server"; not yet seen visually.
