@@ -766,11 +766,18 @@ function UiController:Start()
 		results.Visible = true
 	end)
 
-	function UiController.Play()
+	-- squad (launch pad): { mode, seed, galaxy } given by the server, which already started the run
+	function UiController.Play(squad: { mode: string, seed: number, galaxy: string }?)
 		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
-		local ok, shipId = Remotes.Request:InvokeServer("StartRun", UiController.Mode())
+		local modeId = if squad then squad.mode else UiController.Mode()
+		local ok, shipId
+		if squad then
+			ok, shipId = true, player:GetAttribute("Ship") or "Scout"
+		else
+			ok, shipId = Remotes.Request:InvokeServer("StartRun", modeId)
+		end
 		if not ok then
 			UiController:Toast(tostring(shipId), C.danger)
 			return
@@ -781,7 +788,7 @@ function UiController:Start()
 		HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		hud.Visible = true
 		UiController.ResetWallet()
-		FlightController:Run(shipId, UiController.Mode())
+		FlightController:Run(shipId, modeId, squad and { seed = squad.seed, galaxy = squad.galaxy })
 	end
 
 	-- popular-game look for the windows

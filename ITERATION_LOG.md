@@ -104,3 +104,19 @@
 - **Launch cutscene** (on PLAY, 2.6 s, Space skips): the ship rolls down the rail, kicks to full thrust with camera shake and FOV punch, and leaves through the bay door; then the run's own camera takes over. Tested: run starts, HUD shows.
 - **Arrival cutscene** (after buying a ship): it flies in through the bay door, turns, lands on the platform, and 3 blocky crew members (jumpsuit, helmet, visor) run out of the crew door to it. Tested by buying the Viper.
 - Hangar and galaxy cards are named `Card<id>` so tests can click them by path; the hangar list now sorts by LayoutOrder (naming them broke the order).
+
+## 2026-11-25: Section 4c, launch-pad squads
+- New server `PadService` + client `SquadController`, remote event `Remotes.Squad`.
+- **Joining and leading:** step on one of the 4 hangar pads to join; the first player leads. Step off to leave, and the next member takes over as leader.
+- **Leader settings:** galaxy (only galaxies the leader owns, so squadmates get to fly them too), mode, max players (1-4) and friends-only (`IsFriendsWith`, cached). The billboard above each pad shows `PAD n · x/max · 🔒 · galaxy · mode`.
+- **Launch:**
+  - LAUNCH starts a 3 s countdown.
+  - The server starts the run for every member (`GameService:BeginRun`) and moves them off the pad to the spawn.
+  - It sends the same seed, galaxy and mode to everyone. `FlightController:Run(ship, mode, {seed, galaxy})` builds the identical asteroid field.
+  - Squadmates get a toast when someone crashes ("💥 X crashed at N m").
+- The solo menu hides while you stand on a pad and comes back when you step off (not after a launch).
+- **Found while testing:**
+  - The server kept re-adding the player to the pad: client-side anchoring doesn't replicate. Fixed with `GameService:IsRunning` plus the teleport off the pad.
+  - The menu reappeared behind the results after a squad run. Fixed with a launched flag.
+- **Tested** (1 player): join, every setting, countdown, launch → Classic run to 884 m → results, pad empty. A 2-player test needs Studio's Test → Clients and Servers (or two real accounts).
+- Studio DataStore access is OFF again for this place ("StudioAccessToApisNotAllowed"), so progress doesn't save in Studio right now.

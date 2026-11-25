@@ -88,6 +88,9 @@ function GameService:_endRun(player: Player, result)
 	end
 	local achievementsReached = self:_achievements(player, profile)
 	data:Sync(player)
+	if self.services.PadService then
+		self.services.PadService:RunEnded(player, distance)
+	end
 	return true,
 		{
 			achievements = achievementsReached,
@@ -267,6 +270,15 @@ function GameService:_buy(player: Player, id: string)
 	return true, `Bought the {ship.name}!`
 end
 
+-- Marks the start of a run (the client asks with StartRun; squads are started by PadService)
+function GameService:BeginRun(player: Player, modeId: string?)
+	runStarted[player] = { at = os.clock(), mode = Config.mode(modeId).id }
+end
+
+function GameService:IsRunning(player: Player): boolean
+	return runStarted[player] ~= nil
+end
+
 function GameService:Init(services)
 	self.services = services
 end
@@ -277,8 +289,10 @@ function GameService:Start()
 			return false, "Loading..."
 		end
 		if action == "StartRun" then
-			runStarted[player] = { at = os.clock(), mode = Config.mode(arg).id }
+			self:BeginRun(player, arg)
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
+		elseif action == "PadSettings" or action == "PadLaunch" then
+			return self.services.PadService:Request(player, action, arg)
 		elseif action == "EndRun" then
 			return self:_endRun(player, arg)
 		elseif action == "Revive" and typeof(arg) == "number" then

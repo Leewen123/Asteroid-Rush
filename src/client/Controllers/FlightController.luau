@@ -230,7 +230,8 @@ function FlightController:IsRunning(): boolean
 end
 
 -- Start a run with the given ship id. Ends by firing Ended with the result.
-function FlightController:Run(shipId: string, modeId: string?)
+-- opts (launch-pad squads): seed = same asteroid field for everyone, galaxy = the squad's sky.
+function FlightController:Run(shipId: string, modeId: string?, opts: { seed: number?, galaxy: string? }?)
 	if running then
 		return
 	end
@@ -265,7 +266,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 	local savedFog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
 	-- the chosen galaxy's skybox for this run (the lobby sky comes back afterwards)
-	local galaxy = Config.galaxy(player:GetAttribute("Galaxy"))
+	local galaxy = Config.galaxy(opts and opts.galaxy or player:GetAttribute("Galaxy"))
 	local lobbySky = Lighting:FindFirstChildOfClass("Sky")
 	local runSky = Instance.new("Sky")
 	runSky.Name = "RunSky"
@@ -341,7 +342,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 	-- the ship and ahead of it are filled (each cell's content comes from its own seed, so flying
 	-- back gives the same rocks) and cells left behind or far to the side are cleared.
 	local C = R.cellSize
-	local runSeed = rng:NextInteger(1, 1e6)
+	local runSeed = opts and opts.seed or rng:NextInteger(1, 1e6)
 	local cells = {} -- [key] = { cx, cy, cz, entries }
 	-- rocks per cell = rocks per (old) row scaled by the cell's share of that row's area
 	local areaShare = (C * C) / (R.halfWidth * 2 * R.halfHeight * 2)
