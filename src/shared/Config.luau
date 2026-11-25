@@ -628,6 +628,11 @@ Config.Decors = {
 	{ id = "WingLights", name = "Wing Lights", icon = "💡", price = 2500 },
 	{ id = "Flames", name = "Engine Flames", icon = "🔥", price = 6000 },
 	{ id = "Halo", name = "Halo", icon = "😇", price = 8000 },
+	-- sponsor decals (invented brands, see Shared/Ads)
+	{ id = "Decal_NovaCola", name = "Nova Cola decal", icon = "", price = 1200 },
+	{ id = "Decal_Hyperion", name = "Hyperion decal", icon = "", price = 1200 },
+	{ id = "Decal_Quasar", name = "Quasar decal", icon = "", price = 1200 },
+	{ id = "Decal_ZeroG", name = "Zero-G decal", icon = "", price = 1200 },
 }
 
 -- Modular building (hangar BUILD tab): parts snapped onto the ship, saved per ship. Positions are

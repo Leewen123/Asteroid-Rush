@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
+local Ads = require(ReplicatedStorage.Shared.Ads)
 
 local R = Config.Run
 local player = Players.LocalPlayer
@@ -27,6 +28,7 @@ FlightController.ReviveOffer = Instance.new("BindableEvent") -- (cost) after a c
 FlightController.Respawning = Instance.new("BindableEvent") -- (seconds left, or nil when done) races
 -- (overData, log, podium, racerDef) after the podium: the UI shows the news, then calls CleanupRace
 FlightController.RaceOver = Instance.new("BindableEvent")
+FlightController.CrowdEvent = Instance.new("BindableEvent") -- ("gasp" | "cheer" | "near", volume?) crowd audio
 FlightController.CleanupRace = function() end -- set per race: tears the race world down
 
 local reviveAnswer: boolean? = nil
@@ -142,7 +144,7 @@ local function buildStation(
 		calm: Frame,
 		shocked: Frame,
 	}
-})
+}, TextLabel, BasePart)
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
 	model.Name = "Station"
@@ -287,8 +289,35 @@ local function buildStation(
 		spot.Brightness = 4
 		spot.Parent = lamp
 	end
+	-- jumbotron floating over the track in front of the stands (replays crashes)
+	local jumbo =
+		box(Vector3.new(1, 16, 46), CFrame.new(38, 28, 0), Color3.fromRGB(10, 12, 25), Enum.Material.SmoothPlastic)
+	box(Vector3.new(1.2, 17, 47), CFrame.new(38.2, 28, 0), hull)
+	box(Vector3.new(0.8, 26, 0.8), CFrame.new(38, 7, 0), hull)
+	local jumboGui = Instance.new("SurfaceGui")
+	jumboGui.Face = Enum.NormalId.Left -- toward the crowd
+	jumboGui.CanvasSize = Vector2.new(460, 160)
+	jumboGui.LightInfluence = 0
+	jumboGui.Parent = jumbo
+	local jumboText = Instance.new("TextLabel")
+	jumboText.Size = UDim2.fromScale(1, 1)
+	jumboText.BackgroundTransparency = 1
+	jumboText.Font = Enum.Font.LuckiestGuy
+	jumboText.TextScaled = true
+	jumboText.TextColor3 = Color3.fromRGB(120, 230, 255)
+	jumboText.Text = title
+	jumboText.Parent = jumboGui
+	-- the same picture on the track side, for the racers
+	local backGui = jumboGui:Clone()
+	backGui.Face = Enum.NormalId.Right
+	backGui.Parent = jumbo
+	-- holographic ads above the stands (invented brands)
+	for i, dz in { -46, 46 } do
+		local brand = Ads.Brands[(seed + i) % #Ads.Brands + 1]
+		Ads.panel(model, CFrame.new(-4, 34, dz) * CFrame.Angles(0, -math.pi / 2, 0), Vector2.new(30, 12), brand)
+	end
 	model.WorldPivot = CFrame.new()
-	return model, fans
+	return model, fans, jumboText, jumbo
 end
 
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
@@ -581,6 +610,28 @@ function FlightController.buildShip(def, parent: Instance): Model
 	for _, nozzle in thrusters do
 		local jet = trail:Clone()
 		jet.Parent = nozzle
+	end
+	-- brand decals (holographic sponsors) on both sides of the hull
+	for id in decors do
+		local brand = string.sub(id, 1, 6) == "Decal_" and Ads.brand(string.sub(id, 7))
+		if brand then
+			for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+				local gui = Instance.new("SurfaceGui")
+				gui.Face = face
+				gui.CanvasSize = Vector2.new(500, 100)
+				gui.LightInfluence = 0.3
+				gui.Parent = body
+				local label = Instance.new("TextLabel")
+				label.Size = UDim2.fromScale(1, 1)
+				label.BackgroundTransparency = 1
+				label.Font = Enum.Font.LuckiestGuy
+				label.TextScaled = true
+				label.TextColor3 = brand.color
+				label.TextStrokeTransparency = 0.3
+				label.Text = brand.name
+				label.Parent = gui
+			end
+		end
 	end
 	if decors.Flames then
 		local flames = Instance.new("ParticleEmitter")
@@ -1182,7 +1233,7 @@ function FlightController:Run(
 		d.paint, d.decor, d.build = r.paint, r.decor, r.build
 		racerDefs[r.name] = d
 	end
-	local stationsReact: (number) -> () -- crowd gasps at a crash (defined with the stations below)
+	local stationsReact: (number, string?, Vector3?) -> () -- crowd gasps at a crash (defined below)
 	local lastSent = 0
 	if circuit then
 		local line = Instance.new("Model")
@@ -1278,7 +1329,7 @@ function FlightController:Run(
 						-- crashed: the ghost vanishes for the cooldown and comes back where it crashed
 						if r.state == "down" then
 							raceLog.crashes[r.name] = (raceLog.crashes[r.name] or 0) + 1
-							stationsReact(r.z)
+							stationsReact(r.z, r.name, origin + Vector3.new(r.x, r.y, -r.z))
 							FlightController.Popup:Fire(`{r.name} crashed`, Color3.fromRGB(255, 140, 90))
 						elseif r.state == "out" then
 							FlightController.Popup:Fire(`{r.name} is OUT`, Color3.fromRGB(255, 90, 80))
@@ -1331,7 +1382,7 @@ function FlightController:Run(
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
-				local model, fans = buildStation(title, runSeed + i, racerNames)
+				local model, fans, screen, jumbo = buildStation(title, runSeed + i, racerNames)
 				-- off to the side of the field, stands turned toward the track
 				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
@@ -1340,7 +1391,16 @@ function FlightController:Run(
 				for _, fan in fans do
 					fan.base = cf * fan.base
 				end
-				table.insert(stations, { model = model, fans = fans, z = plan.z, shockUntil = 0, wasShocked = false })
+				table.insert(stations, {
+					model = model,
+					fans = fans,
+					z = plan.z,
+					shockUntil = 0,
+					wasShocked = false,
+					screen = screen,
+					jumbo = jumbo,
+					title = title,
+				})
 			end
 		end
 		for i = #stations, 1, -1 do
@@ -1356,6 +1416,25 @@ function FlightController:Run(
 						fan.calm.Visible = not shocked
 						fan.shocked.Visible = shocked
 					end
+					-- the jumbotron shows the crash, then goes back to the circuit name
+					for _, label in st.jumbo:GetDescendants() do
+						if label:IsA("TextLabel") then
+							label.Text = if shocked then `{st.crashName or "A PILOT"} CRASHED!` else st.title
+							label.TextColor3 = if shocked
+								then Color3.fromRGB(255, 80, 70)
+								else Color3.fromRGB(120, 230, 255)
+							label.TextTransparency = 0
+						end
+					end
+				end
+				if shocked then
+					-- the crash replay flashes
+					local flash = if math.floor(now * 6) % 2 == 0 then 0 else 0.35
+					for _, label in st.jumbo:GetDescendants() do
+						if label:IsA("TextLabel") then
+							label.TextTransparency = flash
+						end
+					end
 				end
 				-- the crowd jumps, harder as you fly past; after a crash in front of them they freeze,
 				-- lean back from the track trembling, heads tilted back, wide-eyed with open mouths
@@ -1370,7 +1449,14 @@ function FlightController:Run(
 						cf = fan.base * CFrame.new(0, hop, 0)
 					end
 					fan.body.CFrame = cf
-					fan.head.CFrame = cf * HEAD * (if shocked then CFrame.Angles(math.rad(12), 0, 0) else CFrame.new())
+					if shocked then
+						-- half the crowd looks up at the jumbotron, the others at where it happened
+						local headPos = (cf * HEAD).Position
+						local look = if fan.phase > 3.14 then st.jumbo.Position else st.crashAt or st.jumbo.Position
+						fan.head.CFrame = CFrame.lookAt(headPos, look)
+					else
+						fan.head.CFrame = cf * HEAD
+					end
 					if fan.extra then
 						-- the flag waves side to side
 						local wave = CFrame.Angles(math.sin(now * 4 + fan.phase) * 0.15, 0, 0)
@@ -1383,11 +1469,18 @@ function FlightController:Run(
 		end
 	end
 	-- a crash at distance crashZ: the stations close to it gasp for 3 seconds
-	stationsReact = function(crashZ: number)
+	stationsReact = function(crashZ: number, name: string?, where: Vector3?)
+		local nearby = false
 		for _, st in stations do
 			if math.abs(st.z - crashZ) < 450 then
 				st.shockUntil = os.clock() + 3
+				st.crashName = name and string.upper((string.gsub(name, "🤖 ", ""))) or nil
+				st.crashAt = where or (origin + Vector3.new(x, y, -crashZ))
+				nearby = true
 			end
+		end
+		if nearby then
+			FlightController.CrowdEvent:Fire("gasp")
 		end
 	end
 	local function raceStep(dt: number, spectating: boolean?)
@@ -1395,7 +1488,7 @@ function FlightController:Run(
 		-- Studio test switch: DevShock makes the nearby crowd react as if a ship just crashed
 		if RunService:IsStudio() and player:GetAttribute("DevShock") then
 			player:SetAttribute("DevShock", nil)
-			stationsReact(z)
+			stationsReact(z, "A test pilot")
 		end
 		updateStations(now)
 		for _, g in ghosts do
@@ -1457,7 +1550,7 @@ function FlightController:Run(
 		running = false
 		local crashAt = os.clock()
 		if circuit then
-			stationsReact(z)
+			stationsReact(z, player.DisplayName, origin + Vector3.new(x, y, -z))
 			raceVerdict = nil
 			raceLog.crashes[player.DisplayName] = (raceLog.crashes[player.DisplayName] or 0) + 1
 			Remotes.Race:FireServer("Crash", z) -- starts the respawn cooldown

@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ads = require(ReplicatedStorage.Shared.Ads)
 
 local H = Config.Hangar
 
@@ -228,6 +229,19 @@ function LobbyService:_build(folder: Folder)
 		glow.Shape = Enum.PartType.Cylinder
 		glow.CFrame = CFrame.new(pos + Vector3.new(0, H.padY, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		glow.Transparency = 0.5
+	end
+	-- holographic ads inside the mothership (invented brands): high on the side walls, and one
+	-- hanging over the deck facing the concourse
+	local adSpots = {
+		{ CFrame.new(-w / 2 + 1.5, 26, -20) * CFrame.Angles(0, math.pi / 2, 0), 1 },
+		{ CFrame.new(w / 2 - 1.5, 26, -20) * CFrame.Angles(0, -math.pi / 2, 0), 2 },
+		{ CFrame.new(-w / 2 + 1.5, 26, 40) * CFrame.Angles(0, math.pi / 2, 0), 3 },
+		{ CFrame.new(w / 2 - 1.5, 26, 40) * CFrame.Angles(0, -math.pi / 2, 0), 4 },
+		{ CFrame.new(-40, 30, 10), 5 },
+		{ CFrame.new(40, 30, 10), 6 },
+	}
+	for _, spot in adSpots do
+		Ads.panel(folder, spot[1], Vector2.new(28, 11), Ads.Brands[spot[2]])
 	end
 	-- spawn
 	local spawn = Instance.new("SpawnLocation")
