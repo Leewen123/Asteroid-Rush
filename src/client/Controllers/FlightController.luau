@@ -18,6 +18,7 @@ local FlightController = {}
 FlightController.Changed = Instance.new("BindableEvent")
 FlightController.Ended = Instance.new("BindableEvent")
 FlightController.Popup = Instance.new("BindableEvent") -- (text, color)
+FlightController.Pickup = Instance.new("BindableEvent") -- (screen position, credits) a crystal flies to the wallet
 FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slow-motion crash plays)
 FlightController.ReviveOffer = Instance.new("BindableEvent") -- (cost) after a crash, once per run
 
@@ -279,6 +280,8 @@ function FlightController:Run(shipId: string, modeId: string?)
 	local recordLine: BasePart? = nil
 	local powerupSeconds = R.powerupSeconds + up("Duration")
 	local magnetRange = 30 + up("Magnet") * 8
+	-- Studio test switch: the player attribute DevMagnet keeps the magnet on (never in live games)
+	local devMagnet = RunService:IsStudio() and player:GetAttribute("DevMagnet") == true
 	local z = headStart -- distance flown (ship at origin + (x, y, -z))
 	local powerupsTaken = 0
 	local comets = {} -- rocks that move across the field
@@ -659,6 +662,32 @@ function FlightController:Run(shipId: string, modeId: string?)
 
 	local step -- the per-frame function (defined below, rebound after a revive)
 	local revived = false
+
+	-- Shield hit feedback (b): a blue bubble pops around the ship and fades (the ship also blinks
+	-- during the invulnerability that follows, which is option (a))
+	local function shieldFlash()
+		local bubble = part({
+			Name = "ShieldFlash",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(6, 6, 6),
+			Color = Color3.fromRGB(90, 180, 255),
+			Material = Enum.Material.ForceField,
+			Parent = folder,
+		})
+		local t0 = os.clock()
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local t = (os.clock() - t0) / 0.6
+			if t >= 1 or not ship.PrimaryPart then
+				conn:Disconnect()
+				bubble:Destroy()
+				return
+			end
+			bubble.Size = Vector3.one * (6 + 6 * t)
+			bubble.Transparency = t
+			bubble.CFrame = ship.PrimaryPart.CFrame
+		end)
+	end
 
 	local function finish(hitRock)
 		running = false
@@ -1096,6 +1125,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 							shields -= 1
 							invulnerableUntil = clock + R.invulnerableAfterHit
 							FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))
+							shieldFlash()
 						else
 							table.remove(gates, i)
 							task.spawn(finish, gate)
@@ -1160,6 +1190,7 @@ function FlightController:Run(shipId: string, modeId: string?)
 						table.remove(rocks, i)
 						combo = 0
 						FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))
+						shieldFlash()
 					else
 						-- finish() waits (explosion), so it can't run inside the render step itself
 						task.spawn(finish, rock)
@@ -1186,10 +1217,15 @@ function FlightController:Run(shipId: string, modeId: string?)
 			elseif
 				math.abs(gem.z - z) < 3
 				and Vector2.new(gem.x - x, gem.y - y).Magnitude
-					< (if (active.Magnet or 0) > now then magnetRange else 4)
+					< (if (active.Magnet or 0) > now or devMagnet then magnetRange else 4)
 			then
 				crystals += 1
 				sfx.crystal:Play()
+				local screen, visible = camera:WorldToViewportPoint(gem.part.Position)
+				FlightController.Pickup:Fire(
+					if visible then Vector2.new(screen.X, screen.Y) else camera.ViewportSize / 2,
+					R.crystalValue * (if (active.Double or 0) > now then 2 else 1)
+				)
 				if (active.Double or 0) > now then
 					bonusCredits += R.crystalValue
 				end

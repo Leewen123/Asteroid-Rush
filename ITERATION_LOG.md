@@ -79,3 +79,7 @@
 - **Difficulty curve:** new `Config.Biomes` (5 rows: speed, rocks, comets, gates, holes, giants) + `Config.difficulty(z)` lerping inside each biome toward the next; biomes are 1,500 m; biome 3 = the old starting difficulty (6 rocks/row); after biome 5 values keep climbing (+12% per loop). Replaced the old per-feature thresholds (cometFrom etc., removed from config). Server distance cap includes the max biome speed. Tested: biome 1 loads ~1,300 rocks vs ~2,000 before; hands-off run 544 m.
 - **Zen:** speed x0.5, accel x0.35, rocks x0.45, credits x0.4, `calm` = difficulty frozen at biome 1 and no comets / lasers / black holes / giants; keeps the soft menu track instead of the run music.
 - Leaderboard board moved off to the side (it sat behind the menu title).
+
+## 2026-11-25: Playtest feedback, section 3 (feedback)
+- **Shield hit:** both options are in so they can be compared in play: (a) the ship already blinks during the post-hit invulnerability; (b) new: a blue ForceField bubble pops around the ship, grows and fades in 0.6s. Tested: flash seen on a real shield hit (Extra Shield bought with DEV credits).
+- **Crystal pickup:** a 💎 flies from the pickup point to a new ◆ wallet counter (top-right of the run HUD), which bounces with a coin-collect sound ("Coin Collect", 135483737426662, loads 0.87s). Tested with a Studio-only `DevMagnet` attribute (magnet always on): gem seen in flight, wallet reached ◆ 25.

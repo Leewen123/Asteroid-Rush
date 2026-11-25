@@ -299,6 +299,7 @@ Config.Sounds = {
 	crystal = "rbxassetid://17669542615", -- pickup pop
 	powerup = "rbxassetid://112485797063762", -- level-up chime
 	boom = "rbxassetid://139900006476219", -- large explosion
+	coinBag = "rbxassetid://135483737426662", -- crystal reaches the wallet
 	musicMenu = "rbxassetid://91422592103743", -- "Beyond the Atmosphere"
 	musicRun = "rbxassetid://94656993383756", -- "Starlight Run"
 }

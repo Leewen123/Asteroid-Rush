@@ -554,6 +554,58 @@ function UiController:Start()
 		TextStrokeTransparency = 0.3,
 		Parent = hud,
 	})
+	-- Wallet (top-right during a run): crystals fly into it
+	local wallet = Ui.label({
+		Name = "Wallet",
+		Size = UDim2.fromOffset(220, 50),
+		Position = UDim2.new(1, -240, 0, 20),
+		Text = "◆ 0",
+		TextSize = 40,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.gold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = hud,
+	})
+	local walletScale = Instance.new("UIScale")
+	walletScale.Parent = wallet
+	local coinSound = Instance.new("Sound")
+	coinSound.SoundId = Config.Sounds.coinBag
+	coinSound.Volume = 0.5
+	coinSound.Parent = gui
+	local walletCredits = 0
+	FlightController.Pickup.Event:Connect(function(from: Vector2, credits: number)
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		local scale = gui:FindFirstChildOfClass("UIScale")
+		local k = if scale then scale.Scale else 1
+		local gem = Ui.label({
+			Size = UDim2.fromOffset(40, 40),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(from.X / k, (from.Y + inset.Y) / k),
+			Text = "💎",
+			TextSize = 34,
+			Parent = hud,
+		})
+		local target = wallet.AbsolutePosition + wallet.AbsoluteSize / 2
+		local tween = TweenService:Create(
+			gem,
+			TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Position = UDim2.fromOffset((target.X + 60) / k, (target.Y + inset.Y) / k), TextSize = 20 }
+		)
+		tween.Completed:Connect(function()
+			gem:Destroy()
+			walletCredits += credits
+			wallet.Text = `◆ {Format.number(walletCredits)}`
+			coinSound:Play()
+			walletScale.Scale = 1.3
+			TweenService:Create(walletScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end)
+		tween:Play()
+	end)
+	UiController.ResetWallet = function()
+		walletCredits = 0
+		wallet.Text = "◆ 0"
+	end
+
 	local infoLabel = Ui.label({
 		Size = UDim2.new(1, 0, 0, 26),
 		Position = UDim2.fromOffset(0, 80),
@@ -697,6 +749,7 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = false
 		hud.Visible = true
+		UiController.ResetWallet()
 		UiController.Music(true)
 		FlightController:Run(shipId, UiController.Mode())
 	end
