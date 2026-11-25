@@ -59,6 +59,134 @@ local function part(props): Part
 	return p
 end
 
+-- A spectator space station (races): a grandstand full of fans facing the track, with a hull,
+-- neon trim, spotlights, flags and a big screen. Built around (0, 0, 0) with the stands facing +X;
+-- the caller turns it toward the track. Returns the model and its fans (they cheer).
+local CROWD = {
+	Color3.fromRGB(255, 80, 80),
+	Color3.fromRGB(80, 170, 255),
+	Color3.fromRGB(255, 220, 60),
+	Color3.fromRGB(90, 220, 130),
+	Color3.fromRGB(200, 110, 255),
+	Color3.fromRGB(255, 150, 60),
+	Color3.fromRGB(240, 240, 250),
+}
+local function buildStation(
+	title: string,
+	seed: number
+): (Model, { { body: BasePart, head: BasePart, base: CFrame, phase: number } })
+	local rng = Random.new(seed)
+	local model = Instance.new("Model")
+	model.Name = "Station"
+	local function box(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+		local p = part({
+			Size = size,
+			CFrame = cf,
+			Color = color,
+			Material = material or Enum.Material.Metal,
+			Parent = model,
+		})
+		if shape then
+			p.Shape = shape
+		end
+		return p
+	end
+	local hull = Color3.fromRGB(70, 76, 96)
+	local neon = Color3.fromRGB(60, 200, 255)
+	local length = 160
+	-- hull under and behind the stands
+	box(Vector3.new(50, 14, length), CFrame.new(-10, -10, 0), hull)
+	box(Vector3.new(20, 46, length), CFrame.new(-32, 12, 0), hull)
+	box(Vector3.new(1, 1, length), CFrame.new(15.5, -3, 0), neon, Enum.Material.Neon)
+	box(Vector3.new(1, 1, length), CFrame.new(-21.5, 35.5, 0), neon, Enum.Material.Neon)
+	-- engines / end caps
+	for _, z in { -length / 2 - 6, length / 2 + 6 } do
+		box(Vector3.new(30, 30, 12), CFrame.new(-18, 2, z), Color3.fromRGB(50, 54, 70))
+		box(
+			Vector3.new(14, 14, 1),
+			CFrame.new(-18, 2, z + (if z > 0 then 6.5 else -6.5)),
+			Color3.fromRGB(255, 160, 60),
+			Enum.Material.Neon
+		)
+	end
+	-- dome and antenna on top
+	box(
+		Vector3.new(30, 30, 30),
+		CFrame.new(-32, 36, 0),
+		Color3.fromRGB(120, 200, 255),
+		Enum.Material.Glass,
+		Enum.PartType.Ball
+	).Transparency =
+		0.4
+	box(Vector3.new(1, 30, 1), CFrame.new(-32, 60, 30), hull)
+	box(
+		Vector3.new(3, 3, 3),
+		CFrame.new(-32, 76, 30),
+		Color3.fromRGB(255, 60, 60),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	-- big screen with the race title
+	local screen =
+		box(Vector3.new(1, 18, 60), CFrame.new(-21, 26, 0), Color3.fromRGB(10, 12, 25), Enum.Material.SmoothPlastic)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Right
+	gui.CanvasSize = Vector2.new(600, 180)
+	gui.LightInfluence = 0
+	gui.Parent = screen
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 210, 80)
+	label.Text = title
+	label.Parent = gui
+	-- stepped grandstand (4 tiers) with the crowd
+	local fans = {}
+	for tier = 0, 3 do
+		local x, y = 10 - tier * 6, -2 + tier * 4.5
+		box(Vector3.new(6, 1.2, length - 10), CFrame.new(x, y, 0), Color3.fromRGB(40, 44, 60))
+		for z = -length / 2 + 8, length / 2 - 8, 4.2 do
+			if rng:NextNumber() < 0.85 then
+				local color = CROWD[rng:NextInteger(1, #CROWD)]
+				local base = CFrame.new(x, y + 2.4, z + rng:NextNumber(-0.6, 0.6))
+				local body = box(Vector3.new(2, 3, 2.4), base, color, Enum.Material.SmoothPlastic)
+				local head = box(
+					Vector3.new(2, 2, 2),
+					base * CFrame.new(0, 2.5, 0),
+					Color3.fromRGB(255, 220, 180),
+					Enum.Material.SmoothPlastic,
+					Enum.PartType.Ball
+				)
+				table.insert(fans, { body = body, head = head, base = base, phase = rng:NextNumber(0, 6.28) })
+			end
+		end
+	end
+	-- flags and spotlights along the front rail
+	for z = -length / 2 + 10, length / 2 - 10, 20 do
+		box(Vector3.new(0.4, 10, 0.4), CFrame.new(15, 2, z), hull)
+		box(
+			Vector3.new(0.2, 3, 5),
+			CFrame.new(15, 5.5, z + 2.6),
+			CROWD[rng:NextInteger(1, #CROWD)],
+			Enum.Material.Fabric
+		)
+	end
+	for _, z in { -50, 0, 50 } do
+		local lamp =
+			box(Vector3.new(3, 3, 3), CFrame.new(-20, 38, z), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Right
+		spot.Range = 60
+		spot.Angle = 50
+		spot.Brightness = 4
+		spot.Parent = lamp
+	end
+	model.WorldPivot = CFrame.new()
+	return model, fans
+end
+
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
 function FlightController.buildShip(def, parent: Instance): Model
 	-- paint job (def.paint) recolours the ship; decoration (def.decor) is added after the model
@@ -965,8 +1093,59 @@ function FlightController:Run(
 		end)
 	end
 	-- per frame (races): move the ghosts, keep the finish line in front, send our position
+	-- spectator stations along the circuit: one near the start, then every ~900 m alternating sides,
+	-- and one on each side of the finish line. Built when they come into view, removed once passed.
+	local stationPlan = {}
+	if circuit then
+		table.insert(stationPlan, { z = 260, side = 1 })
+		local zz, side = 1100, -1
+		while zz < circuit.length - 400 do
+			table.insert(stationPlan, { z = zz, side = side })
+			zz += 900
+			side = -side
+		end
+		table.insert(stationPlan, { z = circuit.length, side = 1, finish = true })
+		table.insert(stationPlan, { z = circuit.length, side = -1, finish = true })
+	end
+	local stations = {}
+	local function updateStations(now: number)
+		for i = #stationPlan, 1, -1 do
+			local plan = stationPlan[i]
+			if z > plan.z - 900 then
+				table.remove(stationPlan, i)
+				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
+				local model, fans = buildStation(title, runSeed + i)
+				-- off to the side of the field, stands turned toward the track
+				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
+					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
+				model:PivotTo(cf)
+				model.Parent = folder
+				for _, fan in fans do
+					fan.base = cf * fan.base
+				end
+				table.insert(stations, { model = model, fans = fans, z = plan.z })
+			end
+		end
+		for i = #stations, 1, -1 do
+			local st = stations[i]
+			if st.z < z - 200 then
+				st.model:Destroy()
+				table.remove(stations, i)
+			else
+				-- the crowd jumps, harder as you fly past
+				local excite = math.clamp(1 - math.abs(st.z - z) / 400, 0.15, 1)
+				for _, fan in st.fans do
+					local hop = math.max(0, math.sin(now * 9 + fan.phase)) * 1.6 * excite
+					local cf = fan.base * CFrame.new(0, hop, 0)
+					fan.body.CFrame = cf
+					fan.head.CFrame = cf * CFrame.new(0, 2.5, 0)
+				end
+			end
+		end
+	end
 	local function raceStep(dt: number)
 		local now = os.clock()
+		updateStations(now)
 		for _, g in ghosts do
 			if g.model then
 				local k = math.min(1, dt * 6)
@@ -1325,6 +1504,11 @@ function FlightController:Run(
 
 	step = function(dt)
 		dt = math.min(dt, 1 / 20)
+		-- Roblox's camera scripts can switch back to Custom (e.g. on a character reset); the run's
+		-- camera must stay scripted or the field doesn't render around the ship
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
 		speed = math.min(def.maxSpeed, speed + def.accel * dt)
 		local boosting = UserInputService:IsKeyDown(Enum.KeyCode.Space)
 			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
