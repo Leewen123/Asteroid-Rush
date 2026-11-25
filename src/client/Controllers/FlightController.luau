@@ -264,6 +264,20 @@ function FlightController:Run(shipId: string, modeId: string?)
 	end
 
 	local savedFog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
+	-- the chosen galaxy's skybox for this run (the lobby sky comes back afterwards)
+	local galaxy = Config.galaxy(player:GetAttribute("Galaxy"))
+	local lobbySky = Lighting:FindFirstChildOfClass("Sky")
+	local runSky = Instance.new("Sky")
+	runSky.Name = "RunSky"
+	runSky.CelestialBodiesShown = false
+	runSky.StarCount = 0
+	for face, id in galaxy.sky do
+		(runSky :: any)["Skybox" .. face] = id
+	end
+	if lobbySky then
+		lobbySky.Parent = nil
+	end
+	runSky.Parent = Lighting
 	Lighting.FogStart = R.viewDistance * 0.45
 	Lighting.FogEnd = R.viewDistance
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -994,6 +1008,10 @@ function FlightController:Run(shipId: string, modeId: string?)
 		end
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
+		runSky:Destroy()
+		if lobbySky then
+			lobbySky.Parent = Lighting
+		end
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
 		if root then

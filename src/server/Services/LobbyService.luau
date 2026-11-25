@@ -2,6 +2,9 @@
 -- of stars. Players spawn here between runs (the runs themselves are client-side, far above).
 
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local LobbyService = {}
 
@@ -55,9 +58,13 @@ function LobbyService:Start()
 	spawn.Parent = folder
 	folder.Parent = workspace
 
-	-- Night sky with stars
+	-- Lobby sky: the free Milky Way galaxy (skyboxes need daytime lighting: ClockTime 14 in the
+	-- project file; at night Roblox dims them to almost black)
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
-	sky.StarCount = 5000
+	for face, id in Config.galaxy("MilkyWay").sky do
+		(sky :: any)["Skybox" .. face] = id
+	end
+	sky.StarCount = 0
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 end

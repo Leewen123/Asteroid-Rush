@@ -25,6 +25,8 @@ local function default()
 		crystals = 0,
 		upgrades = {}, -- [upgradeId] = level
 		trails = { Default = true },
+		galaxies = { MilkyWay = true },
+		galaxy = "MilkyWay",
 		level = 1,
 		xp = 0,
 		daily = { day = 0, streak = 0 },
@@ -90,6 +92,12 @@ function DataService:Sync(player: Player)
 	player:SetAttribute("XP", profile.xp)
 	player:SetAttribute("XPNext", Config.xpForLevel(profile.level))
 	player:SetAttribute("Trail", profile.trail)
+	player:SetAttribute("Galaxy", profile.galaxy)
+	local galaxies = {}
+	for id in profile.galaxies do
+		table.insert(galaxies, id)
+	end
+	player:SetAttribute("OwnedGalaxies", table.concat(galaxies, ","))
 	local trails = {}
 	for id in profile.trails do
 		table.insert(trails, id)

@@ -158,7 +158,7 @@ function UiController:Start()
 		godButton = Ui.button({
 			Name = "DevGod",
 			Size = UDim2.fromOffset(120, 36),
-			Position = UDim2.new(1, -136, 0, 216),
+			Position = UDim2.new(1, -136, 0, 290),
 			Text = "GOD: OFF",
 			TextSize = 20,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
@@ -1115,6 +1115,137 @@ function UiController:Start()
 		trophies.Visible = true
 		renderTrophies()
 	end)
+
+	------------------------------------------------------------------ galaxies
+	local galaxies = Ui.new("Frame", {
+		Name = "Galaxies",
+		Size = UDim2.fromOffset(1000, 560),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 10,
+		Parent = gui,
+	}, { Ui.corner(16) })
+	Ui.stylePanel(galaxies, Color3.fromRGB(170, 110, 255))
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.fromOffset(0, 8),
+		Text = "🌌 GALAXIES",
+		TextSize = 44,
+		Font = Ui.Fonts.title,
+		TextColor3 = Color3.fromRGB(200, 160, 255),
+		ZIndex = 11,
+		Parent = galaxies,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -62, 0, 12),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		ZIndex = 11,
+		Parent = galaxies,
+	}, function()
+		galaxies.Visible = false
+		menu.Visible = true
+	end)
+	local galaxyRow = Ui.new("Frame", {
+		Size = UDim2.new(1, -40, 1, -90),
+		Position = UDim2.fromOffset(20, 76),
+		BackgroundTransparency = 1,
+		ZIndex = 11,
+		Parent = galaxies,
+	}, {
+		Ui.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local function renderGalaxies()
+		for _, child in galaxyRow:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		local owned = string.split(player:GetAttribute("OwnedGalaxies") or "MilkyWay", ",")
+		local current = player:GetAttribute("Galaxy") or "MilkyWay"
+		for order, def in Config.Galaxies do
+			local has = table.find(owned, def.id) ~= nil
+				or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
+			local selected = current == def.id
+			local card = Ui.new("Frame", {
+				Size = UDim2.fromOffset(180, 450),
+				BackgroundColor3 = C.panelLight,
+				LayoutOrder = order,
+				ZIndex = 11,
+				Parent = galaxyRow,
+			}, { Ui.corner(12) })
+			Ui.new("ImageLabel", {
+				Size = UDim2.new(1, -16, 0, 230),
+				Position = UDim2.fromOffset(8, 8),
+				Image = def.sky.Ft,
+				ScaleType = Enum.ScaleType.Crop,
+				BackgroundColor3 = Color3.new(0, 0, 0),
+				ZIndex = 12,
+				Parent = card,
+			}, { Ui.corner(10) })
+			Ui.label({
+				Size = UDim2.new(1, -10, 0, 60),
+				Position = UDim2.fromOffset(5, 246),
+				Text = def.name,
+				TextSize = 26,
+				TextWrapped = true,
+				ZIndex = 12,
+				Parent = card,
+			})
+			Ui.label({
+				Size = UDim2.new(1, -10, 0, 50),
+				Position = UDim2.fromOffset(5, 306),
+				Text = if def.pass then "◆ or 🛒 game pass" else "",
+				TextSize = 18,
+				TextColor3 = C.muted,
+				ZIndex = 12,
+				Parent = card,
+			})
+			Ui.button({
+				Name = "Galaxy" .. def.id,
+				Size = UDim2.new(1, -16, 0, 64),
+				Position = UDim2.new(0, 8, 1, -72),
+				BackgroundColor3 = if selected then C.good elseif has then C.accent else C.gold,
+				Text = if selected then "SELECTED" elseif has then "SELECT" else Format.credits(def.price),
+				TextSize = 24,
+				ZIndex = 12,
+				Parent = card,
+			}, function()
+				if selected then
+					return
+				end
+				local ok, message = Remotes.Request:InvokeServer("Galaxy", def.id)
+				UiController:Toast(message, if ok then C.good else C.danger)
+				task.wait(0.2)
+				renderGalaxies()
+			end)
+		end
+	end
+	local galaxyButton = Ui.button({
+		Name = "GalaxyButton",
+		Size = UDim2.fromOffset(200, 60),
+		Position = UDim2.new(1, -216, 0, 210),
+		Text = "🌌 GALAXY",
+		TextSize = 24,
+		BackgroundColor3 = Color3.fromRGB(140, 80, 230),
+		Parent = menu,
+	}, function()
+		menu.Visible = false
+		galaxies.Visible = true
+		renderGalaxies()
+	end)
+	local function refreshGalaxyButton()
+		galaxyButton.Text = "🌌 " .. Config.galaxy(player:GetAttribute("Galaxy")).name:upper()
+	end
+	player:GetAttributeChangedSignal("Galaxy"):Connect(refreshGalaxyButton)
+	refreshGalaxyButton()
 
 	------------------------------------------------------------------ music
 	local function music(id: string): Sound

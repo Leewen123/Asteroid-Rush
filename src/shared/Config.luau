@@ -205,6 +205,7 @@ Config.Monetization = {
 		{ key = "DoubleCredits", id = 0, name = "x2 Credits", desc = "Double credits from every run, forever" },
 		{ key = "VIP", id = 0, name = "VIP", desc = "+1 shield every run and a VIP tag" },
 		{ key = "GalaxyTrail", id = 0, name = "Galaxy Trail", desc = "Exclusive animated galaxy engine trail" },
+		{ key = "PlanetsGalaxy", id = 0, name = "Planets Galaxy", desc = "Unlocks the Planets galaxy right away" },
 	},
 	products = {
 		{ key = "Credits5k", id = 0, name = "5,000 Credits", credits = 5000 },
@@ -291,6 +292,68 @@ Config.Achievements = {
 	},
 	{ id = "Veteran", name = "Veteran", stat = "runs", target = 50, reward = 2000, desc = "Play 50 runs" },
 }
+
+-- Galaxies: the skybox of a run (chosen on the menu / launch pad). Unlock with credits (`price`),
+-- a Robux game pass (`pass` = key in Config.Monetization.passes), or either when both are set.
+-- price = 0 and no pass: free. Sky images come from free Creator Store skyboxes.
+local function sky(prefix: string, b: number, d: number, f: number, l: number, r: number, u: number)
+	return { Bk = prefix .. b, Dn = prefix .. d, Ft = prefix .. f, Lf = prefix .. l, Rt = prefix .. r, Up = prefix .. u }
+end
+Config.Galaxies = {
+	{
+		id = "MilkyWay",
+		name = "Milky Way",
+		price = 0,
+		fog = Color3.fromRGB(10, 10, 20),
+		sky = sky("rbxassetid://", 15146674442, 15146673704, 15146672849, 15146672013, 15146671172, 15146670489),
+	},
+	{
+		id = "DeepSpace",
+		name = "Deep Space",
+		price = 5000,
+		fog = Color3.fromRGB(5, 5, 12),
+		sky = sky("rbxassetid://", 2248709239, 2248709239, 2248709239, 2248709239, 2248709239, 2248709239),
+	},
+	{
+		id = "Nebula",
+		name = "Nebula",
+		price = 15000,
+		fog = Color3.fromRGB(25, 10, 35),
+		sky = sky("rbxassetid://", 4973732129, 4973732693, 4973736001, 4973737338, 4973739843, 4973740262),
+	},
+	{
+		id = "PurpleGalaxy",
+		name = "Purple Galaxy",
+		price = 30000,
+		fog = Color3.fromRGB(30, 10, 45),
+		sky = sky(
+			"rbxassetid://",
+			99468191699832,
+			121098906941255,
+			106290292308760,
+			102557334804626,
+			97361097874537,
+			138727520721658
+		),
+	},
+	{
+		id = "Planets",
+		name = "Planets",
+		price = 100000,
+		pass = "PlanetsGalaxy", -- also unlocked by this game pass
+		fog = Color3.fromRGB(10, 15, 30),
+		sky = sky("rbxassetid://", 5717867489, 5717867489, 5717867489, 5717867489, 5717867489, 5717867489),
+	},
+}
+
+function Config.galaxy(id: string?)
+	for _, galaxy in Config.Galaxies do
+		if galaxy.id == id then
+			return galaxy
+		end
+	end
+	return Config.Galaxies[1]
+end
 
 -- Sound effects (Creator Store ids)
 Config.Sounds = {

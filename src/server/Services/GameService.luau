@@ -297,6 +297,28 @@ function GameService:Start()
 			run.revived = true
 			data:Sync(player)
 			return true, "Revived!"
+		elseif action == "Galaxy" and typeof(arg) == "string" then
+			-- select an owned galaxy, or unlock it (credits, or free with its game pass)
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			local def = Config.galaxy(arg)
+			if def.id ~= arg then
+				return false, "Unknown galaxy."
+			end
+			local viaPass = def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true
+			if not profile.galaxies[arg] and not viaPass then
+				if def.price == nil then
+					return false, "This galaxy comes with a game pass (STORE)."
+				end
+				if profile.credits < def.price then
+					return false, `You need {Format.credits(def.price)}.`
+				end
+				profile.credits -= def.price
+			end
+			profile.galaxies[arg] = true
+			profile.galaxy = arg
+			data:Sync(player)
+			return true, `{def.name} selected!`
 		elseif action == "Trail" and typeof(arg) == "string" then
 			local data = self.services.DataService
 			local profile = data:Get(player)
