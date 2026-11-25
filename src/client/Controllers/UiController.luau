@@ -751,6 +751,10 @@ function UiController:Start()
 	})
 	local popupCount = 0
 	FlightController.Changed.Event:Connect(function(state)
+		if UiController.SetGuitar then
+			local finalStretch = state.race and state.race.toGo < 1200
+			UiController.SetGuitar((if finalStretch then 0.3 else 0) + (if state.boosting then 0.1 else 0))
+		end
 		local ordinal = { "1st", "2nd", "3rd" }
 		distanceLabel.Text = if state.race
 			then `{ordinal[state.race.place] or (state.race.place .. "th")} / {state.race.total}   ·   🏁 {Format.number(
@@ -1921,14 +1925,34 @@ function UiController:Start()
 		return sound
 	end
 	local menuMusic, runMusic = music("musicMenu"), music("musicRun")
+	-- the electric-guitar layer: silent at first, swells in the final stretch of a race and while
+	-- boosting (UiController's HUD handler sets guitarTarget)
+	local guitar = music("musicGuitar")
+	guitar.Volume = 0
+	local guitarTarget = 0
+	UiController.SetGuitar = function(target: number)
+		guitarTarget = target
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		guitar.Volume += (guitarTarget - guitar.Volume) * math.min(1, dt * 1.5)
+		-- the base track ducks a little under the guitars
+		if runMusic.IsPlaying then
+			runMusic.Volume = 0.35 - guitar.Volume * 0.4
+		end
+	end)
 	menuMusic:Play()
 	UiController.Music = function(running: boolean)
 		if running then
 			menuMusic:Pause()
 			runMusic.TimePosition = 0
 			runMusic:Play()
+			guitar.TimePosition = 0
+			guitar:Play()
+			guitarTarget = 0
 		else
 			runMusic:Stop()
+			guitar:Stop()
+			guitarTarget = 0
 			menuMusic.Volume = 0.35
 			menuMusic:Resume()
 		end

@@ -703,6 +703,10 @@ Config.Sounds = {
 	beep = "rbxassetid://9117060347", -- ProSoundEffects "NASA transmission beep" (countdown; GO = higher pitch)
 	crowdCheer = "rbxassetid://9112779173", -- ProSoundEffects huge crowd cheering loop
 	crowdGasp = "rbxassetid://88495424108255", -- crowd gasp (crash in front of the stands)
+	-- electric-guitar layer over the race music (APM "Leaving Everything Behind": dirty electric
+	-- guitars), faded in for the final stretch and while boosting
+	musicGuitar = "rbxassetid://9042138718",
+	voiceBlip = "rbxassetid://9117060347", -- gibberish voices: one blip per syllable, random pitch
 }
 
 -- The run happens far above the lobby, flying toward -Z

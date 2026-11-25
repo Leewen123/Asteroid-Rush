@@ -201,3 +201,14 @@
   - Click on the ship to place a part: it snaps to a 0.25-stud grid against the face you clicked, with a see-through preview following the mouse. R rotates, DELETE tool, UNDO, CLEAR, SAVE.
   - Up to 30 parts per ship. Saved per ship on the server (validated: known parts, on the grid, within 6 studs).
   - Built parts show everywhere the ship appears: hangar display, races, ghost ships, pre-race grid, podium.
+
+## 2026-11-26: Playtest round 5 (sections 5 and 6)
+- **5. Crowd reactions:** each grandstand has a jumbotron over the track (readable from the stands and the track). On a crash nearby it flashes "<NAME> CRASHED!" in red. Half the fans look up at the jumbotron, the others turn their heads toward where the crash happened (with the shocked faces and the lean-back).
+- **5. Holographic ads** (invented brands in `Shared/Ads`: Nova Cola, Zero-G Noodles, Hyperion Drives, Quasar Energy, Orbitz Bank, Pulse Visors): see-through glowing panels with scanlines above every grandstand and on the mothership's walls. Four of them are sponsor decals for ships (DECOR tab, 1,200 each, combinable).
+- **6. Audio:**
+  - The menu music is unchanged.
+  - An electric-guitar layer (APM rock track) runs under the race music and swells in the final 1.2 km and while boosting; the base track ducks a little.
+  - Crowd cheering loops in races and swells as you pass a grandstand (silent while it's shocked), a gasp on crashes near the stands, and a roar at the finish line and the podium.
+  - Gibberish voice for the presenter: one blip every two letters at a random pitch while the speech bubble types (no real speech).
+- **6. Thruster VFX:** every engine (main, Nova's side pods, built thrusters) has a white-hot core, a coloured plume and heat sparks; under boost the core lengthens, the plume grows, sparks fly and the engine light brightens.
+- **Found:** the "empty race camera" seen in earlier tests is Studio's MCP execute tool resetting the camera to Custom after test scripts, not a game bug (the run's per-frame camera guard stays as a safeguard).

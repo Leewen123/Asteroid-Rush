@@ -601,10 +601,29 @@ function HangarController:RaceIntro(data, seconds: number)
 	hint.Text = "SPACE: vote to skip the show"
 	hint.Parent = overlay
 
+	-- gibberish voice (no real speech): a blip every two letters at a random pitch, like Animal
+	-- Crossing; the presenter's pitch range is fixed so they keep "their" voice
+	local blip = Instance.new("Sound")
+	blip.SoundId = Config.Sounds.voiceBlip
+	blip.Volume = 0.35
+	blip.Parent = overlay
+	local spoken, lastText = 0, ""
 	local function say(text: string, t: number)
 		-- typewriter effect over the first 40% of the line's time
 		local count = math.floor(#text * math.clamp(t / 0.4, 0, 1))
 		speech.Text = string.sub(text, 1, count)
+		if text ~= lastText then
+			lastText, spoken = text, 0
+		end
+		if count >= spoken + 2 then
+			spoken = count
+			local letter = string.sub(text, count, count)
+			if letter:match("%a") then
+				blip.PlaybackSpeed = 1.6 + math.random() * 0.9
+				blip.TimePosition = 0
+				blip:Play()
+			end
+		end
 	end
 	local lines = {
 		`Welcome, space fans, to the {circuit.name}!`,

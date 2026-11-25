@@ -607,9 +607,58 @@ function FlightController.buildShip(def, parent: Instance): Model
 	trail.Speed = NumberRange.new(0)
 	trail.EmissionDirection = Enum.NormalId.Back
 	trail.Parent = engine
+	-- thruster flames: a short white-hot core and a longer coloured plume, plus heat sparks; the
+	-- run makes them flare while boosting (attribute "Boost" on the model, see FlightController)
+	local function thrusterFx(nozzle: BasePart, scale: number)
+		local core = Instance.new("ParticleEmitter")
+		core.Name = "ThrustCore"
+		core.Color = ColorSequence.new(Color3.new(1, 1, 1), def.glow)
+		core.LightEmission = 1
+		core.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 * scale), NumberSequenceKeypoint.new(1, 0) })
+		core.Transparency = NumberSequence.new(0, 0.6)
+		core.Lifetime = NumberRange.new(0.06, 0.1)
+		core.Rate = 160
+		core.Speed = NumberRange.new(12, 16)
+		core.EmissionDirection = Enum.NormalId.Back
+		core.LockedToPart = true
+		core.Parent = nozzle
+		local plume = Instance.new("ParticleEmitter")
+		plume.Name = "ThrustPlume"
+		plume.Color = ColorSequence.new(def.glow, def.glow:Lerp(Color3.fromRGB(255, 80, 40), 0.5))
+		plume.LightEmission = 0.8
+		plume.Size =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9 * scale), NumberSequenceKeypoint.new(1, 0.1) })
+		plume.Transparency = NumberSequence.new(0.3, 1)
+		plume.Lifetime = NumberRange.new(0.12, 0.2)
+		plume.Rate = 90
+		plume.Speed = NumberRange.new(10, 14)
+		plume.SpreadAngle = Vector2.new(6, 6)
+		plume.EmissionDirection = Enum.NormalId.Back
+		plume.LockedToPart = true
+		plume.Parent = nozzle
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "ThrustSparks"
+		sparks.Color = ColorSequence.new(Color3.fromRGB(255, 220, 140))
+		sparks.LightEmission = 1
+		sparks.Size = NumberSequence.new(0.12 * scale, 0)
+		sparks.Lifetime = NumberRange.new(0.2, 0.4)
+		sparks.Rate = 0
+		sparks.Speed = NumberRange.new(14, 24)
+		sparks.SpreadAngle = Vector2.new(20, 20)
+		sparks.EmissionDirection = Enum.NormalId.Back
+		sparks.Parent = nozzle
+	end
+	thrusterFx(engine, math.max(engine.Size.X, engine.Size.Y))
+	for _, side in { "EngineL", "EngineR" } do
+		local extra = model:FindFirstChild(side) :: BasePart?
+		if extra then
+			thrusterFx(extra, math.max(extra.Size.X, extra.Size.Y))
+		end
+	end
 	for _, nozzle in thrusters do
 		local jet = trail:Clone()
 		jet.Parent = nozzle
+		thrusterFx(nozzle, math.max(nozzle.Size.X, nozzle.Size.Y))
 	end
 	-- brand decals (holographic sponsors) on both sides of the hull
 	for id in decors do
@@ -703,8 +752,18 @@ function FlightController:Run(
 		crystal = sound("crystal", folder, 0.5),
 		powerup = sound("powerup", folder, 0.6),
 		boom = sound("boom", folder, 0.3), -- was 0.9: drowned the music (0.35)
+		crowd = sound("crowdCheer", folder, 0, true), -- swells as you fly past the grandstands
+		gasp = sound("crowdGasp", folder, 0.4),
+		roar = sound("crowdCheer", folder, 0.5), -- one-shot at the finish line / podium
 	}
 	sfx.engine:Play()
+	sfx.crowd:Play()
+	FlightController.CrowdEvent.Event:Connect(function(kind: string)
+		if kind == "gasp" and sfx.gasp.Parent then
+			sfx.gasp.TimePosition = 0
+			sfx.gasp:Play()
+		end
+	end)
 
 	-- Freeze the character in the lobby while flying
 	local character = player.Character
@@ -762,6 +821,7 @@ function FlightController:Run(
 	local rings = {}
 	local burstUntil = 0 -- speed burst after a ring
 	local boostAuraUntil = 0 -- golden aura while the ring burst makes you invulnerable
+	local lastBoosting = false
 	local holes = {}
 	local gates = {}
 	local giants = {} -- huge meteorites crossing the field, smashing the rocks in their way
@@ -1377,6 +1437,7 @@ function FlightController:Run(
 		table.insert(racerNames, r.name)
 	end
 	local function updateStations(now: number)
+		local loudest = 0
 		for i = #stationPlan, 1, -1 do
 			local plan = stationPlan[i]
 			if z > plan.z - 900 then
@@ -1439,6 +1500,7 @@ function FlightController:Run(
 				-- the crowd jumps, harder as you fly past; after a crash in front of them they freeze,
 				-- lean back from the track trembling, heads tilted back, wide-eyed with open mouths
 				local excite = math.clamp(1 - math.abs(st.z - z) / 400, 0.15, 1)
+				loudest = math.max(loudest, if shocked then 0 else excite)
 				for _, fan in st.fans do
 					local cf
 					if shocked then
@@ -1466,6 +1528,11 @@ function FlightController:Run(
 					end
 				end
 			end
+		end
+		-- crowd ambience: the cheering swells near the grandstands (quiet while they're shocked)
+		if sfx.crowd.Parent then
+			local target = if loudest > 0.16 then (loudest - 0.15) * 0.6 else 0
+			sfx.crowd.Volume += (target - sfx.crowd.Volume) * 0.1
 		end
 	end
 	-- a crash at distance crashZ: the stations close to it gasp for 3 seconds
@@ -2025,6 +2092,11 @@ function FlightController:Run(
 		end
 		local podium = nil
 		if #top > 0 then
+			if sfx.roar.Parent then
+				sfx.roar.Volume = 0.6
+				sfx.roar.TimePosition = 0
+				sfx.roar:Play()
+			end
 			podium = RaceShow.podium(folder, center, top, FlightController.buildShip, function(r)
 				return racerDefs[r.name] or def
 			end, 7)
@@ -2070,6 +2142,8 @@ function FlightController:Run(
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Popup:Fire("🏁 FINISH!", Color3.fromRGB(255, 220, 90))
+		sfx.roar.TimePosition = 0
+		sfx.roar:Play()
 		raceTime = os.clock() - started -- the moment we crossed (the fly-through below doesn't count)
 		local eye = camera.CFrame.Position
 		local t0 = os.clock()
@@ -2481,6 +2555,25 @@ function FlightController:Run(
 		local t = (speed - def.speed) / math.max(1, def.maxSpeed - def.speed)
 		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
 		sfx.engine.PlaybackSpeed = 0.8 + t * 0.5 + (if boosting then 0.2 else 0)
+		-- thruster flames flare while boosting
+		if boosting ~= lastBoosting then
+			lastBoosting = boosting
+			for _, emitter in ship:GetDescendants() do
+				if emitter:IsA("ParticleEmitter") then
+					if emitter.Name == "ThrustCore" then
+						emitter.Speed = if boosting then NumberRange.new(26, 34) else NumberRange.new(12, 16)
+					elseif emitter.Name == "ThrustPlume" then
+						emitter.Lifetime = if boosting then NumberRange.new(0.25, 0.4) else NumberRange.new(0.12, 0.2)
+						emitter.Rate = if boosting then 180 else 90
+					elseif emitter.Name == "ThrustSparks" then
+						emitter.Rate = if boosting then 60 else 0
+					end
+				elseif emitter:IsA("PointLight") then
+					emitter.Brightness = if boosting then 6 else 3
+					emitter.Range = if boosting then 20 else 12
+				end
+			end
+		end
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
 		-- the camera rolls with the ship
 		camera.CFrame = CFrame.lookAt(
