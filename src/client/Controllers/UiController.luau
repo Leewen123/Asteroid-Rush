@@ -870,8 +870,8 @@ function UiController:Start()
 	})
 	Ui.button({
 		Name = "Again",
-		Size = UDim2.fromOffset(260, 68),
-		Position = UDim2.new(0, 24, 1, -90),
+		Size = UDim2.fromOffset(300, 68),
+		Position = UDim2.new(0.5, -150, 1, -90),
 		Text = "▶ AGAIN",
 		BackgroundColor3 = C.good,
 		Parent = results,
@@ -879,11 +879,13 @@ function UiController:Start()
 		results.Visible = false
 		UiController.Play()
 	end)
+	-- close the results (X, like the other windows); the menu comes back when you're on the square
 	Ui.button({
-		Size = UDim2.fromOffset(260, 68),
-		Position = UDim2.new(1, -284, 1, -90),
-		Text = "MENU",
-		BackgroundColor3 = C.panelLight,
+		Name = "Close",
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -62, 0, 12),
+		Text = "X",
+		BackgroundColor3 = C.danger,
 		Parent = results,
 	}, function()
 		results.Visible = false
