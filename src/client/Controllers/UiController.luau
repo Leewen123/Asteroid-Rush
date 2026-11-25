@@ -1653,7 +1653,14 @@ function UiController:Start()
 		def.decor = player:GetAttribute("Decor")
 		def.trail = player:GetAttribute("Trail")
 		previewShip = FlightController.buildShip(def, preview)
-		previewName.Text = `{def.name} · {Config.paint(def.paint).name} · {Config.decor(def.decor).name}`
+		local decorNames = {}
+		for _, id in string.split(def.decor or "", ",") do
+			if id ~= "" and id ~= "None" then
+				table.insert(decorNames, Config.decor(id).name)
+			end
+		end
+		previewName.Text = `{def.name} · {Config.paint(def.paint).name}`
+			.. (if #decorNames > 0 then " · " .. table.concat(decorNames, " + ") else "")
 	end
 	local spin = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -1703,10 +1710,21 @@ function UiController:Start()
 			for order, def in items do
 				local has = def.price == 0 or table.find(owned, def.id) ~= nil
 				local on = equipped == def.id or (equipped == nil and order == 1)
+				if kind == "Decor" then
+					-- several decorations at once: each one toggles; "None" removes them all
+					local equippedList = string.split(equipped or "None", ",")
+					on = table.find(equippedList, def.id) ~= nil
+				end
 				local label = if kind == "Paint" then def.name else `{def.icon} {def.name}`
 				local button = Ui.button({
 					Name = kind .. def.id,
-					Text = `{label}\n{if on then "EQUIPPED" elseif has then "equip" else Format.credits(def.price)}`,
+					Text = `{label}\n{if on
+							and kind == "Decor"
+							and def.id ~= "None"
+						then "ON (remove)"
+						elseif on then "EQUIPPED"
+						elseif has then (if kind == "Decor" then "add" else "equip")
+						else Format.credits(def.price)}`,
 					TextSize = 18,
 					TextWrapped = true,
 					BackgroundColor3 = if on then C.good elseif has then C.panelLight else C.gold,
@@ -1714,8 +1732,8 @@ function UiController:Start()
 					ZIndex = 12,
 					Parent = if kind == "Paint" then paintGrid else decorGrid,
 				}, function()
-					if on then
-						return
+					if on and (kind == "Paint" or def.id == "None") then
+						return -- (decorations: clicking an equipped one removes it)
 					end
 					local ok, message = Remotes.Request:InvokeServer(kind, def.id)
 					UiController:Toast(message, if ok then C.good else C.danger)

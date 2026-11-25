@@ -540,8 +540,9 @@ Config.Race = {
 	},
 }
 
--- Customization (hangar 🎨): paint jobs recolour any ship (color = body, glow = engine/lights,
--- material = body finish); decorations add parts on top of the ship's own model.
+-- Customization (hangar): paint jobs recolour any ship (color = body, glow = engine/lights,
+-- finish = "gloss" (default for paints), "chrome", "gold" or "matte": smooth, clean surfaces with
+-- reflectance, no texture); decorations add parts on top of the ship's own model (several at once).
 Config.Paints = {
 	{ id = "Factory", name = "Factory", price = 0 }, -- the ship's own colours
 	{
@@ -585,7 +586,7 @@ Config.Paints = {
 		price = 12000,
 		color = Color3.fromRGB(215, 220, 230),
 		glow = Color3.fromRGB(255, 255, 255),
-		material = Enum.Material.Foil,
+		finish = "chrome",
 	},
 	{
 		id = "Gold",
@@ -593,8 +594,31 @@ Config.Paints = {
 		price = 25000,
 		color = Color3.fromRGB(255, 195, 40),
 		glow = Color3.fromRGB(255, 240, 160),
-		material = Enum.Material.Foil,
+		finish = "gold",
 	},
+	{
+		id = "Pearl",
+		name = "Pearl",
+		price = 8000,
+		color = Color3.fromRGB(245, 240, 235),
+		glow = Color3.fromRGB(255, 170, 220),
+		finish = "chrome",
+	},
+	{
+		id = "Carbon",
+		name = "Carbon",
+		price = 8000,
+		color = Color3.fromRGB(38, 40, 46),
+		glow = Color3.fromRGB(255, 70, 70),
+		finish = "matte",
+	},
+}
+-- surface finishes for paint jobs: clean and polished (reflectance), never textured
+Config.PaintFinishes = {
+	gloss = { material = Enum.Material.SmoothPlastic, reflectance = 0.12 },
+	chrome = { material = Enum.Material.SmoothPlastic, reflectance = 0.5 },
+	gold = { material = Enum.Material.SmoothPlastic, reflectance = 0.35 },
+	matte = { material = Enum.Material.SmoothPlastic, reflectance = 0 },
 }
 Config.Decors = {
 	{ id = "None", name = "None", icon = "✖", price = 0 },

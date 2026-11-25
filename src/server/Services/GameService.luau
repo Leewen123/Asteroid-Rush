@@ -356,8 +356,23 @@ function GameService:Start()
 			end
 			if action == "Paint" then
 				profile.paint = arg
+			elseif arg == "None" then
+				profile.decor = "None"
 			else
-				profile.decor = arg
+				-- decorations combine: toggle this one in the equipped list
+				local on = {}
+				for _, id in string.split(profile.decor or "", ",") do
+					if id ~= "" and id ~= "None" and id ~= arg and profile.decors[id] then
+						table.insert(on, id)
+					end
+				end
+				local wasOn = table.find(string.split(profile.decor or "", ","), arg) ~= nil
+				if not wasOn then
+					table.insert(on, arg)
+				end
+				profile.decor = if #on > 0 then table.concat(on, ",") else "None"
+				data:Sync(player)
+				return true, if wasOn then `{def.name} removed.` else `{def.name} added!`
 			end
 			data:Sync(player)
 			return true, `{def.name} equipped!`

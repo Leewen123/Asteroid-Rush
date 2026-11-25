@@ -29,7 +29,7 @@ local function default()
 		paints = { Factory = true },
 		decors = { None = true },
 		paint = "Factory",
-		decor = "None",
+		decor = "None", -- equipped decorations: comma list ("None" = none)
 		raceBests = {}, -- [circuitId] = best finish time (s)
 		galaxies = { MilkyWay = true },
 		galaxy = "MilkyWay",

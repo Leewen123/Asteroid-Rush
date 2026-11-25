@@ -424,20 +424,26 @@ function FlightController.buildShip(def, parent: Instance): Model
 		add("Fin", Vector3.new(0.2, 1.2, 1.4), CFrame.new(0, 0.9, 1.8), def.color)
 		engine = add("Engine", Vector3.new(1.2, 0.8, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
 	end
-	-- paint finish (chrome, gold...) on the body-coloured parts
-	if paint.material then
+	-- paint finish on the body-coloured parts: smooth and reflective (clean, not textured)
+	if paint.color then
+		local finish = Config.PaintFinishes[paint.finish or "gloss"]
 		for _, p in model:GetChildren() do
 			if p:IsA("BasePart") and p.Color == def.color then
-				p.Material = paint.material
+				p.Material = finish.material
+				p.Reflectance = finish.reflectance
 			end
 		end
 	end
 	-- decoration, laid out from the ship's own parts
-	local decor = def.decor or "None"
+	-- def.decor: one id or a comma list ("Stripes,Flames"); several decorations can be combined
+	local decors = {}
+	for _, id in string.split(def.decor or "", ",") do
+		decors[id] = true
+	end
 	local bs = body.Size
 	local top = bs.Y / 2
 	local darkTrim = Color3.fromRGB(30, 30, 38)
-	if decor == "Stripes" then
+	if decors.Stripes then
 		for _, sx in { -1, 1 } do
 			add(
 				"DecoStripe",
@@ -447,7 +453,8 @@ function FlightController.buildShip(def, parent: Instance): Model
 				Enum.Material.Neon
 			)
 		end
-	elseif decor == "Antennas" then
+	end
+	if decors.Antennas then
 		for _, sx in { -1, 1 } do
 			add("DecoAntenna", Vector3.new(0.08, 1.4, 0.08), CFrame.new(sx * 0.35, top + 0.7, bs.Z * 0.2), darkTrim)
 			add(
@@ -458,7 +465,8 @@ function FlightController.buildShip(def, parent: Instance): Model
 				Enum.Material.Neon
 			)
 		end
-	elseif decor == "Spoiler" then
+	end
+	if decors.Spoiler then
 		add(
 			"DecoSpoiler",
 			Vector3.new(bs.X * 2, 0.15, 0.9),
@@ -474,7 +482,8 @@ function FlightController.buildShip(def, parent: Instance): Model
 				darkTrim
 			)
 		end
-	elseif decor == "WingLights" then
+	end
+	if decors.WingLights then
 		-- red on the left wingtip, green on the right, like a real aircraft
 		for side, color in { WingL = Color3.fromRGB(255, 50, 50), WingR = Color3.fromRGB(60, 255, 90) } do
 			local wing = model:FindFirstChild(side) :: BasePart?
@@ -487,7 +496,8 @@ function FlightController.buildShip(def, parent: Instance): Model
 				glow.Parent = lamp
 			end
 		end
-	elseif decor == "Halo" then
+	end
+	if decors.Halo then
 		local cockpit = model:FindFirstChild("Cockpit") :: BasePart?
 		local center = if cockpit then (cockpit:GetAttribute("Offset") :: CFrame).Position else Vector3.zero
 		for i = 1, 12 do
@@ -528,7 +538,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 	trail.Speed = NumberRange.new(0)
 	trail.EmissionDirection = Enum.NormalId.Back
 	trail.Parent = engine
-	if decor == "Flames" then
+	if decors.Flames then
 		local flames = Instance.new("ParticleEmitter")
 		flames.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90), Color3.fromRGB(255, 60, 20))
 		flames.LightEmission = 1
