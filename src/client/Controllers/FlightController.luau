@@ -551,7 +551,7 @@ function FlightController:Run(
 		whoosh = sound("whoosh", folder, 0.6),
 		crystal = sound("crystal", folder, 0.5),
 		powerup = sound("powerup", folder, 0.6),
-		boom = sound("boom", folder, 0.9),
+		boom = sound("boom", folder, 0.3), -- was 0.9: drowned the music (0.35)
 	}
 	sfx.engine:Play()
 
