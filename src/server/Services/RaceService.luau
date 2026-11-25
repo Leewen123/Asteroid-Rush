@@ -40,6 +40,7 @@ type Race = {
 	startAt: number,
 	racers: { Racer },
 	over: boolean,
+	training: boolean, -- alone against bots: no trophies, no prize
 }
 
 local queues: { [string]: { players: { Player }, startsAt: number } } = {}
@@ -80,7 +81,7 @@ local function addBots(race: Race)
 	end
 end
 
-function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: string?)
+function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: string?, training: boolean?)
 	local circuit = Config.circuit(circuitId)
 	local race: Race = {
 		circuit = circuit,
@@ -88,6 +89,7 @@ function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: s
 		startAt = os.clock() + RACE.launchDelay,
 		racers = {},
 		over = false,
+		training = training == true,
 	}
 	for _, player in players do
 		table.insert(race.racers, {
@@ -114,6 +116,8 @@ function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: s
 			circuit = circuit.id,
 			galaxy = galaxy or player:GetAttribute("Galaxy"),
 			racers = list,
+			training = race.training,
+			startIn = RACE.launchDelay,
 		})
 	end
 end
@@ -164,15 +168,21 @@ function RaceService:_finishRace(race: Race)
 			local profile = data:Get(player)
 			local trophies = if r.state == "done" then (RACE.trophies[place] or 1) else RACE.eliminated
 			local credits = 0
+			if race.training then
+				trophies = 0
+			end
 			if r.state == "done" and place == 1 then
 				credits = race.circuit.credits * RACE.winCredits
 			elseif r.state == "done" and place <= 3 then
 				credits = math.floor(race.circuit.credits * RACE.winCredits / 2)
 			end
+			if race.training then
+				credits = 0
+			end
 			if profile then
 				profile.trophies += trophies
 				profile.credits += credits
-				if r.state == "done" and place == 1 then
+				if r.state == "done" and place == 1 and not race.training then
 					profile.life.wins = (profile.life.wins or 0) + 1
 				end
 				self.services.GameService:_achievements(player, profile)
@@ -185,6 +195,7 @@ function RaceService:_finishRace(race: Race)
 				trophies = trophies,
 				credits = credits,
 				circuit = race.circuit.name,
+				training = race.training,
 			})
 			raceOf[player] = nil
 		end
@@ -226,7 +237,7 @@ function RaceService:CircuitLength(player: Player): number?
 end
 
 function RaceService:Request(player: Player, action: string, arg: any): (boolean, any)
-	if action == "JoinRace" then
+	if action == "JoinRace" or action == "TrainRace" then
 		local circuit = Config.circuit(arg)
 		if circuit.id ~= arg then
 			return false, "Unknown circuit."
@@ -243,6 +254,11 @@ function RaceService:Request(player: Player, action: string, arg: any): (boolean
 			if i then
 				table.remove(queue.players, i)
 			end
+		end
+		if action == "TrainRace" then
+			-- training: straight away, just you and the bots
+			self:StartRace(circuit.id, { player }, nil, true)
+			return true, 0
 		end
 		local queue = queues[circuit.id]
 		if not queue or #queue.players == 0 then
@@ -301,7 +317,8 @@ function RaceService:Start()
 		local now = os.clock()
 		-- matchmaking: start queued races
 		for circuitId, queue in queues do
-			if #queue.players > 0 and os.time() >= queue.startsAt then
+			-- real players first: bots only fill the seats left when the wait is over
+			if #queue.players > 0 and (os.time() >= queue.startsAt or #queue.players >= RACE.racers) then
 				local players = queue.players
 				queues[circuitId] = nil
 				self:StartRace(circuitId, players)

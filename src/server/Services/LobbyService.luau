@@ -198,18 +198,19 @@ function LobbyService:_build(folder: Folder)
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(10, 1, 10)
 	spawn.Position = H.spawn
-	spawn.Color = NEON
-	spawn.Material = Enum.Material.Neon
-	spawn.Transparency = 0.5
+	spawn.Color = DARK
+	spawn.Material = Enum.Material.DiamondPlate
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = folder
-	-- "MENU" sign over the square (the menu only opens while you stand on it)
+	-- the menu square, a few steps in front of the spawn (the menu only opens while you stand on it)
+	local square = box("MenuSquare", Vector3.new(10, 1, 10), H.menuSquare, NEON, Enum.Material.Neon)
+	square.Transparency = 0.5
 	local sign = Instance.new("BillboardGui")
 	sign.Size = UDim2.fromOffset(200, 60)
 	sign.StudsOffset = Vector3.new(0, 7, 0)
 	sign.MaxDistance = 200
-	sign.Parent = spawn
+	sign.Parent = square
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1

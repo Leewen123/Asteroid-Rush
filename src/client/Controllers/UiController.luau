@@ -68,7 +68,7 @@ function UiController:Start()
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local onSquare = true
 		if root then
-			local d = root.Position - Config.Hangar.spawn
+			local d = root.Position - Config.Hangar.menuSquare
 			onSquare = math.abs(d.X) < 6 and math.abs(d.Z) < 6 and math.abs(d.Y) < 8
 		end
 		menuGate.Visible = onSquare
@@ -108,6 +108,24 @@ function UiController:Start()
 		Parent = menu,
 	}, function()
 		UiController.Play()
+	end)
+	-- training: race the bots right away (no trophies at stake)
+	Ui.button({
+		Name = "Train",
+		Size = UDim2.fromOffset(180, 60),
+		Position = UDim2.new(0.5, 176, 0.55, 12),
+		Text = "🤖 TRAIN",
+		TextSize = 26,
+		BackgroundColor3 = Color3.fromRGB(80, 120, 200),
+		Parent = menu,
+	}, function()
+		if FlightController:IsRunning() or HangarController:IsBusy() then
+			return
+		end
+		local ok, message = Remotes.Request:InvokeServer("TrainRace", UiController.Circuit())
+		if not ok then
+			UiController:Toast(tostring(message), C.danger)
+		end
 	end)
 	Ui.button({
 		Name = "HangarButton",
@@ -962,7 +980,11 @@ function UiController:Start()
 			selectedCircuit = data.circuit
 			UiController.Play({ circuit = data.circuit, seed = data.seed, galaxy = data.galaxy })
 		elseif kind == "Over" then
-			local lines = { `\n{data.circuit}: {if data.finished then "you finished" else "you were eliminated"}` }
+			local lines = {
+				`\n{data.circuit}{if data.training then " (training)" else ""}: {if data.finished
+					then "you finished"
+					else "you were eliminated"}`,
+			}
 			local ordinal = { "1st", "2nd", "3rd" }
 			for _, r in data.standings do
 				local mark = if r.place == data.place then "▶ " else ""
@@ -973,7 +995,11 @@ function UiController:Start()
 			end
 			table.insert(
 				lines,
-				`\n+{data.trophies} 🏆{if data.credits > 0 then "   ·   +" .. Format.credits(data.credits) else ""}`
+				if data.training
+					then "\nTraining: no trophies at stake. Press RACE for the real thing!"
+					else `\n+{data.trophies} 🏆{if data.credits > 0
+						then "   ·   +" .. Format.credits(data.credits)
+						else ""}`
 			)
 			resultText.Text = resultText.Text:gsub("\n\n⏳ Waiting for the other racers%.%.%.", "")
 				.. table.concat(lines, "\n")

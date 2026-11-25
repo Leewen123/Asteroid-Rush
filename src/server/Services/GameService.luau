@@ -294,7 +294,7 @@ function GameService:Start()
 		if action == "StartRun" then
 			self:BeginRun(player, arg)
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
-		elseif action == "JoinRace" or action == "LeaveRace" then
+		elseif action == "JoinRace" or action == "LeaveRace" or action == "TrainRace" then
 			return self.services.RaceService:Request(player, action, arg)
 		elseif action == "PadSettings" or action == "PadLaunch" then
 			return self.services.PadService:Request(player, action, arg)
