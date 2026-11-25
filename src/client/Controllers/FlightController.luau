@@ -422,114 +422,206 @@ function FlightController.buildShip(def, parent: Instance): Model
 		p:SetAttribute("Offset", offset)
 		return p
 	end
-	-- Each ship has its own silhouette (nose toward -Z)
-	local glass = Color3.fromRGB(60, 140, 220)
-	local dark = def.color:Lerp(Color3.new(0, 0, 0), 0.4)
+	-- Modern silhouettes (nose toward -Z): pointed two-wedge noses, swept delta wings, raked fins,
+	-- glass canopies, engine housings with glowing nozzles, neon accent lines and panel details.
+	-- Main colour = def.color (paint jobs recolour it), dark trim, accents = def.glow.
+	local function wedge(name, size, offset, color, material)
+		local p = Instance.new("WedgePart")
+		p.Name = name
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Size, p.Color = size, color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p:SetAttribute("Offset", offset)
+		p.Parent = model
+		return p
+	end
+	local glass = Color3.fromRGB(40, 90, 150)
+	local dark = def.color:Lerp(Color3.fromRGB(20, 22, 30), 0.75)
+	local accent = def.glow
 	local body, engine
+	-- a pointed nose: top wedge slopes down, bottom wedge slopes up, meeting at mid-height
+	local function nose(w: number, h: number, len: number, z: number)
+		wedge("Nose", Vector3.new(w, h / 2, len), CFrame.new(0, h / 4, z), def.color)
+		wedge("NoseLower", Vector3.new(w, h / 2, len), CFrame.new(0, -h / 4, z) * CFrame.Angles(0, 0, math.pi), dark)
+	end
+	-- a swept delta wing: root chord along the body, tip at the trailing edge
+	local function wing(
+		side: number,
+		span: number,
+		chord: number,
+		thick: number,
+		x: number,
+		y: number,
+		z: number,
+		name: string?
+	)
+		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, 0, if side > 0 then -math.pi / 2 else math.pi / 2)
+		local w = wedge(name or (if side > 0 then "WingR" else "WingL"), Vector3.new(thick, span, chord), cf, def.color)
+		w:SetAttribute("Tip", cf * CFrame.new(0, span / 2, chord / 2 - 0.2))
+		-- neon trailing-edge strip and a dark root fairing
+		add(
+			"WingStrip",
+			Vector3.new(span * 0.8, thick + 0.04, 0.12),
+			CFrame.new(x + side * span * 0.08, y, z + chord / 2 - 0.08),
+			accent,
+			Enum.Material.Neon
+		)
+		return w
+	end
+	-- a raked tail fin (vertical wedge, tall at the back)
+	local function fin(name: string, height: number, len: number, x: number, y: number, z: number, roll: number?)
+		wedge(name, Vector3.new(0.14, height, len), CFrame.new(x, y, z) * CFrame.Angles(0, 0, roll or 0), dark)
+		add(
+			name .. "Tip",
+			Vector3.new(0.16, 0.12, len * 0.35),
+			CFrame.new(x, y + height / 2 - 0.06, z + len * 0.32) * CFrame.Angles(0, 0, roll or 0),
+			accent,
+			Enum.Material.Neon
+		)
+	end
+	-- engine housing (cylinder along Z) with a glowing nozzle facing back; returns the nozzle
+	local function nacelle(name: string, d: number, len: number, x: number, y: number, z: number)
+		add(
+			name .. "Housing",
+			Vector3.new(len, d, d),
+			CFrame.new(x, y, z) * CFrame.Angles(0, math.pi / 2, 0),
+			dark,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
+		add(
+			name .. "Ring",
+			Vector3.new(0.12, d * 1.06, d * 1.06),
+			CFrame.new(x, y, z - len / 2 + 0.25) * CFrame.Angles(0, math.pi / 2, 0),
+			accent,
+			Enum.Material.Neon,
+			Enum.PartType.Cylinder
+		)
+		-- the nozzle stays an unrotated block so its Back face (flames) points backward
+		return add(
+			name,
+			Vector3.new(d * 0.7, d * 0.7, 0.1),
+			CFrame.new(x, y, z + len / 2 + 0.05),
+			accent,
+			Enum.Material.Neon
+		)
+	end
+	local function canopy(w: number, h: number, len: number, y: number, z: number)
+		local c = wedge("Cockpit", Vector3.new(w, h, len), CFrame.new(0, y, z), glass, Enum.Material.Glass)
+		c.Transparency = 0.15
+		c.Reflectance = 0.35
+		add("CanopyFrame", Vector3.new(w + 0.06, 0.08, 0.1), CFrame.new(0, y + h / 2 - 0.02, z + len / 2), dark)
+	end
+	local function details(bw: number, bh: number, bl: number)
+		-- side air intakes, a belly plate, panel lines and an accent stripe along the spine
+		for _, sx in { -1, 1 } do
+			add("Intake", Vector3.new(0.2, bh * 0.5, bl * 0.25), CFrame.new(sx * (bw / 2 + 0.08), 0, -bl * 0.12), dark)
+			add(
+				"IntakeGlow",
+				Vector3.new(0.06, bh * 0.3, 0.08),
+				CFrame.new(sx * (bw / 2 + 0.2), 0, -bl * 0.25),
+				accent,
+				Enum.Material.Neon
+			)
+			add("PanelLine", Vector3.new(0.02, bh * 0.95, 0.05), CFrame.new(sx * (bw / 2 + 0.01), 0, bl * 0.2), dark)
+		end
+		add("Belly", Vector3.new(bw * 0.8, 0.12, bl * 0.85), CFrame.new(0, -bh / 2 - 0.05, 0), dark)
+		add(
+			"Spine",
+			Vector3.new(0.1, 0.05, bl * 0.55),
+			CFrame.new(0, bh / 2 + 0.02, bl * 0.18),
+			accent,
+			Enum.Material.Neon
+		)
+	end
+
 	if silhouette == "Dart" then
-		-- long and slim, small swept wings
-		body = add("Body", Vector3.new(1.1, 0.8, 6), CFrame.new(), def.color, Enum.Material.Metal)
-		add("Nose", Vector3.new(0.7, 0.6, 2.6), CFrame.new(0, 0, -4.2), def.color, Enum.Material.Metal)
-		add("Cockpit", Vector3.new(0.8, 0.5, 1.8), CFrame.new(0, 0.55, -1.4), glass, Enum.Material.Glass)
-		add(
-			"WingL",
-			Vector3.new(2.4, 0.15, 1.6),
-			CFrame.new(-1.5, 0, 1.6) * CFrame.Angles(0, math.rad(-25), 0),
-			def.color
-		)
-		add(
-			"WingR",
-			Vector3.new(2.4, 0.15, 1.6),
-			CFrame.new(1.5, 0, 1.6) * CFrame.Angles(0, math.rad(25), 0),
-			def.color
-		)
-		add("Fin", Vector3.new(0.15, 1.1, 1.6), CFrame.new(0, 0.8, 2.4), dark)
-		engine = add("Engine", Vector3.new(0.8, 0.6, 0.4), CFrame.new(0, 0, 3.1), def.glow, Enum.Material.Neon)
+		-- interceptor: long needle hull, small swept wings, canards, single fin
+		body = add("Body", Vector3.new(1, 0.7, 5.6), CFrame.new(), def.color)
+		nose(1, 0.7, 2.8, -4.2)
+		canopy(0.75, 0.45, 1.8, 0.55, -1.2)
+		wing(-1, 2.6, 2.6, 0.12, -1.8, -0.05, 1.3)
+		wing(1, 2.6, 2.6, 0.12, 1.8, -0.05, 1.3)
+		wing(-1, 0.9, 0.8, 0.08, -0.95, 0.05, -2.4, "CanardL")
+		wing(1, 0.9, 0.8, 0.08, 0.95, 0.05, -2.4, "CanardR")
+		fin("Fin", 1.2, 1.7, 0, 0.9, 2.1)
+		engine = nacelle("Engine", 0.75, 1.6, 0, 0, 3.4)
+		details(1, 0.7, 5.6)
 	elseif silhouette == "Viper" then
-		-- forward-swept wings and twin fins
-		body = add("Body", Vector3.new(1.5, 0.9, 5), CFrame.new(), def.color, Enum.Material.Metal)
-		add("Nose", Vector3.new(0.9, 0.7, 2.2), CFrame.new(0, -0.05, -3.4), def.color, Enum.Material.Metal)
-		add("Cockpit", Vector3.new(1, 0.6, 1.6), CFrame.new(0, 0.55, -0.9), glass, Enum.Material.Glass)
-		add(
-			"WingL",
-			Vector3.new(3.4, 0.2, 1.8),
-			CFrame.new(-2.1, -0.1, 0.4) * CFrame.Angles(0, math.rad(20), 0),
-			def.color
-		)
-		add(
-			"WingR",
-			Vector3.new(3.4, 0.2, 1.8),
-			CFrame.new(2.1, -0.1, 0.4) * CFrame.Angles(0, math.rad(-20), 0),
-			def.color
-		)
-		add("Fin", Vector3.new(0.15, 1.2, 1.4), CFrame.new(-0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(15)), dark)
-		add("Fin2", Vector3.new(0.15, 1.2, 1.4), CFrame.new(0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(-15)), dark)
-		engine = add("Engine", Vector3.new(1.2, 0.7, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+		-- striker: wide hull, forward canards, swept main wings, twin canted fins, twin engines
+		body = add("Body", Vector3.new(1.5, 0.85, 5), CFrame.new(), def.color)
+		nose(1.5, 0.85, 2.4, -3.7)
+		canopy(1, 0.55, 1.7, 0.66, -0.9)
+		wing(-1, 3.2, 3, 0.16, -2.35, -0.1, 0.9)
+		wing(1, 3.2, 3, 0.16, 2.35, -0.1, 0.9)
+		wing(-1, 1.1, 1, 0.1, -1.3, 0.1, -2.2, "CanardL")
+		wing(1, 1.1, 1, 0.1, 1.3, 0.1, -2.2, "CanardR")
+		fin("Fin", 1.3, 1.6, -0.55, 1, 1.8, math.rad(15))
+		fin("Fin2", 1.3, 1.6, 0.55, 1, 1.8, math.rad(-15))
+		engine = nacelle("Engine", 0.7, 1.6, -0.42, -0.05, 3.2)
+		nacelle("Engine2", 0.7, 1.6, 0.42, -0.05, 3.2)
+		details(1.5, 0.85, 5)
 	elseif silhouette == "Phantom" then
-		-- flat stealth delta
-		body = add("Body", Vector3.new(1.8, 0.6, 5), CFrame.new(), def.color, Enum.Material.Metal)
-		add("Nose", Vector3.new(1.2, 0.4, 2.4), CFrame.new(0, 0, -3.6), def.color, Enum.Material.Metal)
-		add(
+		-- stealth flying wing: flat faceted hull, huge deltas reaching the nose, no fin, flat exhausts
+		body = add("Body", Vector3.new(1.9, 0.5, 5), CFrame.new(), def.color)
+		nose(1.9, 0.5, 2.6, -3.8)
+		local c = wedge(
 			"Cockpit",
-			Vector3.new(0.9, 0.35, 1.4),
-			CFrame.new(0, 0.45, -1.2),
+			Vector3.new(0.9, 0.35, 2),
+			CFrame.new(0, 0.42, -1.4),
 			Color3.fromRGB(120, 60, 200),
 			Enum.Material.Glass
 		)
-		add(
-			"WingL",
-			Vector3.new(3.8, 0.15, 3.6),
-			CFrame.new(-2.3, 0, 1) * CFrame.Angles(0, math.rad(-35), 0),
-			def.color
-		)
-		add("WingR", Vector3.new(3.8, 0.15, 3.6), CFrame.new(2.3, 0, 1) * CFrame.Angles(0, math.rad(35), 0), def.color)
-		add(
-			"StripeL",
-			Vector3.new(3, 0.17, 0.2),
-			CFrame.new(-2.3, 0, 2.2) * CFrame.Angles(0, math.rad(-35), 0),
-			def.glow,
-			Enum.Material.Neon
-		)
-		add(
-			"StripeR",
-			Vector3.new(3, 0.17, 0.2),
-			CFrame.new(2.3, 0, 2.2) * CFrame.Angles(0, math.rad(35), 0),
-			def.glow,
-			Enum.Material.Neon
-		)
-		engine = add("Engine", Vector3.new(1.4, 0.4, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+		c.Transparency, c.Reflectance = 0.15, 0.4
+		wing(-1, 4, 5.2, 0.14, -2.95, 0, 0.6)
+		wing(1, 4, 5.2, 0.14, 2.95, 0, 0.6)
+		engine = add("Engine", Vector3.new(1.5, 0.3, 0.1), CFrame.new(0, 0, 2.55), accent, Enum.Material.Neon)
+		add("ExhaustHood", Vector3.new(1.7, 0.42, 0.6), CFrame.new(0, 0, 2.25), dark)
+		details(1.9, 0.5, 5)
 	elseif silhouette == "Nova" then
-		-- heavy cruiser: wide body, side pods with twin engines
-		body = add("Body", Vector3.new(2, 1.2, 5.5), CFrame.new(), def.color, Enum.Material.Metal)
-		add("Nose", Vector3.new(1.4, 1, 2.2), CFrame.new(0, 0, -3.8), def.color, Enum.Material.Metal)
-		add("Cockpit", Vector3.new(1.2, 0.7, 1.8), CFrame.new(0, 0.8, -1), glass, Enum.Material.Glass)
-		add("WingL", Vector3.new(2.6, 0.25, 2.4), CFrame.new(-2.2, 0, 0.6), def.color)
-		add("WingR", Vector3.new(2.6, 0.25, 2.4), CFrame.new(2.2, 0, 0.6), def.color)
-		add("PodL", Vector3.new(1, 1, 4.2), CFrame.new(-3.4, 0, 0.8), dark, Enum.Material.Metal)
-		add("PodR", Vector3.new(1, 1, 4.2), CFrame.new(3.4, 0, 0.8), dark, Enum.Material.Metal)
-		add("Fin", Vector3.new(0.25, 1.4, 1.8), CFrame.new(0, 1.2, 2), dark)
-		engine = add("Engine", Vector3.new(1.4, 0.9, 0.4), CFrame.new(0, 0, 2.9), def.glow, Enum.Material.Neon)
-		add("EngineL", Vector3.new(0.8, 0.8, 0.3), CFrame.new(-3.4, 0, 3), def.glow, Enum.Material.Neon)
-		add("EngineR", Vector3.new(0.8, 0.8, 0.3), CFrame.new(3.4, 0, 3), def.glow, Enum.Material.Neon)
+		-- heavy cruiser: armoured hull, stub wings carrying big engine pods, tall fin, triple exhaust
+		body = add("Body", Vector3.new(2, 1.2, 5.6), CFrame.new(), def.color)
+		nose(2, 1.2, 2.4, -4)
+		canopy(1.2, 0.7, 1.8, 0.95, -1.1)
+		wing(-1, 2.2, 2.6, 0.24, -2.1, 0, 0.7)
+		wing(1, 2.2, 2.6, 0.24, 2.1, 0, 0.7)
+		add(
+			"PodL",
+			Vector3.new(4.4, 1.05, 1.05),
+			CFrame.new(-3.3, 0, 0.8) * CFrame.Angles(0, math.pi / 2, 0),
+			def.color,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
+		add(
+			"PodR",
+			Vector3.new(4.4, 1.05, 1.05),
+			CFrame.new(3.3, 0, 0.8) * CFrame.Angles(0, math.pi / 2, 0),
+			def.color,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder
+		)
+		nacelle("EngineL", 0.85, 0.8, -3.3, 0, 3.3)
+		nacelle("EngineR", 0.85, 0.8, 3.3, 0, 3.3)
+		fin("Fin", 1.6, 2, 0, 1.35, 2)
+		engine = nacelle("Engine", 0.95, 1.2, 0, 0, 3.4)
+		details(2, 1.2, 5.6)
 	else
-		-- Scout: the classic starter
-		body = add("Body", Vector3.new(1.6, 1, 5), CFrame.new(), def.color, Enum.Material.Metal)
-		add("Nose", Vector3.new(1, 0.8, 2), CFrame.new(0, 0, -3.2), def.color, Enum.Material.Metal)
-		add("Cockpit", Vector3.new(1, 0.6, 1.6), CFrame.new(0, 0.6, -0.8), glass, Enum.Material.Glass)
-		add(
-			"WingL",
-			Vector3.new(3.2, 0.2, 2.2),
-			CFrame.new(-2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(-8)),
-			def.color
-		)
-		add(
-			"WingR",
-			Vector3.new(3.2, 0.2, 2.2),
-			CFrame.new(2.2, -0.1, 0.8) * CFrame.Angles(0, 0, math.rad(8)),
-			def.color
-		)
-		add("Fin", Vector3.new(0.2, 1.2, 1.4), CFrame.new(0, 0.9, 1.8), def.color)
-		engine = add("Engine", Vector3.new(1.2, 0.8, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
+		-- Scout: the all-rounder: clean delta wings, single fin, one big engine
+		body = add("Body", Vector3.new(1.5, 0.9, 5), CFrame.new(), def.color)
+		nose(1.5, 0.9, 2.2, -3.6)
+		canopy(1, 0.6, 1.8, 0.75, -0.8)
+		wing(-1, 3, 3, 0.16, -2.25, -0.1, 0.9)
+		wing(1, 3, 3, 0.16, 2.25, -0.1, 0.9)
+		fin("Fin", 1.3, 1.8, 0, 1.05, 1.7)
+		engine = nacelle("Engine", 0.95, 1.4, 0, 0, 3.2)
+		details(1.5, 0.9, 5)
+	end
+	-- a glossy finish on the hull (paint jobs set their own finish below)
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") and p.Color == def.color then
+			p.Reflectance = 0.12
+		end
 	end
 	-- paint finish on the body-coloured parts: smooth and reflective (clean, not textured)
 	if paint.color then
@@ -593,10 +685,11 @@ function FlightController.buildShip(def, parent: Instance): Model
 	if decors.WingLights then
 		-- red on the left wingtip, green on the right, like a real aircraft
 		for side, color in { WingL = Color3.fromRGB(255, 50, 50), WingR = Color3.fromRGB(60, 255, 90) } do
-			local wing = model:FindFirstChild(side) :: BasePart?
-			if wing then
+			local wingPart = model:FindFirstChild(side) :: BasePart?
+			if wingPart then
 				local sx = if side == "WingL" then -1 else 1
-				local tip = (wing:GetAttribute("Offset") :: CFrame) * CFrame.new(sx * wing.Size.X / 2, 0, 0)
+				local tip = wingPart:GetAttribute("Tip")
+					or (wingPart:GetAttribute("Offset") :: CFrame) * CFrame.new(sx * wingPart.Size.X / 2, 0, 0)
 				local lamp = add("DecoLight", Vector3.new(0.4, 0.4, 0.4), tip, color, Enum.Material.Neon)
 				local glow = Instance.new("PointLight")
 				glow.Color, glow.Range, glow.Brightness = color, 6, 2
