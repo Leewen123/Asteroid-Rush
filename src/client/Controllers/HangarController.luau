@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 local FlightController = require(script.Parent.FlightController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -723,6 +724,65 @@ function HangarController:RaceIntro(data, seconds: number)
 	busy = false
 end
 
+-- Ship Shop showroom: every ship parked on a cradle in its slot, with a plate (name and price, or
+-- OWNED) and a prompt that opens the ship shop window. A repair robot works behind the counter.
+local showroom: Folder? = nil
+function HangarController:BuildShowroom()
+	if showroom then
+		showroom:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Showroom"
+	folder.Parent = hangarFolder()
+	showroom = folder
+	local owned = string.split(player:GetAttribute("OwnedShips") or "Scout", ",")
+	for i, def in Config.Ships do
+		local slot = H.showroom[i]
+		if not slot then
+			break
+		end
+		local shipDef = table.clone(def)
+		local model = FlightController.buildShip(shipDef, folder)
+		FlightController.placeShip(model, CFrame.new())
+		model:ScaleTo(1.6)
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide = true, false
+			end
+		end
+		local drop, width = underside(model)
+		local facing = if slot.Z < 104 then 0 else math.pi -- both rows face the aisle
+		local pos = slot + Vector3.new(0, drop + 3, 0)
+		model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, facing, 0))
+		cradle(folder, pos - Vector3.new(0, drop, 0), width)
+		local has = table.find(owned, def.id) ~= nil
+		local tag = Instance.new("BillboardGui")
+		tag.Size = UDim2.fromScale(10, 2.6)
+		tag.StudsOffset = Vector3.new(0, 5, 0)
+		tag.MaxDistance = 70
+		tag.Parent = model.PrimaryPart
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0.2
+		label.TextColor3 = if has then Color3.fromRGB(110, 230, 140) else Color3.fromRGB(255, 210, 90)
+		label.Text = `{def.name}\n{if has then "OWNED" else Format.credits(def.price)}`
+		label.Parent = tag
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = if has then "Select" else "Buy"
+		prompt.ObjectText = def.name
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("Opens", "Hangar")
+		prompt.Parent = model.PrimaryPart
+	end
+	local clerk = repairBot(Color3.fromRGB(255, 200, 60), folder)
+	clerk:PivotTo(CFrame.lookAt(H.shopCounter + Vector3.new(0, 0, 4), H.shopCounter + Vector3.new(0, 0, -10)))
+end
+
 function HangarController:IsBusy(): boolean
 	return busy
 end
@@ -734,6 +794,10 @@ function HangarController:Start()
 		end
 	end)
 	HangarController:ShowShip(player:GetAttribute("Ship") or "Scout")
+	HangarController:BuildShowroom()
+	player:GetAttributeChangedSignal("OwnedShips"):Connect(function()
+		HangarController:BuildShowroom()
+	end)
 	-- the parked ship turns slowly on its platform
 	local angle = 0
 	RunService.Heartbeat:Connect(function(dt)

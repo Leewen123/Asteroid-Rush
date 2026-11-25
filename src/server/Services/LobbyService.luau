@@ -47,7 +47,43 @@ function LobbyService:_build(folder: Folder)
 	box("Ceiling", Vector3.new(w, 2, d), Vector3.new(0, h + 1, 0), DARK, Enum.Material.Metal)
 	box("WallLeft", Vector3.new(2, h, d), Vector3.new(-w / 2 - 1, h / 2, 0), METAL, Enum.Material.Metal)
 	box("WallRight", Vector3.new(2, h, d), Vector3.new(w / 2 + 1, h / 2, 0), METAL, Enum.Material.Metal)
-	box("WallBack", Vector3.new(w, h, 2), Vector3.new(0, h / 2, d / 2 + 1), METAL, Enum.Material.Metal)
+	-- back wall with two doorways (Pilot Lounge on the left, Ship Shop on the right)
+	local dw, dh = H.doorWidth, H.doorHeight
+	local edges = { -w / 2, -H.doorX - dw / 2, -H.doorX + dw / 2, H.doorX - dw / 2, H.doorX + dw / 2, w / 2 }
+	for i = 1, #edges - 1, 2 do
+		local a, b = edges[i], edges[i + 1]
+		box(
+			"WallBack",
+			Vector3.new(b - a, h, 2),
+			Vector3.new((a + b) / 2, h / 2, d / 2 + 1),
+			METAL,
+			Enum.Material.Metal
+		)
+	end
+	for _, dx in { -H.doorX, H.doorX } do
+		box(
+			"Lintel",
+			Vector3.new(dw, h - dh, 2),
+			Vector3.new(dx, dh + (h - dh) / 2, d / 2 + 1),
+			METAL,
+			Enum.Material.Metal
+		)
+		box("DoorFrame", Vector3.new(dw + 1, 0.8, 2.4), Vector3.new(dx, dh + 0.4, d / 2 + 1), NEON, Enum.Material.Neon)
+	end
+	-- glass wall sealing off the launch deck: you can watch the ships but not walk onto the deck
+	local glass = box(
+		"DeckGlass",
+		Vector3.new(w, h, 0.6),
+		Vector3.new(0, h / 2, H.glassZ),
+		Color3.fromRGB(150, 210, 255),
+		Enum.Material.Glass
+	)
+	glass.Transparency = 0.8
+	box("GlassRail", Vector3.new(w, 1, 1.2), Vector3.new(0, 4, H.glassZ + 0.6), METAL, Enum.Material.Metal)
+	box("GlassSill", Vector3.new(w, 0.6, 1.4), Vector3.new(0, 0.3, H.glassZ), NEON, Enum.Material.Neon)
+	for x = -w / 2 + 20, w / 2 - 20, 20 do
+		box("GlassMullion", Vector3.new(0.8, h, 0.8), Vector3.new(x, h / 2, H.glassZ), METAL, Enum.Material.Metal)
+	end
 	-- front wall with the bay door opening
 	local side = (w - H.bayWidth) / 2
 	box(
@@ -138,9 +174,9 @@ function LobbyService:_build(folder: Folder)
 			{ Vector3.new(66, 3, -55), 6 },
 			{ Vector3.new(66, 3, -47), 6 },
 			{ Vector3.new(66, 9, -51), 6 },
-			{ Vector3.new(-70, 2.5, 58), 5 },
-			{ Vector3.new(-62, 2.5, 60), 5 },
-			{ Vector3.new(70, 4, 55), 8 },
+			{ Vector3.new(-70, 2.5, -58), 5 },
+			{ Vector3.new(-62, 2.5, -60), 5 },
+			{ Vector3.new(70, 4, 12), 8 },
 		}
 	do
 		box("Crate", Vector3.one * c[2], c[1], Color3.fromRGB(150, 110, 60), Enum.Material.WoodPlanks)
@@ -320,6 +356,278 @@ function LobbyService:_build(folder: Folder)
 	end
 end
 
+-- The two rooms behind the back wall. Lounge (x < 0): terminals for customize, upgrades,
+-- galaxies, store and trophies, couches and plants. Ship Shop (x > 0): the showroom floor (the
+-- client parks every ship there) and the shop counter. Terminals are ProximityPrompts whose
+-- "Opens" attribute names the menu window the client opens.
+function LobbyService:_buildRooms(folder: Folder)
+	local w, d = H.size.X, H.size.Z
+	local rd, rh = H.roomDepth, H.roomHeight
+	local z0, z1 = d / 2 + 2, d / 2 + 2 + rd
+	local zc = (z0 + z1) / 2
+	local function box(name, size, pos, color, material)
+		return part({
+			Name = name,
+			Size = size,
+			Position = pos,
+			Color = color or METAL,
+			Material = material or Enum.Material.Metal,
+			Parent = folder,
+		})
+	end
+	local function sign(p: BasePart, face: Enum.NormalId, text: string, color: Color3)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.CanvasSize = Vector2.new(600, 120)
+		gui.LightInfluence = 0
+		gui.Parent = p
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.Text = text
+		label.Parent = gui
+	end
+	-- shell: floor, ceiling, walls, divider
+	box(
+		"RoomFloor",
+		Vector3.new(w, 2, rd),
+		Vector3.new(0, -1, zc),
+		Color3.fromRGB(45, 50, 65),
+		Enum.Material.DiamondPlate
+	)
+	box("RoomCeiling", Vector3.new(w, 2, rd), Vector3.new(0, rh + 1, zc), DARK)
+	box("RoomBack", Vector3.new(w, rh, 2), Vector3.new(0, rh / 2, z1 + 1))
+	box("RoomLeft", Vector3.new(2, rh, rd), Vector3.new(-w / 2 - 1, rh / 2, zc))
+	box("RoomRight", Vector3.new(2, rh, rd), Vector3.new(w / 2 + 1, rh / 2, zc))
+	box("RoomDivider", Vector3.new(2, rh, rd), Vector3.new(0, rh / 2, zc))
+	for _, x in { -w / 2 + 0.2, -1.2, 1.2, w / 2 - 0.2 } do
+		box("RoomStrip", Vector3.new(0.4, 0.5, rd), Vector3.new(x, 5, zc), NEON, Enum.Material.Neon)
+	end
+	for x = -60, 60, 40 do
+		for z = z0 + 12, z1 - 8, 18 do
+			local panel = box(
+				"RoomLight",
+				Vector3.new(14, 0.4, 5),
+				Vector3.new(x, rh - 0.2, z),
+				Color3.fromRGB(235, 240, 255),
+				Enum.Material.Neon
+			)
+			local light = Instance.new("PointLight")
+			light.Range, light.Brightness = 40, 1.2
+			light.Parent = panel
+		end
+	end
+	-- room names over the doorways (concourse side) and on the far walls
+	local gold = Color3.fromRGB(255, 200, 60)
+	local lounge = box(
+		"LoungeSign",
+		Vector3.new(22, 4, 0.6),
+		Vector3.new(-H.doorX, H.doorHeight + 4, d / 2 - 0.4),
+		Color3.fromRGB(10, 12, 25)
+	)
+	sign(lounge, Enum.NormalId.Front, "PILOT LOUNGE", Color3.fromRGB(150, 230, 255))
+	local shop = box(
+		"ShopSign",
+		Vector3.new(22, 4, 0.6),
+		Vector3.new(H.doorX, H.doorHeight + 4, d / 2 - 0.4),
+		Color3.fromRGB(10, 12, 25)
+	)
+	sign(shop, Enum.NormalId.Front, "SHIP SHOP", gold)
+	local shopWall =
+		box("ShopWallSign", Vector3.new(40, 7, 0.6), Vector3.new(40, rh - 7, z1 - 0.3), Color3.fromRGB(10, 12, 25))
+	sign(shopWall, Enum.NormalId.Front, "SHIP SHOP", gold)
+
+	-- a terminal: pedestal + tilted screen with its name, and the prompt
+	local function terminal(name: string, opens: string, pos: Vector3, facing: Vector3, color: Color3)
+		local base = CFrame.lookAt(pos, Vector3.new(facing.X, pos.Y, facing.Z))
+		local pedestal = box("Terminal", Vector3.new(2.4, 3.6, 1.6), Vector3.zero, DARK)
+		pedestal.CFrame = base * CFrame.new(0, 1.8, 0)
+		local screen = box(
+			"TerminalScreen",
+			Vector3.new(4.6, 2.8, 0.4),
+			Vector3.zero,
+			Color3.fromRGB(10, 12, 25),
+			Enum.Material.SmoothPlastic
+		)
+		screen.CFrame = base * CFrame.new(0, 4.4, -0.3) * CFrame.Angles(math.rad(-20), 0, 0)
+		local trim = box("TerminalTrim", Vector3.new(4.8, 0.2, 0.5), Vector3.zero, color, Enum.Material.Neon)
+		trim.CFrame = screen.CFrame * CFrame.new(0, -1.5, 0)
+		sign(screen, Enum.NormalId.Front, name, color)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Open"
+		prompt.ObjectText = name
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt:SetAttribute("Opens", opens)
+		prompt.Parent = screen
+		return base
+	end
+
+	------------------------------------------------------------- Pilot Lounge (x < 0)
+	local mid = Vector3.new(-40, 0, zc)
+	-- paint booth: three glass walls with spray nozzles, the Customize terminal in front
+	local booth = Vector3.new(-66, 0, z0 + 16)
+	for _, dz in { -8, 8 } do
+		local wall = box(
+			"BoothWall",
+			Vector3.new(16, 12, 0.5),
+			booth + Vector3.new(0, 6, dz),
+			Color3.fromRGB(200, 230, 255),
+			Enum.Material.Glass
+		)
+		wall.Transparency = 0.6
+	end
+	box("BoothRoof", Vector3.new(16, 0.6, 16.5), booth + Vector3.new(0, 12, 0), DARK)
+	for _, dz in { -6, 0, 6 } do
+		box(
+			"Nozzle",
+			Vector3.new(1, 1, 1),
+			booth + Vector3.new(-6, 11, dz),
+			Color3.fromRGB(255, 120, 200),
+			Enum.Material.Neon
+		)
+	end
+	box(
+		"BoothFloor",
+		Vector3.new(16, 0.2, 16),
+		booth + Vector3.new(0, 0.1, 0),
+		Color3.fromRGB(230, 90, 170),
+		Enum.Material.SmoothPlastic
+	)
+	terminal("CUSTOMIZE", "Customize", booth + Vector3.new(10, 0, 0), mid, Color3.fromRGB(255, 120, 200))
+	-- upgrades workbench with tools
+	local bench = Vector3.new(-66, 0, z1 - 12)
+	box(
+		"Workbench",
+		Vector3.new(6, 3.4, 14),
+		bench + Vector3.new(0, 1.7, 0),
+		Color3.fromRGB(110, 80, 50),
+		Enum.Material.WoodPlanks
+	)
+	box("Vice", Vector3.new(1.4, 1.2, 2), bench + Vector3.new(0, 4, -4), METAL)
+	box("Toolbox", Vector3.new(2, 1.4, 3), bench + Vector3.new(0, 4.1, 3), Color3.fromRGB(200, 40, 40))
+	box(
+		"Pegboard",
+		Vector3.new(0.4, 8, 14),
+		bench + Vector3.new(-3.4, 8, 0),
+		Color3.fromRGB(150, 120, 80),
+		Enum.Material.WoodPlanks
+	)
+	terminal("UPGRADES", "Upgrades", bench + Vector3.new(8, 0, 0), mid, Color3.fromRGB(255, 200, 60))
+	-- galaxy map: a big screen on the back wall showing the Milky Way
+	local map = box(
+		"GalaxyMap",
+		Vector3.new(30, 14, 0.6),
+		Vector3.new(-40, 10, z1 - 0.3),
+		Color3.fromRGB(5, 5, 12),
+		Enum.Material.SmoothPlastic
+	)
+	local mapGui = Instance.new("SurfaceGui")
+	mapGui.Face = Enum.NormalId.Front
+	mapGui.LightInfluence = 0
+	mapGui.Parent = map
+	local image = Instance.new("ImageLabel")
+	image.Size = UDim2.fromScale(1, 1)
+	image.BackgroundTransparency = 1
+	image.ScaleType = Enum.ScaleType.Crop
+	image.Image = Config.galaxy("MilkyWay").sky.Ft
+	image.Parent = mapGui
+	box(
+		"GalaxyMapFrame",
+		Vector3.new(31, 0.6, 0.8),
+		Vector3.new(-40, 17.2, z1 - 0.4),
+		Color3.fromRGB(170, 110, 255),
+		Enum.Material.Neon
+	)
+	box(
+		"GalaxyMapFrame",
+		Vector3.new(31, 0.6, 0.8),
+		Vector3.new(-40, 2.8, z1 - 0.4),
+		Color3.fromRGB(170, 110, 255),
+		Enum.Material.Neon
+	)
+	terminal("GALAXIES", "Galaxies", Vector3.new(-40, 0, z1 - 8), mid, Color3.fromRGB(170, 110, 255))
+	-- store: a vending machine
+	local vend = Vector3.new(-10, 0, z1 - 6)
+	box("Vending", Vector3.new(6, 9, 4), vend + Vector3.new(0, 4.5, 0), Color3.fromRGB(60, 160, 90))
+	box(
+		"VendingGlass",
+		Vector3.new(4, 5, 0.3),
+		vend + Vector3.new(-0.5, 5.5, -2.1),
+		Color3.fromRGB(200, 240, 255),
+		Enum.Material.Glass
+	).Transparency =
+		0.4
+	terminal("STORE", "Store", vend + Vector3.new(0, 0, -6), mid, Color3.fromRGB(90, 220, 130))
+	-- trophy case: shelves with gold cups
+	local case = Vector3.new(-10, 0, z0 + 14)
+	box(
+		"TrophyCase",
+		Vector3.new(4, 10, 12),
+		case + Vector3.new(0, 5, 0),
+		Color3.fromRGB(70, 50, 35),
+		Enum.Material.WoodPlanks
+	)
+	for _, y in { 3.5, 6.5, 9 } do
+		for _, dz in { -3.5, 0, 3.5 } do
+			local cup =
+				box("Cup", Vector3.new(1.2, 1.6, 1.2), case + Vector3.new(-2.4, y, dz), gold, Enum.Material.Foil)
+			cup.Shape = Enum.PartType.Cylinder
+			cup.CFrame = CFrame.new(case + Vector3.new(-2.4, y, dz)) * CFrame.Angles(0, 0, math.rad(90))
+		end
+	end
+	terminal("TROPHIES", "Trophies", case + Vector3.new(-8, 0, 0), mid, gold)
+	-- lounge corner: couches around a table, plants
+	for _, c in { { -40, -8, 0 }, { -40, 8, 180 } } do
+		local couch = CFrame.new(-40, 0, zc + c[2]) * CFrame.Angles(0, math.rad(c[3]), 0)
+		local seat =
+			box("Couch", Vector3.new(14, 2, 4), Vector3.zero, Color3.fromRGB(60, 80, 160), Enum.Material.Fabric)
+		seat.CFrame = couch * CFrame.new(0, 1, 0)
+		local back =
+			box("CouchBack", Vector3.new(14, 3.5, 1.2), Vector3.zero, Color3.fromRGB(50, 65, 140), Enum.Material.Fabric)
+		back.CFrame = couch * CFrame.new(0, 2.5, -2.2)
+	end
+	box("Table", Vector3.new(8, 1.8, 5), Vector3.new(-40, 0.9, zc), Color3.fromRGB(30, 30, 38))
+	for _, p in { Vector3.new(-76, 0, z0 + 4), Vector3.new(-4, 0, z0 + 4), Vector3.new(-76, 0, z1 - 4) } do
+		box(
+			"Pot",
+			Vector3.new(2.4, 2.4, 2.4),
+			p + Vector3.new(0, 1.2, 0),
+			Color3.fromRGB(150, 90, 60),
+			Enum.Material.Slate
+		)
+		local leaves = box(
+			"Plant",
+			Vector3.new(4, 4, 4),
+			p + Vector3.new(0, 4.4, 0),
+			Color3.fromRGB(60, 160, 70),
+			Enum.Material.Grass
+		)
+		leaves.Shape = Enum.PartType.Ball
+	end
+
+	------------------------------------------------------------- Ship Shop (x > 0)
+	-- showroom floor: a neon outline under each parking slot (the client parks the ships)
+	for _, slot in H.showroom do
+		local plate =
+			box("ShowroomPlate", Vector3.new(15, 0.2, 15), slot + Vector3.new(0, 0.1, 0), Color3.fromRGB(30, 34, 48))
+		plate.Material = Enum.Material.DiamondPlate
+		box("ShowroomTrim", Vector3.new(15.4, 0.15, 0.4), slot + Vector3.new(0, 0.15, -7.5), gold, Enum.Material.Neon)
+		box("ShowroomTrim", Vector3.new(15.4, 0.15, 0.4), slot + Vector3.new(0, 0.15, 7.5), gold, Enum.Material.Neon)
+	end
+	-- the shop counter with its terminal
+	local counter = H.shopCounter
+	box("Counter", Vector3.new(24, 3.6, 4), counter + Vector3.new(0, 1.8, 0), Color3.fromRGB(35, 38, 52))
+	box("CounterTop", Vector3.new(24.4, 0.4, 4.4), counter + Vector3.new(0, 3.8, 0), gold, Enum.Material.Neon)
+	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-8, 0, -5), counter + Vector3.new(-8, 0, -30), gold)
+	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(8, 0, -5), counter + Vector3.new(8, 0, -30), gold)
+end
+
 function LobbyService:Init(services)
 	self.services = services
 end
@@ -335,6 +643,7 @@ function LobbyService:Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Lobby"
 	self:_build(folder)
+	self:_buildRooms(folder)
 	folder.Parent = workspace
 
 	-- Sky seen through the bay door: the free Milky Way galaxy (skyboxes need daytime lighting:

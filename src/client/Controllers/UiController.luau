@@ -28,6 +28,8 @@ function UiController:Start()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 	Ui.autoScale(gui)
+	-- window openers, shared by the menu buttons and the lobby terminals (ProximityPrompts)
+	UiController.Openers = {}
 
 	------------------------------------------------------------------ menu
 	-- The menu only shows while you stand on the glowing square (the spawn): walk off it to look
@@ -1255,10 +1257,13 @@ function UiController:Start()
 		BackgroundColor3 = C.good,
 		Parent = menu,
 	}, function()
+		UiController.Openers.Store()
+	end)
+	UiController.Openers.Store = function()
 		menu.Visible = false
 		store.Visible = true
 		renderStore()
-	end)
+	end
 
 	------------------------------------------------------------------ achievements
 	local trophies = Ui.new("Frame", {
@@ -1365,10 +1370,13 @@ function UiController:Start()
 		BackgroundColor3 = C.gold,
 		Parent = menu,
 	}, function()
+		UiController.Openers.Trophies()
+	end)
+	UiController.Openers.Trophies = function()
 		menu.Visible = false
 		trophies.Visible = true
 		renderTrophies()
-	end)
+	end
 
 	------------------------------------------------------------------ galaxies
 	local galaxies = Ui.new("Frame", {
@@ -1492,10 +1500,13 @@ function UiController:Start()
 		BackgroundColor3 = Color3.fromRGB(140, 80, 230),
 		Parent = menu,
 	}, function()
+		UiController.Openers.Galaxies()
+	end)
+	UiController.Openers.Galaxies = function()
 		menu.Visible = false
 		galaxies.Visible = true
 		renderGalaxies()
-	end)
+	end
 	local function refreshGalaxyButton()
 		galaxyButton.Text = "🌌 " .. Config.galaxy(player:GetAttribute("Galaxy")).name:upper()
 	end
@@ -1666,9 +1677,27 @@ function UiController:Start()
 		BackgroundColor3 = Color3.fromRGB(230, 90, 170),
 		Parent = menu,
 	}, function()
+		UiController.Openers.Customize()
+	end)
+	UiController.Openers.Customize = function()
 		menu.Visible = false
 		custom.Visible = true
 		renderCustom()
+	end
+
+	UiController.Openers.Hangar = function()
+		UiController.OpenHangar()
+	end
+	UiController.Openers.Upgrades = function()
+		UiController.OpenUpgrades()
+	end
+	-- lobby terminals: a ProximityPrompt with an "Opens" attribute opens that window
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		local opens = prompt:GetAttribute("Opens")
+		local open = opens and UiController.Openers[opens]
+		if open and not FlightController:IsRunning() and not HangarController:IsBusy() then
+			open()
+		end
 	end)
 
 	------------------------------------------------------------------ music

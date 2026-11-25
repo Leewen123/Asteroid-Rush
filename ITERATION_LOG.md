@@ -168,3 +168,11 @@
 - **New race launch (replaces the solo rail launch in races):** at GO, every racer lifts off its cradle and the pack blasts out of the bay together (slightly staggered, squeezing through the door), the camera chasing your ship among them.
 - **Skip vote:** SPACE during the pre-race show votes to skip and shows "Skip votes: x/y". When more than half of the real players in the race voted, the server moves the start forward for everyone (3 s countdown + launch) and every client's show cuts to the countdown, so racers still launch together. Solo = 1/1 skips.
 - **Tested:** cradles on the display and the grid, gate, a 1/1 vote skipping to the countdown, group launch, and a crash in front of the start grandstand (shock bubbles seen 1.6 s after the start).
+
+## 2026-11-26: Logical lobby
+- A floor-to-ceiling glass wall (with mullions, rail and a neon sill) right behind the RACE gate seals off the launch deck: you watch the bay, the parked ship and the race grid through it but can't walk past the gate (tested: stopped at z = 27.7).
+- Squad pads moved onto the concourse (two on each side of the gate). Crates and the crew door moved to the deck side.
+- Two doorways in the back wall, with signs over them:
+  - **Ship Shop:** a showroom with every ship parked on a cradle (name and price or OWNED; prompt "Buy"/"Select" opens the shop), a counter with two terminals and a robot clerk.
+  - **Pilot Lounge:** terminals (E) for CUSTOMIZE in a glass paint booth, UPGRADES at a workbench, GALAXIES under a big galaxy-map screen, STORE at a vending machine and TROPHIES at a trophy case, plus couches, a table and plants.
+- The terminals open the same windows as the menu buttons (`UiController.Openers`, ProximityPrompts with an `Opens` attribute).
