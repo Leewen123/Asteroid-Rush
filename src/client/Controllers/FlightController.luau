@@ -131,6 +131,18 @@ local function drawFace(head: BasePart): (Frame, Frame)
 	return calm, shocked
 end
 
+-- A cloth chain hanging from a hinge: each segment swings (around the vertical axis) a little
+-- more than the one before, so the flag ripples. flag = { hinge, segments = { {part, len} } }
+local function rippleFlag(flag, base: CFrame, now: number, phase: number)
+	local cf = base * flag.hinge
+	for k, seg in flag.segments do
+		local swing = math.sin(now * 6 + phase - k * 0.9) * 0.18 * k
+		cf = cf * CFrame.Angles(0, swing, 0)
+		seg.part.CFrame = cf * CFrame.new(0, 0, seg.len / 2)
+		cf = cf * CFrame.new(0, 0, seg.len)
+	end
+end
+
 local function buildStation(
 	title: string,
 	seed: number,
@@ -144,7 +156,7 @@ local function buildStation(
 		calm: Frame,
 		shocked: Frame,
 	}
-}, TextLabel, BasePart)
+}, TextLabel, BasePart, { any })
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
 	model.Name = "Station"
@@ -245,12 +257,8 @@ local function buildStation(
 			local poleOffset = CFrame.new(0.4, 3.6, 1.4)
 			local flagOffset = CFrame.new(0.4, 5.2, 3.2)
 			local pole = box(Vector3.new(0.2, 5, 0.2), fan.base * poleOffset, Color3.fromRGB(200, 200, 210))
-			local cloth = box(
-				Vector3.new(0.15, 2, 3.4),
-				fan.base * flagOffset,
-				CROWD[rng:NextInteger(1, #CROWD)],
-				Enum.Material.Fabric
-			)
+			local clothColor = CROWD[rng:NextInteger(1, #CROWD)]
+			local cloth = box(Vector3.new(0.15, 2, 3.4), fan.base * flagOffset, clothColor, Enum.Material.Fabric)
 			for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
 				local flagGui = Instance.new("SurfaceGui")
 				flagGui.Face = face
@@ -266,7 +274,17 @@ local function buildStation(
 				nameLabel.Text = (string.gsub(name, "🤖 ", ""))
 				nameLabel.Parent = flagGui
 			end
-			fan.extra = { { part = pole, offset = poleOffset }, { part = cloth, offset = flagOffset } }
+			fan.extra = { { part = pole, offset = poleOffset } }
+			-- the cloth hangs from the top of the pole and ripples: the name panel then two tail strips,
+			-- each swinging a little more than the one before
+			local tails = {}
+			for k = 1, 2 do
+				tails[k] = box(Vector3.new(0.12, 2 - k * 0.3, 1), CFrame.new(), clothColor, Enum.Material.Fabric)
+			end
+			fan.flag = {
+				hinge = CFrame.new(0.4, 5.2, 1.5),
+				segments = { { part = cloth, len = 3.4 }, { part = tails[1], len = 1 }, { part = tails[2], len = 1 } },
+			}
 		end
 	end
 	-- flags and spotlights along the front rail
@@ -316,8 +334,45 @@ local function buildStation(
 		local brand = Ads.Brands[(seed + i) % #Ads.Brands + 1]
 		Ads.panel(model, CFrame.new(-4, 34, dz) * CFrame.Angles(0, -math.pi / 2, 0), Vector2.new(30, 12), brand)
 	end
+	-- big flags floating above the stands in zero gravity (racers' names), bobbing and rippling
+	local floaters = {}
+	for i, dz in { -54, -18, 18, 54 } do
+		local color = CROWD[rng:NextInteger(1, #CROWD)]
+		local flagName = if names and #names > 0 then names[(seed + i) % #names + 1] else "GO GO GO"
+		local segments = {}
+		for k = 1, 4 do
+			local seg = box(Vector3.new(0.3, 9 - k * 0.6, 4.5), CFrame.new(), color, Enum.Material.Fabric)
+			if k == 1 then
+				seg.Size = Vector3.new(0.3, 9, 10.5)
+				for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
+					local g = Instance.new("SurfaceGui")
+					g.Face = face
+					g.CanvasSize = Vector2.new(280, 240)
+					g.Parent = seg
+					local l = Instance.new("TextLabel")
+					l.Size = UDim2.fromScale(1, 1)
+					l.BackgroundTransparency = 1
+					l.Font = Enum.Font.LuckiestGuy
+					l.TextScaled = true
+					l.TextColor3 = Color3.new(1, 1, 1)
+					l.TextStrokeTransparency = 0.2
+					l.Text = (string.gsub(flagName, "🤖 ", ""))
+					l.Parent = g
+				end
+			end
+			segments[k] = { part = seg, len = seg.Size.Z }
+		end
+		local glow = box(Vector3.new(1.4, 1.4, 1.4), CFrame.new(), Color3.fromRGB(120, 230, 255), Enum.Material.Neon)
+		glow.Shape = Enum.PartType.Ball
+		table.insert(floaters, {
+			base = CFrame.new(4, 44 + (i % 2) * 5, dz) * CFrame.Angles(0, math.pi / 2, 0),
+			flag = { hinge = CFrame.new(), segments = segments },
+			glow = glow,
+			phase = rng:NextNumber(0, 6.28),
+		})
+	end
 	model.WorldPivot = CFrame.new()
-	return model, fans, jumboText, jumbo
+	return model, fans, jumboText, jumbo, floaters
 end
 
 -- One spectator for other scenes (the hangar's catwalk crowd): body and blocky head with a face,
@@ -1467,7 +1522,7 @@ function FlightController:Run(
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
-				local model, fans, screen, jumbo = buildStation(title, runSeed + i, racerNames)
+				local model, fans, screen, jumbo, floaters = buildStation(title, runSeed + i, racerNames)
 				-- off to the side of the field, stands turned toward the track
 				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
@@ -1476,8 +1531,12 @@ function FlightController:Run(
 				for _, fan in fans do
 					fan.base = cf * fan.base
 				end
+				for _, fl in floaters do
+					fl.base = cf * fl.base
+				end
 				table.insert(stations, {
 					model = model,
+					floaters = floaters,
 					fans = fans,
 					z = plan.z,
 					shockUntil = 0,
@@ -1523,6 +1582,14 @@ function FlightController:Run(
 				end
 				-- the crowd jumps, harder as you fly past; after a crash in front of them they freeze,
 				-- lean back from the track trembling, heads tilted back, wide-eyed with open mouths
+				-- floating flags bob, drift around and ripple
+				for _, fl in st.floaters do
+					local drift = CFrame.new(0, math.sin(now * 0.8 + fl.phase) * 1.6, 0)
+						* CFrame.Angles(0, math.sin(now * 0.4 + fl.phase) * 0.5, math.sin(now * 0.6 + fl.phase) * 0.08)
+					local top = fl.base * drift
+					fl.glow.CFrame = top * CFrame.new(0, 5, 0)
+					rippleFlag(fl.flag, top, now * 0.6, fl.phase)
+				end
 				local excite = math.clamp(1 - math.abs(st.z - z) / 400, 0.15, 1)
 				loudest = math.max(loudest, if shocked then 0 else excite)
 				for _, fan in st.fans do
@@ -1551,6 +1618,7 @@ function FlightController:Run(
 						for _, e in fan.extra do
 							e.part.CFrame = cf * wave * e.offset
 						end
+						rippleFlag(fan.flag, cf * wave, now, fan.phase)
 					end
 				end
 			end

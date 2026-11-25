@@ -227,3 +227,9 @@
 - **Found:**
   - SurfaceGuis behind the Glass material don't render, so the big screen hangs on the concourse side of the glass.
   - 3D ViewportFrames don't render on world screens here (a test cube in front of the viewport camera stayed invisible), hence the 2D broadcast. The on-screen Galaxia News page photos are unaffected.
+
+## 2026-11-26: Start flash, floating flags
+- **White flash at the race start** hides the cut from the launch cutscene to the race: fade to white in 0.12 s, the race starts underneath, then the white fades away over 0.8 s (measured: opaque at 0.2 s, clear at 1.0 s).
+- **Floating flags:**
+  - The fans' name flags now ripple like cloth (the name panel and two tail strips swinging in a chain) instead of moving as stiff plates.
+  - Four big flags with racers' names float above every grandstand in zero gravity: bobbing, drifting, rippling, with a glowing beacon on top.

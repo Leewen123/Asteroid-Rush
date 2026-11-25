@@ -1028,6 +1028,30 @@ function UiController:Start()
 		else
 			HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		end
+		-- white flash hides the cut from the launch cutscene to the race: quick fade to white,
+		-- the race starts underneath, then the white fades away
+		local flashGui = Ui.new("ScreenGui", {
+			Name = "StartFlash",
+			IgnoreGuiInset = true,
+			DisplayOrder = 50,
+			Parent = player:WaitForChild("PlayerGui"),
+		})
+		local flash = Ui.new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Parent = flashGui,
+		})
+		local flashIn =
+			TweenService:Create(flash, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { BackgroundTransparency = 0 })
+		flashIn:Play()
+		flashIn.Completed:Wait()
+		task.delay(0.15, function()
+			TweenService:Create(flash, TweenInfo.new(0.8, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+			task.wait(0.85)
+			flashGui:Destroy()
+		end)
 		hud.Visible = true
 		UiController.ResetWallet()
 		FlightController:Run(shipId, modeId, {
