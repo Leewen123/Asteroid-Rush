@@ -49,8 +49,8 @@ end
 
 local function nameTag(p: BasePart, text: string, color: Color3)
 	local tag = Instance.new("BillboardGui")
-	tag.Size = UDim2.fromScale(14, 3)
-	tag.StudsOffset = Vector3.new(0, 6, 0)
+	tag.Size = UDim2.fromScale(26, 5.5)
+	tag.StudsOffset = Vector3.new(0, 11, 0)
 	tag.Parent = p
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -79,14 +79,14 @@ function RaceShow.podium(
 	model.Name = "Podium"
 	model.Parent = parent
 	local steps = { -- place, x offset, height, colour
-		{ 1, 0, 9, GOLD },
-		{ 2, -15, 6, SILVER },
-		{ 3, 15, 4, BRONZE },
+		{ 1, 0, 12, GOLD },
+		{ 2, -28, 8, SILVER },
+		{ 3, 28, 5, BRONZE },
 	}
 	local base = CFrame.new(center)
 	part(
 		model,
-		Vector3.new(52, 1, 22),
+		Vector3.new(90, 1, 34),
 		base * CFrame.new(0, -0.5, 0),
 		Color3.fromRGB(35, 38, 52),
 		Enum.Material.DiamondPlate
@@ -96,17 +96,17 @@ function RaceShow.podium(
 		local place, dx, h, color = s[1], s[2], s[3], s[4]
 		local block = part(
 			model,
-			Vector3.new(14, h, 14),
+			Vector3.new(26, h, 26),
 			base * CFrame.new(dx, h / 2, 0),
 			Color3.fromRGB(28, 30, 42),
 			Enum.Material.Metal
 		)
-		part(model, Vector3.new(14.4, 0.6, 14.4), base * CFrame.new(dx, h + 0.3, 0), color, Enum.Material.Neon)
+		part(model, Vector3.new(26.4, 0.6, 26.4), base * CFrame.new(dx, h + 0.3, 0), color, Enum.Material.Neon)
 		surfaceText(block, Enum.NormalId.Back, tostring(place), color)
 		local r = top[place]
 		if r then
 			local ship = buildShip(shipDef(r), model)
-			ship:ScaleTo(2.2)
+			ship:ScaleTo(5.5) -- big: the podium is about the ships
 			for _, d in ship:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.Anchored = true
@@ -123,14 +123,14 @@ function RaceShow.podium(
 	-- checkered flags on both sides
 	for _, side in { -1, 1 } do
 		local pole =
-			part(model, Vector3.new(0.6, 22, 0.6), base * CFrame.new(side * 26, 11, -4), SILVER, Enum.Material.Metal)
+			part(model, Vector3.new(0.8, 32, 0.8), base * CFrame.new(side * 46, 16, -6), SILVER, Enum.Material.Metal)
 		pole.Name = "FlagPole"
 		for i = 0, 5 do
 			for j = 0, 3 do
 				part(
 					model,
-					Vector3.new(1.5, 1.5, 0.2),
-					base * CFrame.new(side * 26 - side * (1.5 + i * 1.5), 21 - j * 1.5, -4),
+					Vector3.new(2.4, 2.4, 0.2),
+					base * CFrame.new(side * 46 - side * (2.4 + i * 2.4), 30 - j * 2.4, -6),
 					if (i + j) % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(20, 20, 20),
 					Enum.Material.Fabric
 				)
@@ -139,7 +139,7 @@ function RaceShow.podium(
 	end
 	-- confetti raining over the podium, and fireworks bursts
 	local emitterPart =
-		part(model, Vector3.new(50, 1, 20), base * CFrame.new(0, 40, 0), Color3.new(), Enum.Material.SmoothPlastic)
+		part(model, Vector3.new(90, 1, 30), base * CFrame.new(0, 55, 0), Color3.new(), Enum.Material.SmoothPlastic)
 	emitterPart.Transparency = 1
 	for _, color in CONFETTI do
 		local confetti = Instance.new("ParticleEmitter")
@@ -160,7 +160,7 @@ function RaceShow.podium(
 		local spot = part(
 			model,
 			Vector3.one,
-			base * CFrame.new(-30 + i * 12, 30 + (i % 2) * 8, -10),
+			base * CFrame.new(-60 + i * 24, 45 + (i % 2) * 10, -14),
 			Color3.new(),
 			Enum.Material.SmoothPlastic
 		)
@@ -181,6 +181,7 @@ function RaceShow.podium(
 	-- camera orbit (Space skips)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = 50 -- (the race may have left a wide boost FOV: ships looked tiny)
 	local skip = false
 	local conn = UserInputService.InputBegan:Connect(function(input)
 		if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
@@ -192,8 +193,8 @@ function RaceShow.podium(
 	while not skip and os.clock() - t0 < seconds do
 		local t = os.clock() - t0
 		local a = math.rad(-35) + t * 0.18
-		local eye = center + Vector3.new(math.sin(a) * 60, 18 + math.sin(t * 0.5) * 3, math.cos(a) * 60)
-		camera.CFrame = CFrame.lookAt(eye, center + Vector3.new(0, 8, 0))
+		local eye = center + Vector3.new(math.sin(a) * 72, 24 + math.sin(t * 0.5) * 4, math.cos(a) * 72)
+		camera.CFrame = CFrame.lookAt(eye, center + Vector3.new(0, 14, 0))
 		for _, s in ships do
 			s.model:PivotTo(CFrame.new(s.pos) * CFrame.Angles(0, math.pi + math.sin(t + s.spin) * 0.35, 0))
 		end

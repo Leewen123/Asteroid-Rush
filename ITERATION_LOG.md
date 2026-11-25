@@ -233,3 +233,12 @@
 - **Floating flags:**
   - The fans' name flags now ripple like cloth (the name panel and two tail strips swinging in a chain) instead of moving as stiff plates.
   - Four big flags with racers' names float above every grandstand in zero gravity: bobbing, drifting, rippling, with a glowing beacon on top.
+
+## 2026-11-26: Bigger garage view, bigger podium
+- **Garage:**
+  - The camera orbits a full 360° around the ship. The glass wall and its frame bars, the crates near the platform and your own character are hidden (on your screen only) while in the garage.
+  - The camera stays inside the hangar walls. Zoom goes out to 80 and you can tilt up to a near top-down view (80°) for building.
+  - The X has a name (`Close`) for tests.
+- **Podium:**
+  - Steps 26 studs wide (were 14), heights 12/8/5, ships scaled ×5.5 (were ×2.2), name tags, flags, confetti and fireworks scaled up.
+  - The real reason ships looked like board-game pieces: the podium camera kept the race's wide boost FOV (~107°). It is now 50°, orbiting at 72 studs.

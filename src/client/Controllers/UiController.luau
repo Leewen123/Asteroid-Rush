@@ -1675,6 +1675,7 @@ function UiController:Start()
 		menu.Visible = true
 	end
 	Ui.button({
+		Name = "Close",
 		Size = UDim2.fromOffset(50, 50),
 		Position = UDim2.new(1, -62, 0, 10),
 		Text = "X",

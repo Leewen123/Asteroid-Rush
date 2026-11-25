@@ -26,6 +26,7 @@ local open = false
 -- the orbit starts on the deck side (in front of the glass wall), the ship seen three-quarter
 local yaw, pitch, zoom = math.rad(215), math.rad(18), 40
 local dragging = false -- right mouse button held
+local hidden: { BasePart } = {} -- parts hidden while in the garage
 local building = false
 local tool = "place" -- or "delete"
 local partId = "Block"
@@ -68,7 +69,7 @@ function GarageController:Rotate(dir: number)
 end
 
 function GarageController:Zoom(dir: number)
-	zoom = math.clamp(zoom + dir * 6, 16, 60)
+	zoom = math.clamp(zoom + dir * 6, 16, 80)
 end
 
 -- where a click lands: the ship-space centre for the new part (snapped), or the part under the mouse
@@ -226,6 +227,39 @@ function GarageController:Enter()
 	end
 	open = true
 	HangarController.holdSpin = true
+	-- see all around the ship: hide (on this screen only) the glass wall, its frame bars, and the
+	-- crates and posts near the display platform
+	table.clear(hidden)
+	local lobby = workspace:FindFirstChild("Lobby")
+	if lobby then
+		local _, base = HangarController:GetDisplay()
+		for _, p in lobby:GetDescendants() do
+			if p:IsA("BasePart") then
+				local glass = string.find(p.Name, "Glass") ~= nil
+				local nearProp = p.Name == "Crate" and (p.Position - base.Position).Magnitude < 60
+				if glass or nearProp then
+					p.LocalTransparencyModifier = 1
+					table.insert(hidden, p)
+				end
+			end
+		end
+	end
+	if player.Character then
+		for _, p in player.Character:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = 1
+				table.insert(hidden, p)
+			end
+		end
+	end
+	if player.Character then
+		for _, p in player.Character:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = 1
+				table.insert(hidden, p)
+			end
+		end
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
@@ -242,12 +276,26 @@ function GarageController:Enter()
 		local offset = CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0) * Vector3.new(0, 0, zoom)
 		-- the camera slides right so the ship sits in the free left part of the screen (the panel
 		-- covers the right side)
-		local target = CFrame.lookAt(focus + offset, focus) * CFrame.new(zoom * 0.28, 0, 0)
+		-- keep the camera inside the hangar walls (pull it in along its ray if it would go through)
+		local eye = focus + offset
+		local half = Config.Hangar.size / 2 - Vector3.new(3, 3, 3)
+		local t = 1
+		for _, axis in { "X", "Z" } do
+			local v = (eye :: any)[axis]
+			local f = (focus :: any)[axis]
+			local limit = (half :: any)[axis]
+			if math.abs(v) > limit and math.abs(v - f) > 0.01 then
+				t = math.min(t, ((if v > 0 then limit else -limit) - f) / (v - f))
+			end
+		end
+		eye = focus + offset * math.max(t, 0.3)
+		eye = Vector3.new(eye.X, math.min(eye.Y, Config.Hangar.size.Y - 3), eye.Z)
+		local target = CFrame.lookAt(eye, focus) * CFrame.new((eye - focus).Magnitude * 0.28, 0, 0)
 		local k = math.clamp((os.clock() - t0) / 0.8, 0, 1)
 		k = k * k * (3 - 2 * k)
 		camera.CFrame = from:Lerp(target, k)
 		-- the camera never goes behind the glass wall (it would look through its frame)
-		yaw = math.clamp(yaw, math.rad(120), math.rad(300))
+		-- (full 360: the glass wall and the props around the ship are hidden while in the garage)
 		updatePreview()
 	end)
 	table.insert(
@@ -275,7 +323,7 @@ function GarageController:Enter()
 			elseif dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
 				-- right-click drag turns the view around the ship
 				yaw -= input.Delta.X * 0.008
-				pitch = math.clamp(pitch + input.Delta.Y * 0.005, math.rad(-5), math.rad(60))
+				pitch = math.clamp(pitch + input.Delta.Y * 0.005, math.rad(-5), math.rad(80))
 			end
 		end)
 	)
@@ -331,6 +379,10 @@ function GarageController:Exit()
 		preview = nil
 	end
 	HangarController.holdSpin = false
+	for _, p in hidden do
+		p.LocalTransparencyModifier = 0
+	end
+	table.clear(hidden)
 	HangarController:ShowShip(player:GetAttribute("Ship"))
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Custom
