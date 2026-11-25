@@ -61,6 +61,13 @@ end
 
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
 function FlightController.buildShip(def, parent: Instance): Model
+	-- paint job (def.paint) recolours the ship; decoration (def.decor) is added after the model
+	local paint = Config.paint(def.paint)
+	if paint.color then
+		def = table.clone(def)
+		def.color, def.glow = paint.color, paint.glow
+	end
+	local silhouette = def.base or def.id -- new ships reuse an existing model
 	local model = Instance.new("Model")
 	model.Name = "Ship"
 	local function add(name, size, offset, color, material, shape)
@@ -81,7 +88,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 	local glass = Color3.fromRGB(60, 140, 220)
 	local dark = def.color:Lerp(Color3.new(0, 0, 0), 0.4)
 	local body, engine
-	if def.id == "Dart" then
+	if silhouette == "Dart" then
 		-- long and slim, small swept wings
 		body = add("Body", Vector3.new(1.1, 0.8, 6), CFrame.new(), def.color, Enum.Material.Metal)
 		add("Nose", Vector3.new(0.7, 0.6, 2.6), CFrame.new(0, 0, -4.2), def.color, Enum.Material.Metal)
@@ -100,7 +107,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 		)
 		add("Fin", Vector3.new(0.15, 1.1, 1.6), CFrame.new(0, 0.8, 2.4), dark)
 		engine = add("Engine", Vector3.new(0.8, 0.6, 0.4), CFrame.new(0, 0, 3.1), def.glow, Enum.Material.Neon)
-	elseif def.id == "Viper" then
+	elseif silhouette == "Viper" then
 		-- forward-swept wings and twin fins
 		body = add("Body", Vector3.new(1.5, 0.9, 5), CFrame.new(), def.color, Enum.Material.Metal)
 		add("Nose", Vector3.new(0.9, 0.7, 2.2), CFrame.new(0, -0.05, -3.4), def.color, Enum.Material.Metal)
@@ -120,7 +127,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 		add("Fin", Vector3.new(0.15, 1.2, 1.4), CFrame.new(-0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(15)), dark)
 		add("Fin2", Vector3.new(0.15, 1.2, 1.4), CFrame.new(0.6, 0.85, 1.9) * CFrame.Angles(0, 0, math.rad(-15)), dark)
 		engine = add("Engine", Vector3.new(1.2, 0.7, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
-	elseif def.id == "Phantom" then
+	elseif silhouette == "Phantom" then
 		-- flat stealth delta
 		body = add("Body", Vector3.new(1.8, 0.6, 5), CFrame.new(), def.color, Enum.Material.Metal)
 		add("Nose", Vector3.new(1.2, 0.4, 2.4), CFrame.new(0, 0, -3.6), def.color, Enum.Material.Metal)
@@ -153,7 +160,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 			Enum.Material.Neon
 		)
 		engine = add("Engine", Vector3.new(1.4, 0.4, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
-	elseif def.id == "Nova" then
+	elseif silhouette == "Nova" then
 		-- heavy cruiser: wide body, side pods with twin engines
 		body = add("Body", Vector3.new(2, 1.2, 5.5), CFrame.new(), def.color, Enum.Material.Metal)
 		add("Nose", Vector3.new(1.4, 1, 2.2), CFrame.new(0, 0, -3.8), def.color, Enum.Material.Metal)
@@ -186,6 +193,83 @@ function FlightController.buildShip(def, parent: Instance): Model
 		add("Fin", Vector3.new(0.2, 1.2, 1.4), CFrame.new(0, 0.9, 1.8), def.color)
 		engine = add("Engine", Vector3.new(1.2, 0.8, 0.4), CFrame.new(0, 0, 2.6), def.glow, Enum.Material.Neon)
 	end
+	-- paint finish (chrome, gold...) on the body-coloured parts
+	if paint.material then
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") and p.Color == def.color then
+				p.Material = paint.material
+			end
+		end
+	end
+	-- decoration, laid out from the ship's own parts
+	local decor = def.decor or "None"
+	local bs = body.Size
+	local top = bs.Y / 2
+	local darkTrim = Color3.fromRGB(30, 30, 38)
+	if decor == "Stripes" then
+		for _, sx in { -1, 1 } do
+			add(
+				"DecoStripe",
+				Vector3.new(0.18, 0.06, bs.Z * 0.95),
+				CFrame.new(sx * bs.X * 0.22, top + 0.03, 0),
+				def.glow,
+				Enum.Material.Neon
+			)
+		end
+	elseif decor == "Antennas" then
+		for _, sx in { -1, 1 } do
+			add("DecoAntenna", Vector3.new(0.08, 1.4, 0.08), CFrame.new(sx * 0.35, top + 0.7, bs.Z * 0.2), darkTrim)
+			add(
+				"DecoAntennaTip",
+				Vector3.new(0.22, 0.22, 0.22),
+				CFrame.new(sx * 0.35, top + 1.45, bs.Z * 0.2),
+				def.glow,
+				Enum.Material.Neon
+			)
+		end
+	elseif decor == "Spoiler" then
+		add(
+			"DecoSpoiler",
+			Vector3.new(bs.X * 2, 0.15, 0.9),
+			CFrame.new(0, top + 0.9, bs.Z / 2 - 0.4),
+			def.color,
+			Enum.Material.Metal
+		)
+		for _, sx in { -1, 1 } do
+			add(
+				"DecoStrut",
+				Vector3.new(0.15, 0.85, 0.15),
+				CFrame.new(sx * bs.X * 0.5, top + 0.45, bs.Z / 2 - 0.4),
+				darkTrim
+			)
+		end
+	elseif decor == "WingLights" then
+		-- red on the left wingtip, green on the right, like a real aircraft
+		for side, color in { WingL = Color3.fromRGB(255, 50, 50), WingR = Color3.fromRGB(60, 255, 90) } do
+			local wing = model:FindFirstChild(side) :: BasePart?
+			if wing then
+				local sx = if side == "WingL" then -1 else 1
+				local tip = (wing:GetAttribute("Offset") :: CFrame) * CFrame.new(sx * wing.Size.X / 2, 0, 0)
+				local lamp = add("DecoLight", Vector3.new(0.4, 0.4, 0.4), tip, color, Enum.Material.Neon)
+				local glow = Instance.new("PointLight")
+				glow.Color, glow.Range, glow.Brightness = color, 6, 2
+				glow.Parent = lamp
+			end
+		end
+	elseif decor == "Halo" then
+		local cockpit = model:FindFirstChild("Cockpit") :: BasePart?
+		local center = if cockpit then (cockpit:GetAttribute("Offset") :: CFrame).Position else Vector3.zero
+		for i = 1, 12 do
+			local a = i / 12 * math.pi * 2
+			add(
+				"DecoHalo",
+				Vector3.new(0.3, 0.12, 0.3),
+				CFrame.new(center + Vector3.new(math.cos(a) * 1.3, 1.5, math.sin(a) * 1.3)),
+				Color3.fromRGB(255, 235, 140),
+				Enum.Material.Neon
+			)
+		end
+	end
 	local light = Instance.new("PointLight")
 	light.Color = def.glow
 	light.Range = 12
@@ -213,6 +297,19 @@ function FlightController.buildShip(def, parent: Instance): Model
 	trail.Speed = NumberRange.new(0)
 	trail.EmissionDirection = Enum.NormalId.Back
 	trail.Parent = engine
+	if decor == "Flames" then
+		local flames = Instance.new("ParticleEmitter")
+		flames.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90), Color3.fromRGB(255, 60, 20))
+		flames.LightEmission = 1
+		flames.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(1, 0) })
+		flames.Transparency = NumberSequence.new(0.1, 1)
+		flames.Lifetime = NumberRange.new(0.25, 0.4)
+		flames.Rate = 160
+		flames.Speed = NumberRange.new(6, 10)
+		flames.SpreadAngle = Vector2.new(12, 12)
+		flames.EmissionDirection = Enum.NormalId.Back
+		flames.Parent = engine
+	end
 	model.PrimaryPart = body
 	model.Parent = parent
 	return model
@@ -249,6 +346,8 @@ function FlightController:Run(
 	def.maxSpeed *= mode.speed
 	def.accel *= mode.accel
 	def.trail = player:GetAttribute("Trail")
+	def.paint = player:GetAttribute("Paint")
+	def.decor = player:GetAttribute("Decor")
 	local camera = workspace.CurrentCamera
 	local folder = Instance.new("Folder")
 	folder.Name = "Run"
@@ -820,7 +919,9 @@ function FlightController:Run(
 							z = r.z,
 						}
 						if r.state == "flying" then
-							local model = FlightController.buildShip(Config.ship(r.ship), folder)
+							local ghostDef = table.clone(Config.ship(r.ship))
+							ghostDef.paint, ghostDef.decor = r.paint, r.decor
+							local model = FlightController.buildShip(ghostDef, folder)
 							for _, d in model:GetDescendants() do
 								if d:IsA("BasePart") then
 									d.Transparency = math.max(d.Transparency, 0.45)

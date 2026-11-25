@@ -338,6 +338,29 @@ function GameService:Start()
 			profile.galaxy = arg
 			data:Sync(player)
 			return true, `{def.name} selected!`
+		elseif (action == "Paint" or action == "Decor") and typeof(arg) == "string" then
+			-- buy (credits) or equip a paint job / decoration
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			local def = if action == "Paint" then Config.paint(arg) else Config.decor(arg)
+			if def.id ~= arg then
+				return false, "Unknown item."
+			end
+			local owned = if action == "Paint" then profile.paints else profile.decors
+			if not owned[arg] then
+				if profile.credits < def.price then
+					return false, `You need {Format.credits(def.price)}.`
+				end
+				profile.credits -= def.price
+				owned[arg] = true
+			end
+			if action == "Paint" then
+				profile.paint = arg
+			else
+				profile.decor = arg
+			end
+			data:Sync(player)
+			return true, `{def.name} equipped!`
 		elseif action == "Trail" and typeof(arg) == "string" then
 			local data = self.services.DataService
 			local profile = data:Get(player)

@@ -225,7 +225,7 @@ function UiController:Start()
 		godButton = Ui.button({
 			Name = "DevGod",
 			Size = UDim2.fromOffset(120, 36),
-			Position = UDim2.new(1, -136, 0, 290),
+			Position = UDim2.new(1, -136, 0, 370),
 			Text = "GOD: OFF",
 			TextSize = 20,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
@@ -1487,6 +1487,175 @@ function UiController:Start()
 	end
 	player:GetAttributeChangedSignal("Galaxy"):Connect(refreshGalaxyButton)
 	refreshGalaxyButton()
+
+	------------------------------------------------------------------ customize
+	local custom = Ui.new("Frame", {
+		Name = "Customize",
+		Size = UDim2.fromOffset(1040, 620),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.panel,
+		Visible = false,
+		ZIndex = 10,
+		Parent = gui,
+	}, { Ui.corner(16) })
+	Ui.stylePanel(custom, Color3.fromRGB(255, 120, 200))
+	Ui.label({
+		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.fromOffset(0, 8),
+		Text = "🎨 CUSTOMIZE",
+		TextSize = 44,
+		Font = Ui.Fonts.title,
+		TextColor3 = Color3.fromRGB(255, 150, 210),
+		ZIndex = 11,
+		Parent = custom,
+	})
+	Ui.button({
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -62, 0, 12),
+		Text = "X",
+		BackgroundColor3 = C.danger,
+		ZIndex = 11,
+		Parent = custom,
+	}, function()
+		custom.Visible = false
+		menu.Visible = true
+	end)
+	-- live preview of your ship with its paint and decoration, slowly turning
+	local preview = Ui.new("ViewportFrame", {
+		Size = UDim2.fromOffset(380, 380),
+		Position = UDim2.fromOffset(24, 90),
+		BackgroundColor3 = Color3.fromRGB(8, 10, 22),
+		Ambient = Color3.fromRGB(170, 170, 190),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, -1),
+		ZIndex = 11,
+		Parent = custom,
+	}, { Ui.corner(10), Ui.new("UIStroke", { Color = Color3.fromRGB(255, 120, 200), Thickness = 2 }) })
+	local previewCam = Instance.new("Camera")
+	previewCam.FieldOfView = 40
+	previewCam.CFrame = CFrame.lookAt(Vector3.new(0, 5, 12), Vector3.zero)
+	previewCam.Parent = preview
+	preview.CurrentCamera = previewCam
+	local previewShip: Model? = nil
+	local previewName = Ui.label({
+		Size = UDim2.fromOffset(380, 40),
+		Position = UDim2.fromOffset(24, 480),
+		Text = "",
+		TextSize = 28,
+		ZIndex = 11,
+		Parent = custom,
+	})
+	local function refreshPreview()
+		if previewShip then
+			previewShip:Destroy()
+		end
+		local def = table.clone(Config.ship(player:GetAttribute("Ship")))
+		def.paint = player:GetAttribute("Paint")
+		def.decor = player:GetAttribute("Decor")
+		def.trail = player:GetAttribute("Trail")
+		previewShip = FlightController.buildShip(def, preview)
+		previewName.Text = `{def.name} · {Config.paint(def.paint).name} · {Config.decor(def.decor).name}`
+	end
+	local spin = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if custom.Visible and previewShip then
+			spin += dt * 0.6
+			FlightController.placeShip(previewShip, CFrame.Angles(0, spin, 0))
+		end
+	end)
+	local function section(title: string, y: number)
+		Ui.label({
+			Size = UDim2.fromOffset(580, 34),
+			Position = UDim2.fromOffset(430, y),
+			Text = title,
+			TextSize = 28,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = C.gold,
+			ZIndex = 11,
+			Parent = custom,
+		})
+		return Ui.new("Frame", {
+			Size = UDim2.fromOffset(590, 210),
+			Position = UDim2.fromOffset(430, y + 40),
+			BackgroundTransparency = 1,
+			ZIndex = 11,
+			Parent = custom,
+		}, {
+			Ui.new("UIGridLayout", {
+				CellSize = UDim2.fromOffset(138, 96),
+				CellPadding = UDim2.fromOffset(10, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+	end
+	local paintGrid = section("PAINT JOBS", 80)
+	local decorGrid = section("DECORATIONS", 340)
+	local function renderCustom()
+		for _, grid in { paintGrid, decorGrid } do
+			for _, child in grid:GetChildren() do
+				if child:IsA("GuiButton") then
+					child:Destroy()
+				end
+			end
+		end
+		for kind, items in { Paint = Config.Paints, Decor = Config.Decors } do
+			local owned = string.split(player:GetAttribute("Owned" .. kind .. "s") or "", ",")
+			local equipped = player:GetAttribute(kind)
+			for order, def in items do
+				local has = def.price == 0 or table.find(owned, def.id) ~= nil
+				local on = equipped == def.id or (equipped == nil and order == 1)
+				local label = if kind == "Paint" then def.name else `{def.icon} {def.name}`
+				local button = Ui.button({
+					Name = kind .. def.id,
+					Text = `{label}\n{if on then "EQUIPPED" elseif has then "equip" else Format.credits(def.price)}`,
+					TextSize = 18,
+					TextWrapped = true,
+					BackgroundColor3 = if on then C.good elseif has then C.panelLight else C.gold,
+					LayoutOrder = order,
+					ZIndex = 12,
+					Parent = if kind == "Paint" then paintGrid else decorGrid,
+				}, function()
+					if on then
+						return
+					end
+					local ok, message = Remotes.Request:InvokeServer(kind, def.id)
+					UiController:Toast(message, if ok then C.good else C.danger)
+				end)
+				if kind == "Paint" and def.color then
+					-- colour swatch along the top of the chip
+					Ui.new("Frame", {
+						Size = UDim2.new(1, -16, 0, 10),
+						Position = UDim2.fromOffset(8, 6),
+						BackgroundColor3 = def.color,
+						ZIndex = 13,
+						Parent = button,
+					}, { Ui.corner(4), Ui.new("UIStroke", { Color = def.glow, Thickness = 2 }) })
+				end
+			end
+		end
+		refreshPreview()
+	end
+	for _, attribute in { "Paint", "Decor", "OwnedPaints", "OwnedDecors", "Ship" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if custom.Visible then
+				renderCustom()
+			end
+		end)
+	end
+	Ui.button({
+		Name = "CustomizeButton",
+		Size = UDim2.fromOffset(200, 60),
+		Position = UDim2.new(1, -216, 0, 280),
+		Text = "🎨 CUSTOMIZE",
+		TextSize = 22,
+		BackgroundColor3 = Color3.fromRGB(230, 90, 170),
+		Parent = menu,
+	}, function()
+		menu.Visible = false
+		custom.Visible = true
+		renderCustom()
+	end)
 
 	------------------------------------------------------------------ music
 	local function music(id: string): Sound

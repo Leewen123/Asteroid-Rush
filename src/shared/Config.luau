@@ -34,6 +34,19 @@ Config.Ships = {
 		glow = Color3.fromRGB(255, 150, 60),
 	},
 	{
+		id = "Blaze",
+		base = "Dart", -- built on the Dart's model
+		name = "Blaze",
+		price = 6000,
+		speed = 82,
+		maxSpeed = 162,
+		accel = 48,
+		handling = 60,
+		shields = 0,
+		color = Color3.fromRGB(255, 130, 30),
+		glow = Color3.fromRGB(255, 230, 80),
+	},
+	{
 		id = "Viper",
 		name = "Viper",
 		price = 10000,
@@ -46,6 +59,19 @@ Config.Ships = {
 		glow = Color3.fromRGB(120, 255, 150),
 	},
 	{
+		id = "Specter",
+		base = "Phantom", -- built on the Phantom's model
+		name = "Specter",
+		price = 25000,
+		speed = 90,
+		maxSpeed = 178,
+		accel = 52,
+		handling = 70,
+		shields = 1,
+		color = Color3.fromRGB(225, 235, 245),
+		glow = Color3.fromRGB(90, 230, 255),
+	},
+	{
 		id = "Phantom",
 		name = "Phantom",
 		price = 40000,
@@ -56,6 +82,19 @@ Config.Ships = {
 		shields = 1,
 		color = Color3.fromRGB(40, 40, 55),
 		glow = Color3.fromRGB(190, 80, 255),
+	},
+	{
+		id = "Titan",
+		base = "Nova", -- built on the Nova's model
+		name = "Titan",
+		price = 90000,
+		speed = 96,
+		maxSpeed = 190,
+		accel = 56,
+		handling = 80,
+		shields = 3,
+		color = Color3.fromRGB(130, 30, 40),
+		glow = Color3.fromRGB(255, 80, 60),
 	},
 	{
 		id = "Nova",
@@ -463,6 +502,87 @@ Config.Race = {
 		"SkyRook",
 	},
 }
+
+-- Customization (hangar 🎨): paint jobs recolour any ship (color = body, glow = engine/lights,
+-- material = body finish); decorations add parts on top of the ship's own model.
+Config.Paints = {
+	{ id = "Factory", name = "Factory", price = 0 }, -- the ship's own colours
+	{
+		id = "Crimson",
+		name = "Crimson",
+		price = 1500,
+		color = Color3.fromRGB(200, 30, 45),
+		glow = Color3.fromRGB(255, 120, 60),
+	},
+	{
+		id = "Arctic",
+		name = "Arctic",
+		price = 1500,
+		color = Color3.fromRGB(235, 245, 255),
+		glow = Color3.fromRGB(120, 220, 255),
+	},
+	{
+		id = "Toxic",
+		name = "Toxic",
+		price = 3000,
+		color = Color3.fromRGB(120, 230, 40),
+		glow = Color3.fromRGB(220, 255, 60),
+	},
+	{
+		id = "Midnight",
+		name = "Midnight",
+		price = 3000,
+		color = Color3.fromRGB(28, 28, 70),
+		glow = Color3.fromRGB(90, 130, 255),
+	},
+	{
+		id = "Sunset",
+		name = "Sunset",
+		price = 5000,
+		color = Color3.fromRGB(255, 110, 60),
+		glow = Color3.fromRGB(255, 60, 170),
+	},
+	{
+		id = "Chrome",
+		name = "Chrome",
+		price = 12000,
+		color = Color3.fromRGB(215, 220, 230),
+		glow = Color3.fromRGB(255, 255, 255),
+		material = Enum.Material.Foil,
+	},
+	{
+		id = "Gold",
+		name = "Gold",
+		price = 25000,
+		color = Color3.fromRGB(255, 195, 40),
+		glow = Color3.fromRGB(255, 240, 160),
+		material = Enum.Material.Foil,
+	},
+}
+Config.Decors = {
+	{ id = "None", name = "None", icon = "✖", price = 0 },
+	{ id = "Stripes", name = "Racing Stripes", icon = "🏁", price = 1000 },
+	{ id = "Antennas", name = "Antennas", icon = "📡", price = 1500 },
+	{ id = "Spoiler", name = "Spoiler", icon = "🪽", price = 2000 },
+	{ id = "WingLights", name = "Wing Lights", icon = "💡", price = 2500 },
+	{ id = "Flames", name = "Engine Flames", icon = "🔥", price = 6000 },
+	{ id = "Halo", name = "Halo", icon = "😇", price = 8000 },
+}
+
+local function byId(list, id: string?)
+	for _, item in list do
+		if item.id == id then
+			return item
+		end
+	end
+	return list[1]
+end
+function Config.paint(id: string?)
+	return byId(Config.Paints, id)
+end
+function Config.decor(id: string?)
+	return byId(Config.Decors, id)
+end
 
 -- Sound effects (Creator Store ids)
 Config.Sounds = {

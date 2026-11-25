@@ -22,6 +22,8 @@ local busy = false
 local function buildScaled(shipId: string, parent: Instance): Model
 	local def = table.clone(Config.ship(shipId))
 	def.trail = player:GetAttribute("Trail")
+	def.paint = player:GetAttribute("Paint")
+	def.decor = player:GetAttribute("Decor")
 	local model = FlightController.buildShip(def, parent)
 	FlightController.placeShip(model, CFrame.new())
 	model:ScaleTo(H.shipScale)
