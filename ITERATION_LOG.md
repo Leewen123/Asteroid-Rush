@@ -120,3 +120,10 @@
   - The menu reappeared behind the results after a squad run. Fixed with a launched flag.
 - **Tested** (1 player): join, every setting, countdown, launch → Classic run to 884 m → results, pad empty. A 2-player test needs Studio's Test → Clients and Servers (or two real accounts).
 - Studio DataStore access is OFF again for this place ("StudioAccessToApisNotAllowed"), so progress doesn't save in Studio right now.
+
+## 2026-11-25: Playtest round 2: rover crew, menu square, Phase, no speed-up
+- **Repair crew = robots on a rover:** after a ship purchase, a yellow 4-wheel rover (spinning wheels, tool crate, beacon) drives out of the crew door with 3 robots (tracks, screen face, antenna, welding arm). They hop off around the ship and weld it (spark particles). Tested by buying the Dart.
+- **Menu only on the square:** the menu sits in a `MenuGate` frame, shown only while you stand on the spawn square (with a "▶ MENU" billboard over it). Off the square you see the whole mothership, with a hint at the bottom. Squads return onto the square after a run.
+- **Phase power-up (👻, purple):** 10 s (+ the Duration upgrade) of flying straight through rocks and lit lasers. The ship turns see-through and flickers in the last 2 s. No near-miss combos while phasing: the first test hit x45 by passing through rocks. Studio switch `DevPowerup` starts a run with any power-up.
+- **The game no longer speeds up:** each ship has a constant cruise speed (Scout 140 → Nova 200), reached ~2 s after launch; the biome speed multiplier and its server cap are gone. Hangar cards show Speed / Handling / Shields.
+- **Difficulty from patterns:** each biome adds **rock walls** (a 60×60 lattice too tight to fly through, with one hole to thread) and **pillars** (a column of rocks across the cell height). Rock density was lowered a bit to make room (biome 5: 11 → 8 per row). Tested at 4.7 km and 6.2 km: speed stays at cruise.

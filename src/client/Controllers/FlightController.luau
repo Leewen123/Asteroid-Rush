@@ -322,6 +322,11 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 	local crystals, nearMissCredits, combo, bestCombo = 0, 0, 0, 0
 	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)
 	local active = {} -- [powerupId] = expires at (os.clock)
+	-- Studio test switch: DevPowerup = "Phase" (etc.) starts the run with that power-up active
+	local devPowerup = RunService:IsStudio() and player:GetAttribute("DevPowerup")
+	if typeof(devPowerup) == "string" and Config.Powerups[devPowerup] then
+		active[devPowerup] = os.clock() + 15
+	end
 	local powerups = {}
 	local rocks = {} -- { part, radius, z, x, y, passed }
 	local gems = {}
@@ -374,11 +379,8 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 		local perRow = math.min(R.maxRocks, diff.rocks * mode.rocks)
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
-		for _ = 1, count do
-			local radius = cellRng:NextNumber(R.rockSize[1], R.rockSize[2]) / 2
-			local rx = x0 + cellRng:NextNumber(0, C)
-			local ry = y0 + cellRng:NextNumber(0, C)
-			local rz = rowZ + cellRng:NextNumber(0, R.slab)
+		-- one asteroid (random shape) at (rx, ry, rz) in run space
+		local function makeRock(rx: number, ry: number, rz: number, radius: number)
 			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
 			local color = zone.rock:Lerp(Color3.new(0, 0, 0), cellRng:NextNumber(0, 0.25))
 			local center = origin + Vector3.new(rx, ry, -rz)
@@ -453,6 +455,34 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 			table.insert(rocks, entry)
 			table.insert(entries, entry)
 		end
+		for _ = 1, count do
+			local radius = cellRng:NextNumber(R.rockSize[1], R.rockSize[2]) / 2
+			local rx = x0 + cellRng:NextNumber(0, C)
+			local ry = y0 + cellRng:NextNumber(0, C)
+			local rz = rowZ + cellRng:NextNumber(0, R.slab)
+			makeRock(rx, ry, rz, radius)
+		end
+		-- Patterns (harder biomes): a wall of rocks with one hole to thread, and pillars of rocks
+		-- across the cell's whole height that force a sidestep
+		if cellRng:NextNumber() < diff.walls then
+			local wz = rowZ + cellRng:NextNumber(0, R.slab)
+			local gx = x0 + cellRng:NextNumber(R.wallGap + 2, C - R.wallGap - 2)
+			local gy = y0 + cellRng:NextNumber(R.wallGap + 2, C - R.wallGap - 2)
+			for wx = x0 + R.wallSpacing / 2, x0 + C, R.wallSpacing do
+				for wy = y0 + R.wallSpacing / 2, y0 + C, R.wallSpacing do
+					if Vector2.new(wx - gx, wy - gy).Magnitude > R.wallGap then
+						makeRock(wx, wy, wz + cellRng:NextNumber(-1, 1), R.wallSpacing * cellRng:NextNumber(0.42, 0.5))
+					end
+				end
+			end
+		end
+		if cellRng:NextNumber() < diff.pillars then
+			local px = x0 + cellRng:NextNumber(0, C)
+			local pz = rowZ + cellRng:NextNumber(0, R.slab)
+			for py = y0 + R.pillarSpacing / 2, y0 + C, R.pillarSpacing do
+				makeRock(px + cellRng:NextNumber(-1, 1), py, pz, R.pillarSpacing * cellRng:NextNumber(0.5, 0.6))
+			end
+		end
 		if cellRng:NextNumber() < R.crystalChance * areaShare then
 			local gx, gy = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local gem = part({
@@ -468,7 +498,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 			table.insert(entries, entry)
 		end
 		if rowZ > 300 and cellRng:NextNumber() < R.powerupChance * areaShare then
-			local ids = { "Magnet", "Bubble", "Double" }
+			local ids = { "Magnet", "Bubble", "Double", "Phase" }
 			local id = ids[cellRng:NextInteger(1, #ids)]
 			local px, py = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
 			local orb = part({
@@ -1035,7 +1065,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 			or os.clock() < burstUntil
 		local doubled = (active.Double or 0) > os.clock()
-		local flown = speed * Config.difficulty(z, mode.calm).speed * (if boosting then R.boostMultiplier else 1) * dt
+		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
 		z += flown
 		-- distance credits are paid by the server; the extra from boosting / Double is tracked here
 		local mult = (if boosting then R.boostCredits else 1) * (if doubled then 2 else 1)
@@ -1216,6 +1246,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 				if gate.z < z then
 					if
 						on
+						and (active.Phase or 0) <= clock
 						and math.abs(gate.y - y) < 1.8
 						and x > gate.x0
 						and x < gate.x1
@@ -1259,9 +1290,12 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 		bank = CFrame.Angles(math.rad(svy * -0.25), 0, math.rad(-svx * 0.5))
 		FlightController.placeShip(ship, CFrame.new(shipPos) * rollCf * bank)
 		local blink = os.clock() < invulnerableUntil and math.floor(os.clock() * 10) % 2 == 0
+		-- phasing: see-through ghost ship (flickers in its last 2 seconds)
+		local phaseLeft = (active.Phase or 0) - os.clock()
+		local ghost = phaseLeft > 0 and (phaseLeft > 2 or math.floor(os.clock() * 8) % 2 == 0)
 		for _, p in ship:GetChildren() do
 			if p:IsA("BasePart") then
-				p.LocalTransparencyModifier = if blink then 0.7 else 0
+				p.LocalTransparencyModifier = if blink then 0.7 elseif ghost then 0.6 else 0
 			end
 		end
 
@@ -1284,7 +1318,10 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 				table.remove(rocks, i)
 			elseif math.abs(rock.z - z) < rock.radius + R.shipRadius then
 				local gap = Vector2.new(rock.x - x, rock.y - y).Magnitude - rock.radius
-				if gap < R.shipRadius and ((active.Bubble or 0) > now or devGod()) then
+				if gap < R.shipRadius and (active.Phase or 0) > now then
+					-- phasing: the ship flies straight through
+					rock.passed = true
+				elseif gap < R.shipRadius and ((active.Bubble or 0) > now or devGod()) then
 					kill(rock)
 					table.remove(rocks, i)
 					FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
@@ -1302,7 +1339,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 						task.spawn(finish, rock)
 						return
 					end
-				elseif gap < R.shipRadius + R.nearMiss and not rock.passed then
+				elseif gap < R.shipRadius + R.nearMiss and not rock.passed and (active.Phase or 0) <= now then
 					rock.passed = true
 					combo += 1
 					bestCombo = math.max(bestCombo, combo)
@@ -1347,7 +1384,7 @@ function FlightController:Run(shipId: string, modeId: string?, opts: { seed: num
 				pu.part:Destroy()
 				table.remove(powerups, i)
 			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
-				active[pu.id] = now + powerupSeconds
+				active[pu.id] = now + (if pu.id == "Phase" then R.phaseSeconds + up("Duration") else powerupSeconds)
 				powerupsTaken += 1
 				sfx.powerup:Play()
 				local info = Config.Powerups[pu.id]

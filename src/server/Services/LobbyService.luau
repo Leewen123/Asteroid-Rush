@@ -204,6 +204,21 @@ function LobbyService:_build(folder: Folder)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = folder
+	-- "MENU" sign over the square (the menu only opens while you stand on it)
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.fromOffset(200, 60)
+	sign.StudsOffset = Vector3.new(0, 7, 0)
+	sign.MaxDistance = 200
+	sign.Parent = spawn
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.Text = "▶ MENU"
+	text.TextColor3 = Color3.fromRGB(120, 230, 255)
+	text.TextStrokeTransparency = 0.2
+	text.Parent = sign
 end
 
 function LobbyService:Init(services)

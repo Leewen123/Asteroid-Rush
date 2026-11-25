@@ -30,8 +30,34 @@ function UiController:Start()
 	Ui.autoScale(gui)
 
 	------------------------------------------------------------------ menu
+	-- The menu only shows while you stand on the glowing square (the spawn): walk off it to look
+	-- around the mothership. MenuGate hides it without touching the menu's own open/close logic.
+	local menuGate =
+		Ui.new("Frame", { Name = "MenuGate", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	local menu =
-		Ui.new("Frame", { Name = "Menu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+		Ui.new("Frame", { Name = "Menu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = menuGate })
+	local squareHint = Ui.label({
+		Name = "SquareHint",
+		Size = UDim2.new(1, 0, 0, 40),
+		Position = UDim2.new(0, 0, 1, -60),
+		Text = "🟦 Step on the glowing square for the menu",
+		TextSize = 28,
+		TextColor3 = C.text,
+		TextStrokeTransparency = 0.3,
+		Visible = false,
+		Parent = gui,
+	})
+	RunService.Heartbeat:Connect(function()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local onSquare = true
+		if root then
+			local d = root.Position - Config.Hangar.spawn
+			onSquare = math.abs(d.X) < 6 and math.abs(d.Z) < 6 and math.abs(d.Y) < 8
+		end
+		menuGate.Visible = onSquare
+		squareHint.Visible = not onSquare and menu.Visible
+	end)
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 90),
 		Position = UDim2.fromScale(0, 0.12),
@@ -367,7 +393,7 @@ function UiController:Start()
 			Ui.label({
 				Size = UDim2.new(1, -20, 0, 160),
 				Position = UDim2.fromOffset(10, 268),
-				Text = `Top speed  {def.maxSpeed}\nAcceleration  {def.accel}\nHandling  {def.handling}\nShields  {def.shields}`,
+				Text = `Speed  {def.maxSpeed}\nHandling  {def.handling}\nShields  {def.shields}`,
 				TextSize = 23,
 				TextColor3 = C.muted,
 				TextYAlignment = Enum.TextYAlignment.Top,

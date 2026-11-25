@@ -4,16 +4,18 @@ local Config = {}
 
 Config.GameName = "ASTEROID RUSH"
 
--- Ships (hangar). speed: start speed, maxSpeed after ramping, accel: studs/s gained per second,
+-- Ships (hangar). The game never speeds up: maxSpeed is the ship's constant cruise speed, reached
+-- ~2 s after launch (speed = launch speed, accel = studs/s gained per second during that ramp);
+-- difficulty comes from the asteroid patterns (Config.Biomes),
 -- handling: sideways studs/s, shields: hits survived per run.
 Config.Ships = {
 	{
 		id = "Scout",
 		name = "Scout",
 		price = 0,
-		speed = 90,
-		maxSpeed = 230,
-		accel = 4,
+		speed = 70,
+		maxSpeed = 140,
+		accel = 40,
 		handling = 48,
 		shields = 0,
 		color = Color3.fromRGB(200, 205, 215),
@@ -23,9 +25,9 @@ Config.Ships = {
 		id = "Dart",
 		name = "Dart",
 		price = 2500,
-		speed = 100,
-		maxSpeed = 260,
-		accel = 4.5,
+		speed = 78,
+		maxSpeed = 155,
+		accel = 45,
 		handling = 56,
 		shields = 0,
 		color = Color3.fromRGB(230, 70, 60),
@@ -35,9 +37,9 @@ Config.Ships = {
 		id = "Viper",
 		name = "Viper",
 		price = 10000,
-		speed = 110,
-		maxSpeed = 300,
-		accel = 5,
+		speed = 85,
+		maxSpeed = 170,
+		accel = 50,
 		handling = 64,
 		shields = 1,
 		color = Color3.fromRGB(60, 200, 110),
@@ -47,9 +49,9 @@ Config.Ships = {
 		id = "Phantom",
 		name = "Phantom",
 		price = 40000,
-		speed = 120,
-		maxSpeed = 340,
-		accel = 5.5,
+		speed = 92,
+		maxSpeed = 185,
+		accel = 55,
 		handling = 74,
 		shields = 1,
 		color = Color3.fromRGB(40, 40, 55),
@@ -59,9 +61,9 @@ Config.Ships = {
 		id = "Nova",
 		name = "Nova",
 		price = 150000,
-		speed = 130,
-		maxSpeed = 390,
-		accel = 6,
+		speed = 100,
+		maxSpeed = 200,
+		accel = 60,
 		handling = 88,
 		shields = 2,
 		color = Color3.fromRGB(245, 200, 60),
@@ -425,6 +427,11 @@ Config.Run = {
 	boostCredits = 1.5,
 	powerupChance = 0.04, -- per row
 	powerupSeconds = 8,
+	phaseSeconds = 10, -- the Phase power-up lasts longer (+ the Duration upgrade)
+	-- asteroid patterns (chances per cell in Config.Biomes)
+	wallSpacing = 9, -- rock lattice of a wall; too tight to fly through except at its gap
+	wallGap = 11, -- radius of the hole in a wall
+	pillarSpacing = 8, -- rocks stacked into a column across the whole cell height
 	invulnerableAfterHit = 1.2,
 }
 
@@ -433,6 +440,7 @@ Config.Powerups = {
 	Magnet = { icon = "🧲", color = Color3.fromRGB(255, 80, 80), text = "MAGNET" },
 	Bubble = { icon = "🫧", color = Color3.fromRGB(110, 210, 255), text = "BUBBLE SHIELD" },
 	Double = { icon = "✖2", color = Color3.fromRGB(255, 220, 60), text = "DOUBLE CREDITS" },
+	Phase = { icon = "👻", color = Color3.fromRGB(190, 120, 255), text = "PHASE: fly through rocks" },
 }
 
 -- Permanent upgrades (credits). price = base * (level + 1) for the next level.
@@ -469,19 +477,19 @@ Config.Missions = {
 
 -- Difficulty per biome (one biome = Config.Run.zoneLength studs). Within a biome every value
 -- ramps from its own row toward the next biome's row, so difficulty climbs steadily.
---   speed   : multiplier on the ship's speed
 --   rocks   : asteroids per row (before the mode multiplier)
+--   walls   : chance per cell of a rock wall with one hole to thread
+--   pillars : chance per cell of a column of rocks across the cell's height (slalom)
 --   comets / gates / holes / giants : spawn chances (per cell, scaled by cell area), 0 = none
 -- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
 Config.Biomes = {
-	{ speed = 0.8, rocks = 2.0, comets = 0, gates = 0, holes = 0, giants = 0 },
-	{ speed = 0.9, rocks = 3.5, comets = 0.03, gates = 0.015, holes = 0, giants = 0 },
-	{ speed = 1.0, rocks = 6.0, comets = 0.06, gates = 0.035, holes = 0.01, giants = 0.004 },
-	{ speed = 1.1, rocks = 8.5, comets = 0.08, gates = 0.05, holes = 0.02, giants = 0.008 },
-	{ speed = 1.2, rocks = 11, comets = 0.1, gates = 0.06, holes = 0.03, giants = 0.012 },
+	{ rocks = 2.0, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ rocks = 3.5, walls = 0.015, pillars = 0.03, comets = 0.03, gates = 0.015, holes = 0, giants = 0 },
+	{ rocks = 5.0, walls = 0.03, pillars = 0.05, comets = 0.06, gates = 0.035, holes = 0.01, giants = 0.004 },
+	{ rocks = 6.5, walls = 0.05, pillars = 0.07, comets = 0.08, gates = 0.05, holes = 0.02, giants = 0.008 },
+	{ rocks = 8.0, walls = 0.07, pillars = 0.09, comets = 0.1, gates = 0.06, holes = 0.03, giants = 0.012 },
 }
 Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
-Config.MaxBiomeSpeed = 1.6 -- cap used by the server's distance check
 
 -- Difficulty values at distance z (lerped inside the biome toward the next one)
 function Config.difficulty(z: number, calm: boolean?)
@@ -497,8 +505,9 @@ function Config.difficulty(z: number, calm: boolean?)
 		local base = Config.Biomes[math.min(i + 1, n)]
 		local k = 1 + loops * Config.BiomeLoopRamp
 		return {
-			speed = math.min(base.speed * (1 + loops * 0.05), Config.MaxBiomeSpeed),
 			rocks = base.rocks * k,
+			walls = base.walls * k,
+			pillars = base.pillars * k,
 			comets = base.comets * k,
 			gates = base.gates * k,
 			holes = base.holes * k,
@@ -511,7 +520,7 @@ function Config.difficulty(z: number, calm: boolean?)
 		out[key] = value + (b[key] - value) * t
 	end
 	if calm then
-		out.comets, out.gates, out.holes, out.giants = 0, 0, 0, 0
+		out.comets, out.gates, out.holes, out.giants, out.walls, out.pillars = 0, 0, 0, 0, 0, 0
 	end
 	return out
 end

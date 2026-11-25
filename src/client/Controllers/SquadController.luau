@@ -135,7 +135,7 @@ function SquadController:Start()
 			end
 		end
 		-- the solo menu hides while you stand on a pad, and comes back when you step off
-		local menu = gui:FindFirstChild("Menu") :: GuiObject?
+		local menu = gui:FindFirstChild("Menu", true) :: GuiObject?
 		local hud = gui:FindFirstChild("Hud") :: GuiObject?
 		if menu and (mine ~= nil) ~= (state.pad ~= nil) then
 			if mine then

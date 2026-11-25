@@ -150,7 +150,7 @@ function PadService:_launch(pad: Pad)
 		gameService:BeginRun(p, mode)
 		-- off the pad, so you come back to the spawn (and don't rejoin the pad) after the run
 		if p.Character then
-			p.Character:PivotTo(CFrame.new(H.spawn + Vector3.new((i - 2.5) * 4, 3, 0)))
+			p.Character:PivotTo(CFrame.new(H.spawn + Vector3.new((i - 2.5) * 2.4, 3, 0)))
 		end
 		squadOf[p] = squad
 		Remotes.Squad:FireClient(p, "Launch", { seed = seed, galaxy = galaxy, mode = mode, squad = names(squad) })

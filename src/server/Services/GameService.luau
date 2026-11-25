@@ -28,7 +28,7 @@ function GameService:_endRun(player: Player, result)
 	local duration = os.clock() - started
 	local ship = Config.ship(profile.ship)
 	local mode = Config.mode(run.mode)
-	local topSpeed = ship.maxSpeed * mode.speed * R.boostMultiplier * Config.MaxBiomeSpeed
+	local topSpeed = ship.maxSpeed * mode.speed * R.boostMultiplier
 	local headStart = (profile.upgrades.HeadStart or 0) * Config.HeadStartPerLevel
 	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50 + headStart)
 	local crystals = math.clamp(math.floor(tonumber(result.crystals) or 0), 0, math.floor(distance / R.slab) + 1)
