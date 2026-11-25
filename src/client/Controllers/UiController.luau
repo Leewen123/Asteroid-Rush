@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(script.Parent.Parent.Ui)
+local RaceShow = require(script.Parent.Parent.RaceShow)
 local FlightController = require(script.Parent.FlightController)
 local HangarController = require(script.Parent.HangarController)
 
@@ -886,9 +887,11 @@ function UiController:Start()
 
 	FlightController.Ended.Event:Connect(function(run)
 		hud.Visible = false
-		UiController.Music(false)
+		if not run.race then
+			UiController.Music(false) -- races keep their music while you spectate
+		end
 		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
-		resultTitle.Text = if ok and result.finished then "🏁 FINISHED!" else "💥 ELIMINATED"
+		resultTitle.Text = if ok and result.finished then "FINISHED!" else "DIDN'T FINISH"
 		resultTitle.TextColor3 = if ok and result.finished then C.gold else C.danger
 		if ok and result.race then
 			resultText.Text =
@@ -915,7 +918,21 @@ function UiController:Start()
 		else
 			resultText.Text = tostring(result)
 		end
-		results.Visible = true
+		-- races: the results wait for the podium and the news (RaceOver below)
+		if not run.race then
+			results.Visible = true
+		end
+	end)
+
+	-- end of a race: Galaxia News front page, then a fade back to the lobby with the results
+	FlightController.RaceOver.Event:Connect(function(data, log, podium, racerDef)
+		RaceShow.news(data, log, podium, FlightController.buildShip, racerDef)
+		RaceShow.fade(function()
+			FlightController.CleanupRace()
+			hud.Visible = false
+			UiController.Music(false)
+			results.Visible = true
+		end)
 	end)
 
 	-- matchmaking overlay while the race fills up (bots join at the end of the countdown)
@@ -1012,6 +1029,7 @@ function UiController:Start()
 			circuit = race.circuit,
 			teams = race.teams,
 			team = race.team,
+			racers = race.racers,
 		})
 	end
 

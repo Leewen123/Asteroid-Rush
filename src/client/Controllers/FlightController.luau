@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RaceShow = require(script.Parent.Parent.RaceShow)
 
 local R = Config.Run
 local player = Players.LocalPlayer
@@ -23,6 +24,9 @@ FlightController.Pickup = Instance.new("BindableEvent") -- (screen position, cre
 FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slow-motion crash plays)
 FlightController.ReviveOffer = Instance.new("BindableEvent") -- (cost) after a crash, once per run
 FlightController.Respawning = Instance.new("BindableEvent") -- (seconds left, or nil when done) races
+-- (overData, log, podium, racerDef) after the podium: the UI shows the news, then calls CleanupRace
+FlightController.RaceOver = Instance.new("BindableEvent")
+FlightController.CleanupRace = function() end -- set per race: tears the race world down
 
 local reviveAnswer: boolean? = nil
 -- The UI answers the revive offer (true = paid and continue)
@@ -126,7 +130,8 @@ end
 
 local function buildStation(
 	title: string,
-	seed: number
+	seed: number,
+	names: { string }? -- racers' names: some fans hold up a flag with one
 ): (Model, {
 	{
 		body: BasePart,
@@ -227,6 +232,38 @@ local function buildStation(
 					shocked = shocked,
 				})
 			end
+		end
+	end
+	-- name flags: every few fans holds up a pole with a flag showing a racer's name (moves with them)
+	if names and #names > 0 then
+		for i = 3, #fans, 5 do
+			local fan = fans[i]
+			local name = names[(i // 5) % #names + 1]
+			local poleOffset = CFrame.new(0.4, 3.6, 1.4)
+			local flagOffset = CFrame.new(0.4, 5.2, 3.2)
+			local pole = box(Vector3.new(0.2, 5, 0.2), fan.base * poleOffset, Color3.fromRGB(200, 200, 210))
+			local cloth = box(
+				Vector3.new(0.15, 2, 3.4),
+				fan.base * flagOffset,
+				CROWD[rng:NextInteger(1, #CROWD)],
+				Enum.Material.Fabric
+			)
+			for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
+				local flagGui = Instance.new("SurfaceGui")
+				flagGui.Face = face
+				flagGui.CanvasSize = Vector2.new(170, 100)
+				flagGui.Parent = cloth
+				local nameLabel = Instance.new("TextLabel")
+				nameLabel.Size = UDim2.fromScale(1, 1)
+				nameLabel.BackgroundTransparency = 1
+				nameLabel.Font = Enum.Font.LuckiestGuy
+				nameLabel.TextScaled = true
+				nameLabel.TextColor3 = Color3.new(1, 1, 1)
+				nameLabel.TextStrokeTransparency = 0.2
+				nameLabel.Text = (string.gsub(name, "🤖 ", ""))
+				nameLabel.Parent = flagGui
+			end
+			fan.extra = { { part = pole, offset = poleOffset }, { part = cloth, offset = flagOffset } }
 		end
 	end
 	-- flags and spotlights along the front rail
@@ -527,7 +564,14 @@ end
 function FlightController:Run(
 	shipId: string,
 	modeId: string?,
-	opts: { seed: number?, galaxy: string?, circuit: string?, teams: { any }?, team: number? }?
+	opts: {
+		seed: number?,
+		galaxy: string?,
+		circuit: string?,
+		teams: { any }?,
+		team: number?,
+		racers: { any }?,
+	}?
 )
 	if running then
 		return
@@ -1073,6 +1117,16 @@ function FlightController:Run(
 	local ghosts = {} -- [name] = { model, state, sx, sy, sz, vz, st, x, y, z }
 	local raceConn: RBXScriptConnection? = nil
 	local raceVerdict: string? = nil -- after a crash in a race: "Respawn", "Out" or "TimeUp"
+	local raceLog = { crashes = {} } -- for the Galaxia News headlines
+	local overData = nil -- the server's "Over" payload (race result)
+	local ended = false -- our run is over (finished / out / time up): spectating until overData
+	local endShow -- podium + news (defined below)
+	local racerDefs = {} -- [name] = ship def with paint and decor (podium, news photos)
+	for _, r in (opts and opts.racers) or {} do
+		local d = table.clone(Config.ship(r.ship))
+		d.paint, d.decor = r.paint, r.decor
+		racerDefs[r.name] = d
+	end
 	local stationsReact: (number) -> () -- crowd gasps at a crash (defined with the stations below)
 	local lastSent = 0
 	if circuit then
@@ -1096,6 +1150,13 @@ function FlightController:Run(
 		line.Parent = folder
 		finishLine = line
 		raceConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, list)
+			if kind == "Over" then
+				overData = list
+				if ended then
+					task.spawn(endShow)
+				end
+				return
+			end
 			if kind == "Respawn" or kind == "Out" or kind == "TimeUp" then
 				raceVerdict = kind
 				if kind == "TimeUp" and running then
@@ -1161,6 +1222,7 @@ function FlightController:Run(
 					if g.state ~= r.state then
 						-- crashed: the ghost vanishes for the cooldown and comes back where it crashed
 						if r.state == "down" then
+							raceLog.crashes[r.name] = (raceLog.crashes[r.name] or 0) + 1
 							stationsReact(r.z)
 							FlightController.Popup:Fire(`{r.name} crashed`, Color3.fromRGB(255, 140, 90))
 						elseif r.state == "out" then
@@ -1204,13 +1266,17 @@ function FlightController:Run(
 		table.insert(stationPlan, { z = circuit.length, side = -1, finish = true })
 	end
 	local stations = {}
+	local racerNames = {}
+	for _, r in (opts and opts.racers) or {} do
+		table.insert(racerNames, r.name)
+	end
 	local function updateStations(now: number)
 		for i = #stationPlan, 1, -1 do
 			local plan = stationPlan[i]
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
-				local model, fans = buildStation(title, runSeed + i)
+				local model, fans = buildStation(title, runSeed + i, racerNames)
 				-- off to the side of the field, stands turned toward the track
 				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
@@ -1250,6 +1316,13 @@ function FlightController:Run(
 					end
 					fan.body.CFrame = cf
 					fan.head.CFrame = cf * HEAD * (if shocked then CFrame.Angles(math.rad(12), 0, 0) else CFrame.new())
+					if fan.extra then
+						-- the flag waves side to side
+						local wave = CFrame.Angles(math.sin(now * 4 + fan.phase) * 0.15, 0, 0)
+						for _, e in fan.extra do
+							e.part.CFrame = cf * wave * e.offset
+						end
+					end
 				end
 			end
 		end
@@ -1262,7 +1335,7 @@ function FlightController:Run(
 			end
 		end
 	end
-	local function raceStep(dt: number)
+	local function raceStep(dt: number, spectating: boolean?)
 		local now = os.clock()
 		-- Studio test switch: DevShock makes the nearby crowd react as if a ship just crashed
 		if RunService:IsStudio() and player:GetAttribute("DevShock") then
@@ -1282,7 +1355,7 @@ function FlightController:Run(
 		if finishLine then
 			finishLine:PivotTo(CFrame.new(origin + Vector3.new(x, y, -(circuit :: any).length)))
 		end
-		if now - lastSent > 0.2 then
+		if not spectating and now - lastSent > 0.2 then
 			lastSent = now
 			Remotes.Race:FireServer("Pos", x, y, z)
 		end
@@ -1331,6 +1404,7 @@ function FlightController:Run(
 		if circuit then
 			stationsReact(z)
 			raceVerdict = nil
+			raceLog.crashes[player.DisplayName] = (raceLog.crashes[player.DisplayName] or 0) + 1
 			Remotes.Race:FireServer("Crash", z) -- starts the respawn cooldown
 		end
 		RunService:UnbindFromRenderStep("Flight")
@@ -1616,7 +1690,14 @@ function FlightController:Run(
 	end
 
 	-- after a crash (finished = false) or crossing a circuit's finish line
-	endRun = function(finished: boolean)
+	-- tear the race world down and give the lobby back
+	local cleanedUp = false
+	local function cleanup()
+		if cleanedUp then
+			return
+		end
+		cleanedUp = true
+		RunService:UnbindFromRenderStep("Spectate")
 		if raceConn then
 			raceConn:Disconnect()
 		end
@@ -1631,7 +1712,183 @@ function FlightController:Run(
 		if root then
 			root.Anchored = false
 		end
-		FlightController.Ended:Fire({
+	end
+	FlightController.CleanupRace = cleanup
+
+	-- Spectating (races, after you finish or drop out): watch the rest of the race with a chase
+	-- camera on any racer (< >) or the crowd's view from the stands (CROWD)
+	local spectateGui: ScreenGui? = nil
+	local function startSpectate()
+		local camMode = "follow"
+		local targetName: string? = nil
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "Spectate"
+		gui.IgnoreGuiInset = true
+		gui.Parent = player:WaitForChild("PlayerGui")
+		spectateGui = gui
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 1)
+		bar.Position = UDim2.new(0.5, 0, 1, -24)
+		bar.Size = UDim2.fromOffset(640, 64)
+		bar.BackgroundColor3 = Color3.fromRGB(12, 14, 28)
+		bar.BackgroundTransparency = 0.2
+		bar.Parent = gui
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = UDim.new(0, 12)
+		bc.Parent = bar
+		local function button(text: string, left: number, w: number, onClick: () -> ())
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.fromOffset(w, 48)
+			b.Position = UDim2.fromOffset(left, 8)
+			b.BackgroundColor3 = Color3.fromRGB(40, 46, 80)
+			b.Font = Enum.Font.LuckiestGuy
+			b.TextSize = 24
+			b.TextColor3 = Color3.new(1, 1, 1)
+			b.Text = text
+			b.Parent = bar
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 10)
+			c.Parent = b
+			b.Activated:Connect(onClick)
+			return b
+		end
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Size = UDim2.fromOffset(300, 48)
+		nameLabel.Position = UDim2.fromOffset(220, 8)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Font = Enum.Font.FredokaOne
+		nameLabel.TextScaled = true
+		nameLabel.TextColor3 = Color3.fromRGB(255, 225, 120)
+		nameLabel.Parent = bar
+		local function flyingNames(): { string }
+			local list = {}
+			for name, g in ghosts do
+				if g.model and g.state == "flying" then
+					table.insert(list, name)
+				end
+			end
+			table.sort(list)
+			return list
+		end
+		local function cycle(dir: number)
+			local list = flyingNames()
+			if #list == 0 then
+				return
+			end
+			local i = table.find(list, targetName or "") or 0
+			targetName = list[(i - 1 + dir) % #list + 1]
+			camMode = "follow"
+		end
+		local crowdButton
+		button("<", 160, 56, function()
+			cycle(-1)
+		end)
+		button(">", 524, 56, function()
+			cycle(1)
+		end)
+		crowdButton = button("CROWD", 8, 140, function()
+			camMode = if camMode == "crowd" then "follow" else "crowd"
+		end)
+		local hint = Instance.new("TextLabel")
+		hint.Size = UDim2.new(1, 0, 0, 30)
+		hint.Position = UDim2.fromOffset(0, -36)
+		hint.BackgroundTransparency = 1
+		hint.Font = Enum.Font.FredokaOne
+		hint.TextSize = 24
+		hint.TextColor3 = Color3.fromRGB(200, 210, 230)
+		hint.TextStrokeTransparency = 0.4
+		hint.Text = "SPECTATING  ·  waiting for the other racers"
+		hint.Parent = bar
+		local crowdEye: Vector3? = nil
+		RunService:BindToRenderStep("Spectate", Enum.RenderPriority.Camera.Value + 1, function(dt)
+			local g = targetName and ghosts[targetName]
+			if not g or not g.model or g.state ~= "flying" then
+				targetName = nil
+				cycle(1)
+				g = targetName and ghosts[targetName]
+			end
+			if g then
+				x, y, z = g.x, g.y, g.z
+			end
+			raceStep(dt, true)
+			updateCells() -- stream the asteroid field around the racer we watch
+			local target = origin + Vector3.new(x, y, -z)
+			if camMode == "crowd" then
+				-- from the stands: the nearest station ahead (or a trackside spot), looking at the racer
+				local best, bestD = nil, math.huge
+				for _, st in stations do
+					local d = st.z - z
+					if d > -80 and d < bestD then
+						best, bestD = st, d
+					end
+				end
+				if best then
+					crowdEye = best.model:GetPivot().Position + Vector3.new(0, 16, 0)
+				elseif not crowdEye or (crowdEye - target).Magnitude > 500 then
+					crowdEye = target + Vector3.new(90, 25, -260)
+				end
+				camera.CFrame = CFrame.lookAt(crowdEye :: Vector3, target)
+				nameLabel.Text = if targetName then `crowd: {targetName}` else "crowd"
+			else
+				camera.CFrame = CFrame.lookAt(target + Vector3.new(0, 7, 24), target + Vector3.new(0, 1, -40))
+				nameLabel.Text = targetName or "no racer left"
+			end
+			crowdButton.BackgroundColor3 = if camMode == "crowd"
+				then Color3.fromRGB(230, 160, 40)
+				else Color3.fromRGB(40, 46, 80)
+		end)
+	end
+
+	-- after the race (podium for the top 3 at the finish line, then the news via the UI)
+	endShow = function()
+		RunService:UnbindFromRenderStep("Spectate")
+		if spectateGui then
+			spectateGui:Destroy()
+			spectateGui = nil
+		end
+		local data = overData
+		if not data then
+			return
+		end
+		local top = {}
+		for i = 1, 3 do
+			local row = data.standings[i]
+			if row and row.state == "done" then
+				table.insert(top, { name = row.name })
+			end
+		end
+		-- the podium stands on the finish line, between the two finish grandstands
+		local center = origin + Vector3.new(x, y - 12, -(circuit :: any).length - 30)
+		-- clear the stage: no finish-line tiles or asteroids in front of the podium
+		if finishLine then
+			finishLine:Destroy()
+			finishLine = nil
+		end
+		for _, child in folder:GetChildren() do
+			if child:IsA("BasePart") and (child.Position - center).Magnitude < 260 then
+				child:Destroy()
+			end
+		end
+		for _, rock in rocks do
+			if not rock.dead and (rock.center - center).Magnitude < 260 then
+				kill(rock)
+				rock.dead = true
+			end
+		end
+		local podium = nil
+		if #top > 0 then
+			podium = RaceShow.podium(folder, center, top, FlightController.buildShip, function(r)
+				return racerDefs[r.name] or def
+			end, 7)
+		end
+		FlightController.RaceOver:Fire(data, raceLog, podium, function(name: string?)
+			return name and (racerDefs[name] or (name == player.DisplayName and def or nil))
+		end)
+	end
+
+	-- after a crash (finished = false), crossing a circuit's finish line, or time up
+	endRun = function(finished: boolean)
+		local result = {
 			distance = if finished and circuit then circuit.length else z,
 			crystals = crystals,
 			nearMissCredits = nearMissCredits + math.floor(bonusCredits),
@@ -1640,7 +1897,24 @@ function FlightController:Run(
 			duration = os.clock() - started,
 			finished = finished,
 			raceTime = raceTime,
-		})
+			race = circuit ~= nil,
+		}
+		if not circuit then
+			cleanup()
+			FlightController.Ended:Fire(result)
+			return
+		end
+		-- races: the world stays; you watch the rest of the race until the result comes in
+		ended = true
+		sfx.engine:Stop()
+		ship:Destroy()
+		racerDefs[player.DisplayName] = racerDefs[player.DisplayName] or def
+		FlightController.Ended:Fire(result)
+		if overData then
+			task.spawn(endShow)
+		else
+			startSpectate()
+		end
 	end
 
 	-- the finish line: a short fly-through with the camera left at the line, then the results

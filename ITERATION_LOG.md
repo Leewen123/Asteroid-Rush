@@ -176,3 +176,18 @@
   - **Ship Shop:** a showroom with every ship parked on a cradle (name and price or OWNED; prompt "Buy"/"Select" opens the shop), a counter with two terminals and a robot clerk.
   - **Pilot Lounge:** terminals (E) for CUSTOMIZE in a glass paint booth, UPGRADES at a workbench, GALAXIES under a big galaxy-map screen, STORE at a vending machine and TROPHIES at a trophy case, plus couches, a table and plants.
 - The terminals open the same windows as the menu buttons (`UiController.Openers`, ProximityPrompts with an `Opens` attribute).
+
+## 2026-11-26: Playtest round 5 (sections 1, 3, 4)
+- **1. Quick fixes:** the Store list scrolls (the 100,000 Credits row was cut off); explosions 0.9 → 0.3 volume (under the music at 0.35). Menu music untouched.
+- **3. Race flow:**
+  - Mario Kart countdown: 3 / 2 / 1 slam in (red, orange, yellow) with a beep each, the lights flash on; GO! is green, higher-pitched, with a shockwave ring and sparks.
+  - Respawns instead of elimination, in every mode: a crash costs a 4 s cooldown ("RESPAWN IN 3"), then you relaunch where you crashed with 2 s of invulnerability. Circuits are 60% longer (4 / 5.5 / 7 / 8.5 km). Bots crash and respawn too.
+  - The race ends 30 s after the first finish (the rest are DNF, by distance).
+  - Ring boost: 1 s of invulnerability with a pulsing golden aura.
+  - Squads race team vs team: launch-pad squads queue for rival squads on the same circuit; bot teammates fill teams (2 teams of 4, or 3-4 teams of 2) and bot teams fill the rest. Points by finishing place (15, 12, 10...) are summed per team. A crashed racer only respawns if a teammate is still flying when the cooldown ends, otherwise they're out. Team-coloured name tags.
+- **4. End of race:**
+  - Spectating after you finish or drop out: chase cam on any racer (< >) or CROWD cam from the nearest grandstand; the field streams around the racer you watch.
+  - Podium for the top 3 at the finish line, between the two finish grandstands: gold/silver/bronze steps, their ships, checkered flags, confetti and fireworks, orbiting camera (Space skips).
+  - Fans in every grandstand hold flags with racers' names.
+  - Galaxia News: a holographic front page (scanlines, flicker): headline ("X WINS THE ROOKIE BELT!", or the winning team), sub-headline (2nd place, or "Photo finish!" under 0.6 s), a crash story ("X crashed 3 times!") with a crash photo, "Pilot of the day" with your ship and a quote, and a standings ticker. Photos are ViewportFrame scenes (the podium clone, a rebuilt crash).
+  - Soft transition: fade to black, back to the lobby, fade in to the results.
