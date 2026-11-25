@@ -200,7 +200,12 @@ function SquadController:Start()
 		elseif kind == "Launch" then
 			state.launched = true
 			panel.Visible = false
-			UiController:Toast(`🚀 Squad launch: {data.squad:gsub(",", ", ")}`, C.good)
+			UiController:Toast(`Squad launch: {data.squad:gsub(",", ", ")}`, C.good)
+		elseif kind == "Queued" then
+			UiController:Toast(
+				`Team race: {data.squads} squad{if data.squads == 1 then "" else "s"} ready, looking for rival teams...`,
+				C.gold
+			)
 		elseif kind == "Result" then
 			UiController:Toast(`💥 {data.name} crashed at {data.text} m`, C.gold)
 		end

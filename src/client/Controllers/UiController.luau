@@ -813,6 +813,24 @@ function UiController:Start()
 		Visible = false,
 		Parent = gui,
 	})
+	-- respawn countdown after a crash in a race
+	local respawnLabel = Ui.label({
+		Name = "Respawn",
+		Size = UDim2.new(1, 0, 0, 90),
+		Position = UDim2.fromScale(0, 0.62),
+		Text = "",
+		TextSize = 64,
+		Font = Ui.Fonts.title,
+		TextColor3 = C.gold,
+		Visible = false,
+		Parent = gui,
+	})
+	FlightController.Respawning.Event:Connect(function(left)
+		respawnLabel.Visible = left ~= nil
+		if left then
+			respawnLabel.Text = if left > 0 then `RESPAWN IN {left}` else "RESPAWNING..."
+		end
+	end)
 	FlightController.Crashing.Event:Connect(function(on)
 		skipHint.Visible = on
 	end)
@@ -948,9 +966,15 @@ function UiController:Start()
 
 	-- RACE: join the selected circuit's queue. The server answers with Race "Start" (below).
 	-- race = { circuit, seed, galaxy } from that event: launch for real.
-	function UiController.Play(
-		race: { circuit: string, seed: number, galaxy: string?, startIn: number?, racers: any? }?
-	)
+	function UiController.Play(race: {
+		circuit: string,
+		seed: number,
+		galaxy: string?,
+		startIn: number?,
+		racers: any?,
+		teams: any?,
+		team: number?,
+	}?)
 		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
@@ -982,7 +1006,13 @@ function UiController:Start()
 		end
 		hud.Visible = true
 		UiController.ResetWallet()
-		FlightController:Run(shipId, modeId, { seed = race.seed, galaxy = race.galaxy, circuit = race.circuit })
+		FlightController:Run(shipId, modeId, {
+			seed = race.seed,
+			galaxy = race.galaxy,
+			circuit = race.circuit,
+			teams = race.teams,
+			team = race.team,
+		})
 	end
 
 	Remotes.Race.OnClientEvent:Connect(function(kind: string, data)
@@ -994,19 +1024,34 @@ function UiController:Start()
 				galaxy = data.galaxy,
 				startIn = data.startIn,
 				racers = data.racers,
+				teams = data.teams,
+				team = data.team,
 			})
+			if data.teams and data.team then
+				local mine = data.teams[data.team]
+				UiController:Toast(`Team race: you fly for team {mine.name}`, mine.color)
+			end
 		elseif kind == "Over" then
 			local lines = {
 				`\n{data.circuit}{if data.training then " (training)" else ""}: {if data.finished
 					then "you finished"
-					else "you were eliminated"}`,
+					else "you didn't finish"}`,
 			}
+			-- team race: team scores first (points by finishing place)
+			if data.teams then
+				for _, t in data.teams do
+					local mark = if t.team == data.myTeam then "▶ " else ""
+					table.insert(lines, `{mark}Team {t.name}   {t.score} pts`)
+				end
+				table.insert(lines, "")
+			end
 			local ordinal = { "1st", "2nd", "3rd" }
 			for _, r in data.standings do
 				local mark = if r.place == data.place then "▶ " else ""
 				local tail = if r.state == "done"
 					then string.format("%.1f s", r.time or 0)
-					else `💥 {Format.number(r.distance)} m`
+					elseif r.state == "out" then `OUT at {Format.number(r.distance)} m`
+					else `DNF {Format.number(r.distance)} m`
 				table.insert(lines, `{mark}{ordinal[r.place] or (r.place .. "th")}  {r.name}   {tail}`)
 			end
 			table.insert(

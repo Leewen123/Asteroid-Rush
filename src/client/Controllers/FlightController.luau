@@ -22,6 +22,7 @@ FlightController.Popup = Instance.new("BindableEvent") -- (text, color)
 FlightController.Pickup = Instance.new("BindableEvent") -- (screen position, credits) a crystal flies to the wallet
 FlightController.Crashing = Instance.new("BindableEvent") -- (true while the slow-motion crash plays)
 FlightController.ReviveOffer = Instance.new("BindableEvent") -- (cost) after a crash, once per run
+FlightController.Respawning = Instance.new("BindableEvent") -- (seconds left, or nil when done) races
 
 local reviveAnswer: boolean? = nil
 -- The UI answers the revive offer (true = paid and continue)
@@ -526,7 +527,7 @@ end
 function FlightController:Run(
 	shipId: string,
 	modeId: string?,
-	opts: { seed: number?, galaxy: string?, circuit: string? }?
+	opts: { seed: number?, galaxy: string?, circuit: string?, teams: { any }?, team: number? }?
 )
 	if running then
 		return
@@ -610,6 +611,7 @@ function FlightController:Run(
 	local comets = {} -- rocks that move across the field
 	local rings = {}
 	local burstUntil = 0 -- speed burst after a ring
+	local boostAuraUntil = 0 -- golden aura while the ring burst makes you invulnerable
 	local holes = {}
 	local gates = {}
 	local giants = {} -- huge meteorites crossing the field, smashing the rocks in their way
@@ -1070,6 +1072,7 @@ function FlightController:Run(
 	local finishLine: Model? = nil
 	local ghosts = {} -- [name] = { model, state, sx, sy, sz, vz, st, x, y, z }
 	local raceConn: RBXScriptConnection? = nil
+	local raceVerdict: string? = nil -- after a crash in a race: "Respawn", "Out" or "TimeUp"
 	local stationsReact: (number) -> () -- crowd gasps at a crash (defined with the stations below)
 	local lastSent = 0
 	if circuit then
@@ -1093,6 +1096,17 @@ function FlightController:Run(
 		line.Parent = folder
 		finishLine = line
 		raceConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, list)
+			if kind == "Respawn" or kind == "Out" or kind == "TimeUp" then
+				raceVerdict = kind
+				if kind == "TimeUp" and running then
+					-- still flying when the time ran out: classified by distance
+					running = false
+					RunService:UnbindFromRenderStep("Flight")
+					FlightController.Popup:Fire("TIME UP!", Color3.fromRGB(255, 200, 80))
+					task.spawn(endRun, false)
+				end
+				return
+			end
 			if kind ~= "Pos" then
 				return
 			end
@@ -1112,7 +1126,7 @@ function FlightController:Run(
 							y = r.y,
 							z = r.z,
 						}
-						if r.state == "flying" then
+						if r.state ~= "out" and r.state ~= "done" then
 							local ghostDef = table.clone(Config.ship(r.ship))
 							ghostDef.paint, ghostDef.decor = r.paint, r.decor
 							local model = FlightController.buildShip(ghostDef, folder)
@@ -1130,26 +1144,39 @@ function FlightController:Run(
 							text.BackgroundTransparency = 1
 							text.Font = Enum.Font.FredokaOne
 							text.TextScaled = true
-							text.TextColor3 = Color3.new(1, 1, 1)
+							local teams = opts and opts.teams
+							text.TextColor3 = if teams
+									and r.team
+									and teams[r.team]
+								then teams[r.team].color
+								else Color3.new(1, 1, 1)
 							text.TextStrokeTransparency = 0.3
-							text.Text = r.name
+							text.Text = if teams and r.team and r.team == opts.team then `{r.name} (team)` else r.name
 							text.Parent = tag
 							tag.Parent = model.PrimaryPart
 							g.model = model
 						end
 						ghosts[r.name] = g
 					end
-					if g.state == "flying" and r.state ~= "flying" then
-						if r.state == "out" then
+					if g.state ~= r.state then
+						-- crashed: the ghost vanishes for the cooldown and comes back where it crashed
+						if r.state == "down" then
 							stationsReact(r.z)
+							FlightController.Popup:Fire(`{r.name} crashed`, Color3.fromRGB(255, 140, 90))
+						elseif r.state == "out" then
+							FlightController.Popup:Fire(`{r.name} is OUT`, Color3.fromRGB(255, 90, 80))
+						elseif r.state == "done" then
+							FlightController.Popup:Fire(`{r.name} finished`, Color3.fromRGB(255, 220, 90))
 						end
-						FlightController.Popup:Fire(
-							if r.state == "done" then `🏁 {r.name} finished` else `💥 {r.name} is OUT`,
-							if r.state == "done" then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 110, 90)
-						)
 						if g.model then
-							g.model:Destroy()
-							g.model = nil
+							if r.state == "flying" then
+								g.model.Parent = folder
+							elseif r.state == "down" then
+								g.model.Parent = nil
+							else
+								g.model:Destroy()
+								g.model = nil
+							end
 						end
 					end
 					g.state = r.state
@@ -1300,8 +1327,11 @@ function FlightController:Run(
 
 	local function finish(hitRock)
 		running = false
+		local crashAt = os.clock()
 		if circuit then
 			stationsReact(z)
+			raceVerdict = nil
+			Remotes.Race:FireServer("Crash", z) -- starts the respawn cooldown
 		end
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Crashing:Fire(true)
@@ -1314,7 +1344,7 @@ function FlightController:Run(
 		local hitPos = if hitRock then hitRock.center else center
 		local shipParts = {}
 		for _, p in ship:GetDescendants() do
-			if p:IsA("BasePart") and p.Name ~= "BubbleFx" then
+			if p:IsA("BasePart") and p.Name ~= "BubbleFx" and p.Name ~= "BoostAura" then
 				table.insert(shipParts, p)
 				local emitter = p:FindFirstChildOfClass("ParticleEmitter")
 				if emitter then
@@ -1441,7 +1471,7 @@ function FlightController:Run(
 				skip = true
 			end
 		end)
-		local SLOW = 0.3 -- slow-motion speed
+		local SLOW = if circuit then 0.6 else 0.3 -- slow-motion speed (shorter in races: cooldown)
 		local LENGTH = 2 -- seconds of (slowed) crash time
 		local big, bigLight = nil, nil
 		local simT = 0
@@ -1515,8 +1545,61 @@ function FlightController:Run(
 		skipConn:Disconnect()
 		FlightController.Crashing:Fire(false)
 
+		-- clear the wreck, rebuild the ship, clear rocks right around it, brief invulnerability
+		local function rebuildHere(text: string, invulnerable: number)
+			for _, child in folder:GetChildren() do
+				if child.Name == "Fireball" or child.Name == "RockChunk" or child.Name == "DustBurst" then
+					child:Destroy()
+				end
+			end
+			ship:Destroy()
+			ship = FlightController.buildShip(def, folder)
+			for _, rock in rocks do
+				if
+					not rock.dead
+					and rock.z > z - 10
+					and rock.z < z + R.reviveClear
+					and Vector2.new(rock.x - x, rock.y - y).Magnitude < R.reviveClear * 0.4
+				then
+					kill(rock)
+					rock.dead = true
+				end
+			end
+			vx, vy = 0, 0
+			combo = 0
+			speed = def.speed -- relaunch from the launch speed
+			invulnerableUntil = os.clock() + invulnerable
+			camera.FieldOfView = 70
+			sfx.engine:Play()
+			running = true
+			RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, step)
+			FlightController.Popup:Fire(text, Color3.fromRGB(90, 220, 130))
+		end
+
+		-- Races: respawn after the cooldown (the server decides: in team races you're out when
+		-- no teammate is still flying)
+		if circuit then
+			local shownAt = os.clock()
+			while raceVerdict == nil and os.clock() - shownAt < Config.Race.respawnCooldown + 8 do
+				FlightController.Respawning:Fire(
+					math.max(0, math.ceil(Config.Race.respawnCooldown - (os.clock() - crashAt)))
+				)
+				task.wait(0.1)
+			end
+			FlightController.Respawning:Fire(nil)
+			if raceVerdict == "Respawn" then
+				rebuildHere("BACK IN THE RACE!", Config.Race.respawnInvulnerable)
+				return
+			end
+			if raceVerdict == "TimeUp" then
+				return -- endRun already called by the TimeUp handler
+			end
+			endRun(false)
+			return
+		end
+
 		-- Second chance (once per run): pay to keep flying from here
-		if not revived and not circuit then -- races: a crash is an elimination
+		if not revived then
 			reviveAnswer = nil
 			FlightController.ReviveOffer:Fire(math.floor(R.reviveBase + z * R.revivePerStud))
 			local waitUntil = os.clock() + R.reviveSeconds + 1
@@ -1525,33 +1608,7 @@ function FlightController:Run(
 			end
 			if reviveAnswer then
 				revived = true
-				-- clear the wreck, rebuild the ship, clear rocks right around it, brief invulnerability
-				for _, child in folder:GetChildren() do
-					if child.Name == "Fireball" or child.Name == "RockChunk" or child.Name == "DustBurst" then
-						child:Destroy()
-					end
-				end
-				ship:Destroy()
-				ship = FlightController.buildShip(def, folder)
-				for _, rock in rocks do
-					if
-						not rock.dead
-						and rock.z > z - 10
-						and rock.z < z + R.reviveClear
-						and Vector2.new(rock.x - x, rock.y - y).Magnitude < R.reviveClear * 0.4
-					then
-						kill(rock)
-						rock.dead = true
-					end
-				end
-				vx, vy = 0, 0
-				combo = 0
-				invulnerableUntil = os.clock() + R.reviveInvulnerable
-				camera.FieldOfView = 70
-				sfx.engine:Play()
-				running = true
-				RunService:BindToRenderStep("Flight", Enum.RenderPriority.Camera.Value + 1, step)
-				FlightController.Popup:Fire("REVIVED!", Color3.fromRGB(90, 220, 130))
+				rebuildHere("REVIVED!", R.reviveInvulnerable)
 				return
 			end
 		end
@@ -1770,6 +1827,9 @@ function FlightController:Run(
 				if Vector2.new(ring.x - x, ring.y - y).Magnitude < R.ringRadius - 1 then
 					bonusCredits += R.ringCredits
 					burstUntil = os.clock() + R.ringBurstSeconds
+					-- a moment of invulnerability while the burst kicks in (golden aura)
+					invulnerableUntil = math.max(invulnerableUntil, os.clock() + R.ringInvulnerable)
+					boostAuraUntil = os.clock() + R.ringInvulnerable
 					FlightController.Popup:Fire(`💫 RING! +{R.ringCredits}`, Color3.fromRGB(90, 230, 255))
 					sfx.powerup:Play()
 				end
@@ -1848,7 +1908,9 @@ function FlightController:Run(
 		local svx, svy = vx * cr + vy * sr, -vx * sr + vy * cr
 		bank = CFrame.Angles(math.rad(svy * -0.25), 0, math.rad(-svx * 0.5))
 		FlightController.placeShip(ship, CFrame.new(shipPos) * rollCf * bank)
-		local blink = os.clock() < invulnerableUntil and math.floor(os.clock() * 10) % 2 == 0
+		local blink = os.clock() < invulnerableUntil
+			and os.clock() >= boostAuraUntil
+			and math.floor(os.clock() * 10) % 2 == 0
 		-- phasing: see-through ghost ship (flickers in its last 2 seconds)
 		local phaseLeft = (active.Phase or 0) - os.clock()
 		local ghost = phaseLeft > 0 and (phaseLeft > 2 or math.floor(os.clock() * 8) % 2 == 0)
@@ -1951,6 +2013,24 @@ function FlightController:Run(
 				pu.part:Destroy()
 				table.remove(powerups, i)
 			end
+		end
+		-- golden aura after a ring (invulnerable)
+		local auraOn = now < boostAuraUntil
+		local aura = ship:FindFirstChild("BoostAura")
+		if auraOn and not aura then
+			aura = part({
+				Name = "BoostAura",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(10, 10, 10),
+				Color = Color3.fromRGB(255, 210, 60),
+				Material = Enum.Material.ForceField,
+				Parent = ship,
+			})
+			aura:SetAttribute("Offset", CFrame.new())
+		elseif not auraOn and aura then
+			aura:Destroy()
+		elseif aura then
+			aura.Size = Vector3.one * (9 + math.sin(now * 30) * 1.2)
 		end
 		-- the bubble shows around the ship while it lasts
 		local bubbleOn = (active.Bubble or 0) > now

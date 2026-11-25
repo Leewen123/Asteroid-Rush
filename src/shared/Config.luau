@@ -440,7 +440,7 @@ Config.Circuits = {
 		id = "Rookie",
 		name = "Rookie Belt",
 		icon = "🟢",
-		length = 2500,
+		length = 4000,
 		from = 0,
 		to = 0.8,
 		trophies = 0,
@@ -451,7 +451,7 @@ Config.Circuits = {
 		id = "Comet",
 		name = "Comet Alley",
 		icon = "🔵",
-		length = 3500,
+		length = 8500,
 		from = 0.5,
 		to = 1.7,
 		trophies = 40,
@@ -462,7 +462,7 @@ Config.Circuits = {
 		id = "Nebula",
 		name = "Nebula Gauntlet",
 		icon = "🟣",
-		length = 4500,
+		length = 7000,
 		from = 1.2,
 		to = 2.6,
 		trophies = 120,
@@ -508,7 +508,22 @@ Config.Race = {
 	eliminated = 0,
 	winCredits = 1, -- x the circuit's `credits` for 1st, half for 2nd and 3rd
 	botSpeed = { 105, 150 }, -- cruise speeds (Scout 140, Nova 200; boosting goes faster)
-	botCrash = { Rookie = 0.3, Comet = 0.45, Nebula = 0.55, Inferno = 0.65 }, -- chance a bot crashes
+	botCrash = { Rookie = 0.6, Comet = 1, Nebula = 1.5, Inferno = 2 }, -- average crashes per bot per race
+	-- respawns (Mario Kart style): a crash costs `respawnCooldown` seconds, then you fly on from where
+	-- you crashed. In team races you only come back if a teammate is still flying at that moment.
+	respawnCooldown = 4,
+	respawnInvulnerable = 2,
+	finishGrace = 30, -- after the first racer crosses the line, the others have this long (then DNF)
+	-- team races (launch-pad squads): squads race as teams; bot teams fill the rest
+	teamRacers = 8,
+	points = { 15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1 }, -- by finishing place, summed per team
+	teamTrophies = { 12, 6, 3, 2 }, -- by team place
+	teams = {
+		{ name = "Nova", color = Color3.fromRGB(255, 90, 80) },
+		{ name = "Comet", color = Color3.fromRGB(80, 170, 255) },
+		{ name = "Pulsar", color = Color3.fromRGB(255, 205, 60) },
+		{ name = "Quasar", color = Color3.fromRGB(110, 220, 120) },
+	},
 	botNames = {
 		"StarDash",
 		"NovaKid",
@@ -616,6 +631,9 @@ Config.Sounds = {
 	coinBag = "rbxassetid://135483737426662", -- crystal reaches the wallet
 	musicMenu = "rbxassetid://91422592103743", -- "Beyond the Atmosphere"
 	musicRun = "rbxassetid://94656993383756", -- "Starlight Run"
+	beep = "rbxassetid://9117060347", -- ProSoundEffects "NASA transmission beep" (countdown; GO = higher pitch)
+	crowdCheer = "rbxassetid://9112779173", -- ProSoundEffects huge crowd cheering loop
+	crowdGasp = "rbxassetid://88495424108255", -- crowd gasp (crash in front of the stands)
 }
 
 -- The run happens far above the lobby, flying toward -Z
@@ -661,6 +679,7 @@ Config.Run = {
 	boostCredits = 1.5,
 	powerupChance = 0.04, -- per row
 	powerupSeconds = 8,
+	ringInvulnerable = 1, -- seconds of invulnerability after flying through a ring
 	phaseSeconds = 10, -- the Phase power-up lasts longer (+ the Duration upgrade)
 	-- asteroid patterns (chances per cell in Config.Biomes)
 	wallSpacing = 9, -- rock lattice of a wall; too tight to fly through except at its gap

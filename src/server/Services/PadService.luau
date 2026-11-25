@@ -150,7 +150,8 @@ function PadService:_launch(pad: Pad)
 		squadOf[p] = squad
 		Remotes.Squad:FireClient(p, "Launch", { squad = names(squad) })
 	end
-	self.services.RaceService:StartRace(pad.circuit, squad, pad.galaxy)
+	-- team vs team: waits a moment for other squads on the same circuit (bot teams fill the rest)
+	self.services.RaceService:QueueSquad(pad.circuit, squad, pad.galaxy)
 	table.clear(pad.members)
 	self:_reset(pad)
 	self:_publish(pad)
