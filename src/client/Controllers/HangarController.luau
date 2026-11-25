@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local FlightController = require(script.Parent.FlightController)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local H = Config.Hangar
 local player = Players.LocalPlayer
@@ -17,6 +18,7 @@ local player = Players.LocalPlayer
 local HangarController = {}
 
 local displayed: Model? = nil
+local displayStand: Model? = nil
 local busy = false
 
 local function buildScaled(shipId: string, parent: Instance): Model
@@ -46,8 +48,69 @@ local function hangarFolder(): Folder
 	return f :: Folder
 end
 
+-- A metal launch cradle: base plate, hydraulic column with a glowing collar, a saddle under the
+-- ship and two braces. `top` is where the ship's underside rests.
+local function cradle(parent: Instance, top: Vector3, width: number, floor: number?): Model
+	local model = Instance.new("Model")
+	model.Name = "Cradle"
+	local floorY = floor or 0
+	local height = math.max(1, top.Y - floorY)
+	local steel = Color3.fromRGB(150, 156, 170)
+	local dark = Color3.fromRGB(55, 58, 70)
+	local function add(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide = true, false
+		p.Size, p.CFrame, p.Color, p.Material = size, cf, color, material
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = model
+		return p
+	end
+	local x, z = top.X, top.Z
+	local vertical = CFrame.Angles(0, 0, math.rad(90)) -- cylinders stand up
+	add(
+		Vector3.new(0.6, width * 0.8, width * 0.8),
+		CFrame.new(x, floorY + 0.3, z) * vertical,
+		dark,
+		Enum.Material.DiamondPlate,
+		Enum.PartType.Cylinder
+	)
+	add(
+		Vector3.new(height, 1.6, 1.6),
+		CFrame.new(x, floorY + height / 2, z) * vertical,
+		steel,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	add(
+		Vector3.new(0.5, 2.1, 2.1),
+		CFrame.new(x, floorY + height * 0.55, z) * vertical,
+		Color3.fromRGB(60, 200, 255),
+		Enum.Material.Neon,
+		Enum.PartType.Cylinder
+	)
+	add(Vector3.new(width * 0.55, 0.5, width * 0.9), CFrame.new(x, top.Y - 0.25, z), dark, Enum.Material.Metal)
+	for _, side in { -1, 1 } do
+		-- brace from the base plate up to the saddle's edge
+		local a = Vector3.new(x + side * width * 0.32, floorY + 0.4, z)
+		local b = Vector3.new(x + side * width * 0.25, top.Y - 0.4, z)
+		add(Vector3.new(0.5, 0.5, (b - a).Magnitude), CFrame.lookAt(a:Lerp(b, 0.5), b), steel, Enum.Material.Metal)
+	end
+	model.Parent = parent
+	return model
+end
+
+-- Height from a (pivot-at-origin) ship model's pivot down to its underside, and its width
+local function underside(model: Model): (number, number)
+	local cf, size = model:GetBoundingBox()
+	local pivot = model:GetPivot()
+	return pivot.Position.Y - (cf.Position.Y - size.Y / 2), math.max(size.X, size.Z) * 0.35
+end
+
 local function displayCFrame(angle: number): CFrame
-	return CFrame.new(H.displayPad + Vector3.new(0, 5, 0)) * CFrame.Angles(0, angle, 0)
+	return CFrame.new(H.displayPad + Vector3.new(0, 9, 0)) * CFrame.Angles(0, angle, 0) -- high enough to show the cradle
 end
 
 -- (Re)builds the parked ship on the display platform
@@ -56,11 +119,18 @@ function HangarController:ShowShip(shipId: string?)
 		displayed:Destroy()
 		displayed = nil
 	end
+	if displayStand then
+		displayStand:Destroy()
+		displayStand = nil
+	end
 	if not shipId then
 		return
 	end
 	displayed = buildScaled(shipId, hangarFolder())
+	local drop, width = underside(displayed)
 	displayed:PivotTo(displayCFrame(0))
+	-- it rests (and turns) on a metal cradle instead of floating
+	displayStand = cradle(hangarFolder(), displayCFrame(0).Position - Vector3.new(0, drop, 0), width, 1.1)
 end
 
 local function easeInOut(t: number): number
@@ -247,6 +317,8 @@ function HangarController:Arrive(shipId: string)
 	local folder = hangarFolder()
 	HangarController:ShowShip(nil)
 	local ship = buildScaled(shipId, folder)
+	local drop, width = underside(ship)
+	local stand = cradle(folder, displayCFrame(0).Position - Vector3.new(0, drop, 0), width, 1.1) -- waiting for it
 	local entry = Vector3.new(0, 30, -H.size.Z / 2 - 180)
 	local hover = H.displayPad + Vector3.new(0, 18, 0)
 	local land = displayCFrame(0).Position
@@ -299,9 +371,9 @@ function HangarController:Arrive(shipId: string)
 		-- the robots hop off to their spots around the ship
 		local roverCf = roverModel:GetPivot()
 		local targets = {
-			land + Vector3.new(-13, -4, 9),
-			land + Vector3.new(13, -4, 9),
-			land + Vector3.new(0, -4, 15),
+			land + Vector3.new(-13, -8, 9),
+			land + Vector3.new(13, -8, 9),
+			land + Vector3.new(0, -8, 15),
 		}
 		play(0.9, function(t)
 			for i, bot in crew do
@@ -331,6 +403,7 @@ function HangarController:Arrive(shipId: string)
 		car:Destroy()
 	end
 	ship:Destroy()
+	stand:Destroy()
 	HangarController:ShowShip(shipId)
 	busy = false
 end
@@ -453,8 +526,10 @@ function HangarController:RaceIntro(data, seconds: number)
 		local model = FlightController.buildShip(def, folder)
 		FlightController.placeShip(model, CFrame.new())
 		model:ScaleTo(2.6)
-		local pos = Vector3.new((i - (n + 1) / 2) * 24, 4, -16) -- mid-hangar, in front of the display pad
+		local drop, width = underside(model)
+		local pos = Vector3.new((i - (n + 1) / 2) * 24, drop + 2.5, -16) -- mid-hangar, on cradles
 		model:PivotTo(CFrame.new(pos))
+		local stand = cradle(folder, pos - Vector3.new(0, drop, 0), width)
 		local tag = Instance.new("BillboardGui")
 		tag.Size = UDim2.fromScale(16, 3) -- studs
 		tag.StudsOffset = Vector3.new(0, 7, 0)
@@ -471,7 +546,7 @@ function HangarController:RaceIntro(data, seconds: number)
 		label.TextTransparency = 1
 		label.TextStrokeTransparency = 1
 		label.Parent = tag
-		grid[i] = { model = model, pos = pos, label = label }
+		grid[i] = { model = model, pos = pos, label = label, stand = stand, mine = mine }
 	end
 	-- countdown lights along the top of the bay door
 	local lamps = {}
@@ -509,7 +584,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	hint.TextSize = 26
 	hint.TextColor3 = Color3.fromRGB(200, 200, 220)
 	hint.TextStrokeTransparency = 0.4
-	hint.Text = "SPACE to skip"
+	hint.Text = "SPACE: vote to skip the show"
 	hint.Parent = overlay
 
 	local function say(text: string, t: number)
@@ -525,10 +600,24 @@ function HangarController:RaceIntro(data, seconds: number)
 	-- time budget: welcome 30%, grid 40%, countdown the rest (at least 3 s)
 	local countdown = math.min(3, seconds * 0.4)
 	local shots = math.max(0, seconds - countdown)
+	-- skip vote: SPACE votes; when more than half of the racers voted, the server moves the start
+	-- forward for everyone ("Skip") and the show cuts to the countdown
 	local skip = false
+	local voted = false
 	local conn = UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch then
+		if not voted and (input.KeyCode == Enum.KeyCode.Space or input.UserInputType == Enum.UserInputType.Touch) then
+			voted = true
+			hint.Text = "You voted to skip..."
+			Remotes.Race:FireServer("SkipVote")
+		end
+	end)
+	local voteConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, info)
+		if kind == "Votes" then
+			hint.Text = `Skip votes: {info.votes}/{info.total}  (more than half skips)`
+				.. (if voted then "" else "   ·   SPACE to vote")
+		elseif kind == "Skip" then
 			skip = true
+			endAt = math.min(endAt, os.clock() + info.startIn - 2.7)
 		end
 	end)
 	withCamera(function(camera)
@@ -581,13 +670,50 @@ function HangarController:RaceIntro(data, seconds: number)
 		end
 		big.Text = "GO!"
 		big.TextColor3 = Color3.fromRGB(90, 255, 120)
+		speech.Text = "GO GO GO!"
+		-- group launch: every racer lifts off its cradle and blasts out of the bay together
+		-- (staggered a little), the camera chasing your ship among them
+		local rng = Random.new(data.seed or 1)
+		local delays = {}
+		for i in grid do
+			delays[i] = rng:NextNumber(0, 0.35)
+		end
+		local mine = nil
+		for _, g in grid do
+			if g.mine then
+				mine = g
+			end
+		end
+		local launchStart = os.clock()
+		while os.clock() - launchStart < 2.6 do
+			local t = os.clock() - launchStart
+			for i, g in grid do
+				local tt = math.max(0, t - delays[i])
+				local lift = math.min(tt / 0.35, 1) * 2.5
+				local d = 0.5 * 130 * math.max(0, tt - 0.35) ^ 2 -- accelerate toward the bay door
+				local x = g.pos.X * (1 - 0.6 * math.clamp(d / 60, 0, 1)) -- squeeze through the door
+				g.current = Vector3.new(x, g.pos.Y + lift + d * 0.05, g.pos.Z - d)
+				g.model:PivotTo(CFrame.new(g.current) * CFrame.Angles(math.rad(-4) * math.min(d / 20, 1), 0, 0))
+			end
+			if mine and mine.current then
+				camera.CFrame =
+					CFrame.lookAt(mine.current + Vector3.new(0, 8, 34), mine.current + Vector3.new(0, 2, -40))
+				camera.FieldOfView = 70 + 20 * math.min(t / 2.6, 1)
+			else
+				camera.CFrame = wide
+			end
+			RunService.RenderStepped:Wait()
+		end
+		camera.FieldOfView = 70
 	end)
 	conn:Disconnect()
+	voteConn:Disconnect()
 	task.delay(1.2, function()
 		overlay:Destroy()
 	end)
 	for _, g in grid do
 		g.model:Destroy()
+		g.stand:Destroy()
 	end
 	host:Destroy()
 	screen:Destroy()

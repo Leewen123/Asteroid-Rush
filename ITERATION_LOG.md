@@ -156,3 +156,15 @@
   3. Countdown: 3 lights over the bay go red one by one, big 3-2-1, all green, "GO!", then the launch.
   - Space skips to the countdown, which still waits for the real start.
 - **Found:** a race once rendered empty with the camera reset to Custom (couldn't reproduce). The run now re-asserts the scripted camera every frame. The speech bubble didn't render with AlwaysOnTop, so it is sized in studs without it.
+
+## 2026-11-25: Playtest round 4: cradles, RACE gate, shocked crowd, group launch, skip vote
+- **Ships stand on metal cradles** instead of hovering: base plate, hydraulic column with a glowing collar, saddle and two braces, sized from each ship's bounding box. Used for the display ship (raised so the column shows; it turns on top), the arrival (the cradle waits on the platform and the new ship lands on it) and every ship on the race grid.
+- **RACE gate over the menu square:**
+  - Two pillars with neon trim and checkered flags, a crossbeam with gold trim, and a lit "🏁 RACE / step on the pad" panel readable from both sides.
+  - A turning hologram ring above the pad.
+  - Glowing floor arrows from the spawn to the pad.
+  - Four light posts with red rope barriers.
+- **Shocked crowd:** when a ship crashes within 450 m of a grandstand (yours or a racer eliminated near it), the fans freeze, lean back from the track trembling with heads tilted, and 😱 / 😮 / 🙀 / 😨 bubbles pop over their heads for 3 s. The crowd keeps animating during the slow-motion crash.
+- **New race launch (replaces the solo rail launch in races):** at GO, every racer lifts off its cradle and the pack blasts out of the bay together (slightly staggered, squeezing through the door), the camera chasing your ship among them.
+- **Skip vote:** SPACE during the pre-race show votes to skip and shows "Skip votes: x/y". When more than half of the real players in the race voted, the server moves the start forward for everyone (3 s countdown + launch) and every client's show cuts to the countdown, so racers still launch together. Solo = 1/1 skips.
+- **Tested:** cradles on the display and the grid, gate, a 1/1 vote skipping to the countdown, group launch, and a crash in front of the start grandstand (shock bubbles seen 1.6 s after the start).

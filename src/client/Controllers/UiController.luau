@@ -973,9 +973,11 @@ function UiController:Start()
 		UiController.Music(true)
 		-- the pre-race show fills the time until everyone launches (minus the launch cutscene)
 		if race.startIn and race.racers then
+			-- show, countdown and the whole grid launching together (ends when the race starts)
 			HangarController:RaceIntro(race, math.max(0, race.startIn - 2.7))
+		else
+			HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		end
-		HangarController:Launch(shipId) -- leaves the mothership through the bay door
 		hud.Visible = true
 		UiController.ResetWallet()
 		FlightController:Run(shipId, modeId, { seed = race.seed, galaxy = race.galaxy, circuit = race.circuit })

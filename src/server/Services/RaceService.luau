@@ -43,6 +43,8 @@ type Race = {
 	racers: { Racer },
 	over: boolean,
 	training: boolean, -- alone against bots: no trophies, no prize
+	votes: { [Player]: boolean }?, -- skip-the-show votes
+	skipped: boolean?,
 }
 
 local queues: { [string]: { players: { Player }, startsAt: number } } = {}
@@ -293,6 +295,34 @@ end
 function RaceService:Start()
 	Remotes.Race.OnServerEvent:Connect(function(player, kind, x, y, z)
 		local race = raceOf[player]
+		if kind == "SkipVote" and race and not race.skipped then
+			-- skip the pre-race show when more than half of the racers (real players) vote for it
+			race.votes = race.votes or {}
+			race.votes[player] = true
+			local votes, total = 0, 0
+			for _, r in race.racers do
+				if r.player and r.player.Parent then
+					total += 1
+					if race.votes[r.player] then
+						votes += 1
+					end
+				end
+			end
+			local skip = votes * 2 > total and race.startAt - os.clock() > RACE.launchDelay + 3.5
+			if skip then
+				race.skipped = true
+				race.startAt = os.clock() + 3 + RACE.launchDelay -- 3 s countdown, then the launch
+			end
+			for _, r in race.racers do
+				if r.player and r.player.Parent then
+					Remotes.Race:FireClient(r.player, "Votes", { votes = votes, total = total })
+					if skip then
+						Remotes.Race:FireClient(r.player, "Skip", { startIn = race.startAt - os.clock() })
+					end
+				end
+			end
+			return
+		end
 		if kind ~= "Pos" or not race or typeof(x) ~= "number" or typeof(y) ~= "number" or typeof(z) ~= "number" then
 			return
 		end

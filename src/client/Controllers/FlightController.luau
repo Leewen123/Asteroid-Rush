@@ -74,7 +74,11 @@ local CROWD = {
 local function buildStation(
 	title: string,
 	seed: number
-): (Model, { { body: BasePart, head: BasePart, base: CFrame, phase: number } })
+): (
+	Model,
+	{ { body: BasePart, head: BasePart, base: CFrame, phase: number } },
+	{ BillboardGui }
+)
 	local rng = Random.new(seed)
 	local model = Instance.new("Model")
 	model.Name = "Station"
@@ -163,6 +167,22 @@ local function buildStation(
 			end
 		end
 	end
+	-- shock bubbles over some fans (shown when a ship crashes in front of them)
+	local shock = {}
+	for i = 1, #fans, 6 do
+		local bubble = Instance.new("BillboardGui")
+		bubble.Size = UDim2.fromScale(4, 4) -- studs
+		bubble.StudsOffset = Vector3.new(0, 3, 0)
+		bubble.Enabled = false
+		local face = Instance.new("TextLabel")
+		face.Size = UDim2.fromScale(1, 1)
+		face.BackgroundTransparency = 1
+		face.TextScaled = true
+		face.Text = ({ "😱", "😮", "🙀", "😨" })[rng:NextInteger(1, 4)]
+		face.Parent = bubble
+		bubble.Parent = fans[i].head
+		table.insert(shock, bubble)
+	end
 	-- flags and spotlights along the front rail
 	for z = -length / 2 + 10, length / 2 - 10, 20 do
 		box(Vector3.new(0.4, 10, 0.4), CFrame.new(15, 2, z), hull)
@@ -184,7 +204,7 @@ local function buildStation(
 		spot.Parent = lamp
 	end
 	model.WorldPivot = CFrame.new()
-	return model, fans
+	return model, fans, shock
 end
 
 -- A small ship built from parts, nose toward -Z. Returns the model; its PrimaryPart is the body.
@@ -1005,6 +1025,7 @@ function FlightController:Run(
 	local finishLine: Model? = nil
 	local ghosts = {} -- [name] = { model, state, sx, sy, sz, vz, st, x, y, z }
 	local raceConn: RBXScriptConnection? = nil
+	local stationsReact: (number) -> () -- crowd gasps at a crash (defined with the stations below)
 	local lastSent = 0
 	if circuit then
 		local line = Instance.new("Model")
@@ -1074,6 +1095,9 @@ function FlightController:Run(
 						ghosts[r.name] = g
 					end
 					if g.state == "flying" and r.state ~= "flying" then
+						if r.state == "out" then
+							stationsReact(r.z)
+						end
 						FlightController.Popup:Fire(
 							if r.state == "done" then `🏁 {r.name} finished` else `💥 {r.name} is OUT`,
 							if r.state == "done" then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 110, 90)
@@ -1114,7 +1138,7 @@ function FlightController:Run(
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
-				local model, fans = buildStation(title, runSeed + i)
+				local model, fans, shock = buildStation(title, runSeed + i)
 				-- off to the side of the field, stands turned toward the track
 				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
@@ -1123,7 +1147,7 @@ function FlightController:Run(
 				for _, fan in fans do
 					fan.base = cf * fan.base
 				end
-				table.insert(stations, { model = model, fans = fans, z = plan.z })
+				table.insert(stations, { model = model, fans = fans, shock = shock, z = plan.z, shockUntil = 0 })
 			end
 		end
 		for i = #stations, 1, -1 do
@@ -1132,14 +1156,35 @@ function FlightController:Run(
 				st.model:Destroy()
 				table.remove(stations, i)
 			else
-				-- the crowd jumps, harder as you fly past
+				local shocked = now < st.shockUntil
+				for _, bubble in st.shock do
+					bubble.Enabled = shocked
+				end
+				-- the crowd jumps, harder as you fly past; after a crash in front of them they freeze,
+				-- lean back from the track trembling, heads tilted, and gasp
 				local excite = math.clamp(1 - math.abs(st.z - z) / 400, 0.15, 1)
 				for _, fan in st.fans do
-					local hop = math.max(0, math.sin(now * 9 + fan.phase)) * 1.6 * excite
-					local cf = fan.base * CFrame.new(0, hop, 0)
+					local cf
+					if shocked then
+						local tremble = math.sin(now * 40 + fan.phase) * 0.04
+						cf = fan.base * CFrame.Angles(0, 0, math.rad(18) + tremble)
+					else
+						local hop = math.max(0, math.sin(now * 9 + fan.phase)) * 1.6 * excite
+						cf = fan.base * CFrame.new(0, hop, 0)
+					end
 					fan.body.CFrame = cf
-					fan.head.CFrame = cf * CFrame.new(0, 2.5, 0)
+					fan.head.CFrame = cf
+						* CFrame.new(0, 2.5, 0)
+						* (if shocked then CFrame.Angles(math.rad(-15), 0, 0) else CFrame.new())
 				end
+			end
+		end
+	end
+	-- a crash at distance crashZ: the stations close to it gasp for 3 seconds
+	stationsReact = function(crashZ: number)
+		for _, st in stations do
+			if math.abs(st.z - crashZ) < 450 then
+				st.shockUntil = os.clock() + 3
 			end
 		end
 	end
@@ -1203,6 +1248,9 @@ function FlightController:Run(
 
 	local function finish(hitRock)
 		running = false
+		if circuit then
+			stationsReact(z)
+		end
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Crashing:Fire(true)
 		sfx.engine:Stop()
@@ -1353,6 +1401,9 @@ function FlightController:Run(
 		local wreckCenter = center
 		while simT < LENGTH and not skip do
 			local dt = task.wait() * SLOW
+			if circuit then
+				updateStations(os.clock())
+			end
 			simT += dt
 			-- 2) the whole ship goes up a moment later
 			if not big and simT > 0.45 then

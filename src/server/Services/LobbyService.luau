@@ -206,20 +206,118 @@ function LobbyService:_build(folder: Folder)
 	-- the menu square, a few steps in front of the spawn (the menu only opens while you stand on it)
 	local square = box("MenuSquare", Vector3.new(10, 1, 10), H.menuSquare, NEON, Enum.Material.Neon)
 	square.Transparency = 0.5
-	local sign = Instance.new("BillboardGui")
-	sign.Size = UDim2.fromOffset(200, 60)
-	sign.StudsOffset = Vector3.new(0, 7, 0)
-	sign.MaxDistance = 200
-	sign.Parent = square
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.FredokaOne
-	text.TextScaled = true
-	text.Text = "▶ MENU"
-	text.TextColor3 = Color3.fromRGB(120, 230, 255)
-	text.TextStrokeTransparency = 0.2
-	text.Parent = sign
+	-- RACE gate over the square: pillars with checkered flags, a lit panel, neon trim, a turning
+	-- hologram ring above the pad, guide arrows from the spawn, light posts and rope barriers
+	local sq = H.menuSquare
+	local gold = Color3.fromRGB(255, 200, 60)
+	for _, gateSide in { -1, 1 } do
+		local px = sq.X + gateSide * 9
+		box("GatePillar", Vector3.new(2.4, 18, 2.4), Vector3.new(px, 9, sq.Z), METAL, Enum.Material.Metal)
+		box("GatePillarTrim", Vector3.new(2.6, 18, 0.4), Vector3.new(px, 9, sq.Z - 1.3), NEON, Enum.Material.Neon)
+		box("GateFoot", Vector3.new(4, 1, 4), Vector3.new(px, 0.5, sq.Z), DARK, Enum.Material.DiamondPlate)
+		-- checkered flag on top of each pillar
+		box("FlagPole", Vector3.new(0.3, 6, 0.3), Vector3.new(px, 21, sq.Z), METAL, Enum.Material.Metal)
+		for i = 0, 3 do
+			for j = 0, 2 do
+				box(
+					"Flag",
+					Vector3.new(0.1, 1, 1),
+					Vector3.new(px, 22.5 - j, sq.Z + 0.5 + i),
+					if (i + j) % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(20, 20, 20),
+					Enum.Material.Fabric
+				)
+			end
+		end
+	end
+	box("GateBeam", Vector3.new(22, 3, 2.4), Vector3.new(sq.X, 17.5, sq.Z), DARK, Enum.Material.Metal)
+	box("GateBeamTrim", Vector3.new(22.2, 0.4, 2.6), Vector3.new(sq.X, 15.9, sq.Z), gold, Enum.Material.Neon)
+	local panel = box(
+		"RacePanel",
+		Vector3.new(16, 6, 0.6),
+		Vector3.new(sq.X, 12.5, sq.Z),
+		Color3.fromRGB(10, 12, 25),
+		Enum.Material.SmoothPlastic
+	)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.CanvasSize = Vector2.new(400, 150)
+		gui.LightInfluence = 0
+		gui.Parent = panel
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 0.72)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextColor3 = gold
+		label.Text = "🏁 RACE"
+		label.Parent = gui
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.fromScale(1, 0.28)
+		sub.Position = UDim2.fromScale(0, 0.72)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.FredokaOne
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromRGB(150, 230, 255)
+		sub.Text = "step on the pad"
+		sub.Parent = gui
+	end
+	-- hologram ring turning above the pad
+	local holo = {}
+	for i = 1, 16 do
+		holo[i] = box("HoloRing", Vector3.new(0.6, 0.3, 1.6), sq, NEON, Enum.Material.Neon)
+		holo[i].Transparency = 0.3
+	end
+	task.spawn(function()
+		local t = 0
+		while holo[1].Parent do
+			t += task.wait(1 / 20)
+			for i, piece in holo do
+				local a = i / #holo * math.pi * 2 + t * 0.8
+				piece.CFrame = CFrame.new(sq + Vector3.new(math.cos(a) * 6, 7 + math.sin(t * 2) * 0.4, math.sin(a) * 6))
+					* CFrame.Angles(0, -a, 0)
+			end
+		end
+	end)
+	-- glowing arrows on the floor from the spawn to the pad
+	for z = H.spawn.Z - 7, sq.Z + 7, -5 do
+		local arrow = box("FloorArrow", Vector3.new(2.4, 0.1, 1), Vector3.new(sq.X, 0.06, z), gold, Enum.Material.Neon)
+		arrow.Transparency = 0.2
+		box("FloorArrowL", Vector3.new(1.6, 0.1, 0.5), Vector3.new(sq.X - 1, 0.06, z - 0.8), gold, Enum.Material.Neon).CFrame = CFrame.new(
+			sq.X - 0.9,
+			0.06,
+			z - 0.6
+		) * CFrame.Angles(0, math.rad(-40), 0)
+		box("FloorArrowR", Vector3.new(1.6, 0.1, 0.5), Vector3.new(sq.X + 1, 0.06, z - 0.8), gold, Enum.Material.Neon).CFrame = CFrame.new(
+			sq.X + 0.9,
+			0.06,
+			z - 0.6
+		) * CFrame.Angles(0, math.rad(40), 0)
+	end
+	-- light posts and rope barriers around the pad
+	local posts = {}
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local pos = Vector3.new(sq.X + c[1] * 8, 0, sq.Z + c[2] * 8)
+		box("Post", Vector3.new(0.8, 4, 0.8), pos + Vector3.new(0, 2, 0), METAL, Enum.Material.Metal)
+		local bulb =
+			box("PostLight", Vector3.new(1.4, 1.4, 1.4), pos + Vector3.new(0, 4.6, 0), gold, Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = gold, 14, 1.5
+		light.Parent = bulb
+		table.insert(posts, pos)
+	end
+	for _, pair in { { 1, 3 }, { 2, 4 } } do -- side ropes (front/back stay open)
+		local a, b = posts[pair[1]] + Vector3.new(0, 3, 0), posts[pair[2]] + Vector3.new(0, 3, 0)
+		box(
+			"Rope",
+			Vector3.new(0.25, 0.25, (b - a).Magnitude),
+			a:Lerp(b, 0.5),
+			Color3.fromRGB(200, 30, 50),
+			Enum.Material.Fabric
+		).CFrame =
+			CFrame.lookAt(a:Lerp(b, 0.5), b)
+	end
 end
 
 function LobbyService:Init(services)
