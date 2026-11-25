@@ -1166,13 +1166,23 @@ function UiController:Start()
 		store.Visible = false
 		menu.Visible = true
 	end)
-	local storeList = Ui.new("Frame", {
-		Size = UDim2.new(1, -40, 1, -80),
+	-- scrollable: the list is taller than the window (passes + credit packs)
+	local storeList = Ui.new("ScrollingFrame", {
+		Size = UDim2.new(1, -30, 1, -90),
 		Position = UDim2.fromOffset(20, 70),
 		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 10,
+		ScrollBarImageColor3 = C.good,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
 		ZIndex = 11,
 		Parent = store,
-	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	}, {
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIPadding", { PaddingRight = UDim.new(0, 16), PaddingBottom = UDim.new(0, 8) }),
+	})
 	local function storeRow(order: number, title: string, desc: string, buttonText: string, color: Color3, onClick)
 		local row = Ui.new("Frame", {
 			Size = UDim2.new(1, 0, 0, 76),
