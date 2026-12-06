@@ -757,17 +757,18 @@ function UiController:Start()
 		end
 		local ordinal = { "1st", "2nd", "3rd" }
 		distanceLabel.Text = if state.race
-			then `{ordinal[state.race.place] or (state.race.place .. "th")} / {state.race.total}   ·   🏁 {Format.number(
-				math.max(0, state.race.toGo)
-			)} m`
+			then `{ordinal[state.race.place] or (state.race.place .. "th")} / {state.race.total}   ·   LAP {state.race.lap}/{state.race.laps}   ·   {state.race.lapTime}`
 			elseif
 				state.toBest
 			then `{Format.number(state.distance)} m   ·   🏁 {Format.number(state.toBest)} to best`
 			else `{Format.number(state.distance)} m`
 		local extra = (if state.boosting then "   🔥 BOOST" else "")
 			.. (if state.powerups ~= "" then "   " .. state.powerups else "")
+		local lapInfo = if state.race
+			then `   ·   best lap {state.race.bestLap or "-"}   ·   {Format.number(math.max(0, state.race.toGo))} m to go`
+			else ""
 		infoLabel.Text =
-			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}   ·   {state.zone}{extra}`
+			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}{lapInfo}{extra}`
 	end)
 	FlightController.Popup.Event:Connect(function(text, color)
 		popupCount += 1

@@ -263,3 +263,11 @@
 - Asteroids: SmoothPlastic, biome tints of indigo (Ice cyan-ish, Inferno red-ish), lit/shadowed per rock. Crystals orange. Powerups on palette. Boost aura orange.
 - Race grade: less saturation and a white rim light so the rocks stay grey-indigo.
 - Still off: rock silhouettes are spheres/blocks (phase 4), the white factory ship (phase 4), the cartoon UI (phase 6).
+
+## Overhaul phase 3 + circuits: effects, game feel, shaped tracks with laps
+- `src/client/Juice.luau`: edge vignette pulses (red on crash / shield hit), flashes, radial speed streaks while boosting, FOV kicks and decaying shake read by the flight camera.
+- Flight: eased FOV (70 to 95, +12 boost), boost colour punch (Atmosphere.boost) + streaks, short white wingtip trails (cyan on boost), cyan ring shockwave + FOV kick.
+- `src/shared/Track.luau`: circuits are closed loops (Rookie oval, Comet figure-8 with a 177-stud crossing gap, Nebula hills + corkscrew, Inferno hairpins with climb/dive), resampled by arc length, banked up to 35° in turns, start on the flattest straight heading -Z. Tightest turns 175-230 studs.
+- Flight works in track space; `F(x, y, z)` / `W(x, y, z)` map to world. Races are a tube (80 x 50) with soft walls, cyan corner markers every 160 studs, 4 checkpoint arches per lap (split time, flash, chime, FOV kick), the start/finish line counts laps. HUD: place, LAP n/N, lap time, best lap, metres to go.
+- Laps: Rookie 2, Comet 2 (long), Nebula 3, Inferno 2; total distances unchanged so the server is untouched.
+- Studio switch `DevUnlock` (set on the server) lifts the trophy lock for tests.

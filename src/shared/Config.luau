@@ -463,6 +463,8 @@ Config.Hangar = {
 Config.Circuits = {
 	{
 		id = "Rookie",
+		shape = "Oval", -- Track.Shapes
+		laps = 2,
 		name = "Rookie Belt",
 		icon = "🟢",
 		length = 4000,
@@ -474,6 +476,8 @@ Config.Circuits = {
 	},
 	{
 		id = "Comet",
+		shape = "Eight", -- Track.Shapes
+		laps = 2, -- (long laps: a figure-8 needs room for wide turns)
 		name = "Comet Alley",
 		icon = "🔵",
 		length = 8500,
@@ -485,6 +489,8 @@ Config.Circuits = {
 	},
 	{
 		id = "Nebula",
+		shape = "Corkscrew", -- Track.Shapes
+		laps = 3,
 		name = "Nebula Gauntlet",
 		icon = "🟣",
 		length = 7000,
@@ -496,6 +502,8 @@ Config.Circuits = {
 	},
 	{
 		id = "Inferno",
+		shape = "Hairpin", -- Track.Shapes
+		laps = 2,
 		name = "Inferno Rush",
 		icon = "🔴",
 		length = 5500,
@@ -737,8 +745,12 @@ Config.Sounds = {
 -- The run happens far above the lobby, flying toward -Z
 Config.Run = {
 	origin = Vector3.new(40000, 120, 0), -- far from the lobby, low enough for the Atmosphere (it thins with altitude)
-	halfWidth = 55, -- playable area around the flight line
+	halfWidth = 55, -- (density reference area around the flight line)
 	halfHeight = 32,
+	tubeX = 80, -- races: the track is a tube this wide / tall around the circuit's line
+	tubeY = 50,
+	markerSpacing = 160, -- tube corner markers along the track
+	checkpoints = 4, -- checkpoint arches per lap (split times)
 	viewDistance = 600, -- asteroids are spawned this far ahead
 	cellSize = 60, -- the field is cut into cells this wide/tall (and `slab` deep)
 	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)

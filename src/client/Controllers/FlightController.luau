@@ -3,17 +3,21 @@
 -- Everything is local for instant response; the result is sent to the server at the end.
 -- Signals: FlightController.Changed (HUD state), FlightController.Ended (result table).
 
+local Debris = game:GetService("Debris")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local Atmosphere = require(script.Parent.Parent.Atmosphere)
+local Juice = require(script.Parent.Parent.Juice)
+local Track = require(ReplicatedStorage.Shared.Track)
 local Ads = require(ReplicatedStorage.Shared.Ads)
 
 local R = Config.Run
@@ -880,6 +884,54 @@ function FlightController.placeShip(model: Model, cf: CFrame)
 	end
 end
 
+-- Wingtip trails (ART_DIRECTION.md): white streaks off the two outermost parts, cyan and longer
+-- while boosting (FlightController.setTrails)
+local function addTrails(model: Model)
+	local left, right, minX, maxX = nil, nil, math.huge, -math.huge
+	for _, p in model:GetChildren() do
+		local offset = p:GetAttribute("Offset")
+		if p:IsA("BasePart") and offset and p.Transparency < 1 then
+			local half = p.Size.Magnitude / 2
+			if offset.X - half < minX then
+				left, minX = p, offset.X - half
+			end
+			if offset.X + half > maxX then
+				right, maxX = p, offset.X + half
+			end
+		end
+	end
+	for _, side in { { left, minX }, { right, maxX } } do
+		local p = side[1] :: BasePart?
+		if p then
+			local offset = p:GetAttribute("Offset") :: CFrame
+			local tip = offset:PointToObjectSpace(Vector3.new(side[2] * 0.95, offset.Y, offset.Z))
+			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a1.Position = tip + Vector3.new(0, 0.12, 0), tip - Vector3.new(0, 0.12, 0)
+			a0.Parent, a1.Parent = p, p
+			local trail = Instance.new("Trail")
+			trail.Name = "WingTrail"
+			trail.Attachment0, trail.Attachment1 = a0, a1
+			trail.Color = ColorSequence.new(Config.Palette.white)
+			trail.Transparency = NumberSequence.new(0.2, 1)
+			-- short: the chase camera sits 14 studs behind, a long trail would sweep past the lens
+			trail.Lifetime = 0.06
+			trail.WidthScale = NumberSequence.new(1, 0)
+			trail.LightEmission = 0.6
+			trail.FaceCamera = true
+			trail.Parent = p
+		end
+	end
+end
+
+local function setTrails(model: Model, boosting: boolean)
+	for _, d in model:GetDescendants() do
+		if d:IsA("Trail") and d.Name == "WingTrail" then
+			d.Color = ColorSequence.new(if boosting then Config.Palette.cyan else Config.Palette.white)
+			d.Lifetime = if boosting then 0.075 else 0.06
+		end
+	end
+end
+
 function FlightController:IsRunning(): boolean
 	return running
 end
@@ -918,6 +970,7 @@ function FlightController:Run(
 	folder.Name = "Run"
 	folder.Parent = workspace
 	local ship = FlightController.buildShip(def, folder)
+	addTrails(ship)
 	local sfx = {
 		engine = sound("engine", folder, 0.35, true),
 		whoosh = sound("whoosh", folder, 0.6),
@@ -953,12 +1006,21 @@ function FlightController:Run(
 	Atmosphere.race(galaxy.id, R.viewDistance) -- sky + fog in the galaxy's horizon colour
 	camera.CameraType = Enum.CameraType.Scriptable
 
-	local origin = R.origin
+	local fov = 70 -- eased toward the speed-based target
 	-- Permanent upgrades
 	local function up(id: string): number
 		return player:GetAttribute("Up_" .. id) or 0
 	end
 	local circuit = if opts and opts.circuit then Config.circuit(opts.circuit) else nil
+	-- track space -> world (Track.luau): x right, y up, z = distance flown along the circuit.
+	-- Races fly closed loops over laps; other runs fly a straight line.
+	local track = Track.get(circuit)
+	local function F(a: number, b: number, c: number): CFrame
+		return track:frame(c) * CFrame.new(a, b, 0)
+	end
+	local function W(a: number, b: number, c: number): Vector3
+		return F(a, b, c).Position
+	end
 	-- no head start in races (everyone starts on the same line)
 	local headStart = if circuit then 0 else up("HeadStart") * Config.HeadStartPerLevel
 	-- Studio test switch: DevStartDistance starts the run further (never in live games)
@@ -1065,7 +1127,7 @@ function FlightController:Run(
 			local color = if shade > 0
 				then zone.rock:Lerp(Config.Palette.white, shade * 0.18)
 				else zone.rock:Lerp(Config.Palette.charcoal, -shade * 0.3)
-			local center = origin + Vector3.new(rx, ry, -rz)
+			local center = W(rx, ry, rz)
 			local rot = CFrame.Angles(
 				cellRng:NextNumber(0, math.pi * 2),
 				cellRng:NextNumber(0, math.pi * 2),
@@ -1172,7 +1234,7 @@ function FlightController:Run(
 			local gem = part({
 				Name = "Crystal",
 				Size = Vector3.new(1.6, 1.6, 1.6),
-				CFrame = CFrame.new(origin + Vector3.new(gx, gy, -rowZ)) * CFrame.Angles(0.6, 0.6, 0),
+				CFrame = F(gx, gy, rowZ) * CFrame.Angles(0.6, 0.6, 0),
 				Color = Config.Palette.orange,
 				Material = Enum.Material.Neon,
 				Parent = folder,
@@ -1190,7 +1252,7 @@ function FlightController:Run(
 				Name = "Powerup",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(3, 3, 3),
-				Position = origin + Vector3.new(px, py, -rowZ),
+				Position = W(px, py, rowZ),
 				Color = Config.Powerups[id].color,
 				Material = Enum.Material.Neon,
 				Transparency = 0.15,
@@ -1215,7 +1277,7 @@ function FlightController:Run(
 				Size = Vector3.one * r * 2,
 				Color = Color3.fromRGB(255, 120, 40),
 				Material = Enum.Material.Neon,
-				Position = origin + Vector3.new(cx0, cy0, -rowZ),
+				Position = W(cx0, cy0, rowZ),
 				Parent = folder,
 			})
 			local tail = Instance.new("ParticleEmitter")
@@ -1256,7 +1318,7 @@ function FlightController:Run(
 				Name = "Rock",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.one * r * 2,
-				Position = origin + Vector3.new(gx, gy, -rowZ),
+				Position = W(gx, gy, rowZ),
 				Color = Color3.fromRGB(120, 70, 50),
 				Material = Enum.Material.CrackedLava,
 				Parent = folder,
@@ -1291,7 +1353,7 @@ function FlightController:Run(
 		-- black hole: a deadly core that pulls the ship sideways when close
 		if cellRng:NextNumber() < diff.holes * areaShare then
 			local hx, hy = x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C)
-			local center = origin + Vector3.new(hx, hy, -rowZ)
+			local center = W(hx, hy, rowZ)
 			local core = part({
 				Name = "Rock",
 				Shape = Enum.PartType.Ball,
@@ -1305,7 +1367,7 @@ function FlightController:Run(
 				Name = "HoleDisc",
 				Shape = Enum.PartType.Cylinder,
 				Size = Vector3.new(0.3, R.holeCore * 5, R.holeCore * 5),
-				CFrame = CFrame.new(center) * CFrame.Angles(0, math.rad(90), math.rad(70)),
+				CFrame = F(hx, hy, rowZ) * CFrame.Angles(0, math.rad(90), math.rad(70)),
 				Color = Color3.fromRGB(255, 120, 40),
 				Material = Enum.Material.Neon,
 				Transparency = 0.35,
@@ -1335,11 +1397,11 @@ function FlightController:Run(
 		-- laser gate: a beam across the cell that blinks on and off
 		if cellRng:NextNumber() < diff.gates * areaShare then
 			local gy = y0 + cellRng:NextNumber(8, C - 8)
-			local center = origin + Vector3.new(x0 + C / 2, gy, -rowZ)
+			local center = W(x0 + C / 2, gy, rowZ)
 			local beam = part({
 				Name = "Laser",
 				Size = Vector3.new(C, 1.4, 1.4), -- thick enough to read at speed
-				Position = center,
+				CFrame = F(x0 + C / 2, gy, rowZ),
 				Color = Color3.fromRGB(255, 40, 60),
 				Material = Enum.Material.Neon,
 				Parent = folder,
@@ -1349,7 +1411,7 @@ function FlightController:Run(
 				local post = part({
 					Name = "LaserPost",
 					Size = Vector3.new(1.4, 3, 1.4),
-					Position = center + Vector3.new(side * C / 2, 0, 0),
+					CFrame = F(x0 + C / 2 + side * C / 2, gy, rowZ),
 					Color = Color3.fromRGB(60, 60, 70),
 					Material = Enum.Material.Metal,
 					Parent = folder,
@@ -1374,16 +1436,15 @@ function FlightController:Run(
 		-- bonus ring to fly through
 		if rowZ > 200 and cellRng:NextNumber() < R.ringChance * areaShare then
 			local rx0, ry0 = x0 + cellRng:NextNumber(10, C - 10), y0 + cellRng:NextNumber(10, C - 10)
-			local center = origin + Vector3.new(rx0, ry0, -rowZ)
 			local ringParts = {}
 			for k = 0, 11 do
 				local a = k / 12 * math.pi * 2
 				local seg = part({
 					Name = "Ring",
 					Size = Vector3.new(3.4, 0.5, 0.5),
-					CFrame = CFrame.new(
-						center + Vector3.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
-					) * CFrame.Angles(0, 0, a + math.pi / 2),
+					CFrame = F(rx0, ry0, rowZ)
+						* CFrame.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
+						* CFrame.Angles(0, 0, a + math.pi / 2),
 					Color = Color3.fromRGB(90, 230, 255),
 					Material = Enum.Material.Neon,
 					Parent = folder,
@@ -1401,12 +1462,13 @@ function FlightController:Run(
 		local d = part({
 			Name = "Dust",
 			Size = Vector3.new(0.15, 0.15, 3),
-			Position = origin + Vector3.new(x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C), -rowZ),
+			CFrame = F(x0 + cellRng:NextNumber(0, C), y0 + cellRng:NextNumber(0, C), rowZ), -- streak along the track
 			Color = Color3.fromRGB(200, 210, 255),
 			Material = Enum.Material.Neon,
 			Transparency = 0.3,
 			Parent = folder,
 		})
+		d:SetAttribute("Z", rowZ)
 		table.insert(dust, d)
 		table.insert(entries, { part = d })
 	end
@@ -1418,7 +1480,10 @@ function FlightController:Run(
 		for cz = czFrom, czTo do
 			for cx = ccx - R.cellsX, ccx + R.cellsX do
 				for cy = ccy - R.cellsY, ccy + R.cellsY do
-					if not cells[`{cx},{cy},{cz}`] then
+					-- races: only the tube around the track (and one cell of rocks lining its walls)
+					local inTube = not circuit
+						or (math.abs((cx + 0.5) * C) <= R.tubeX + C and math.abs((cy + 0.5) * C) <= R.tubeY + C)
+					if inTube and not cells[`{cx},{cy},{cz}`] then
 						spawnCell(cx, cy, cz)
 					end
 				end
@@ -1439,6 +1504,114 @@ function FlightController:Run(
 					cells[key] = nil
 				end
 			end
+		end
+	end
+
+	-- Track signs (races): cyan corner brackets outline the tube every markerSpacing, a full arch
+	-- marks each checkpoint (split time), and the start/finish line counts the laps.
+	local signs = {} -- { z, parts }
+	local signedTo = math.floor(z / R.markerSpacing) * R.markerSpacing -- signs exist up to here
+	local lapLength = track.lapLength
+	local cpSpacing = lapLength / R.checkpoints
+	local nextCp = math.floor(z / cpSpacing) + 1 -- index of the next checkpoint (multiples of cpSpacing)
+	local lapStart = os.clock()
+	local bestLap: number? = nil
+	local function fmtTime(seconds: number): string
+		return string.format("%d:%04.1f", seconds // 60, seconds % 60)
+	end
+	local function signBar(size: Vector3, cf: CFrame)
+		return part({
+			Name = "TrackSign",
+			Size = size,
+			CFrame = cf,
+			Color = Config.Palette.cyan,
+			Material = Enum.Material.Neon,
+			CanQuery = false,
+			Parent = folder,
+		})
+	end
+	local function buildSign(sz: number, checkpoint: boolean)
+		local parts = {}
+		local tx, ty = R.tubeX + 4, R.tubeY + 4
+		if checkpoint then
+			-- a full frame around the tube, thick
+			for _, s in { -1, 1 } do
+				table.insert(parts, signBar(Vector3.new(tx * 2 + 3, 1.6, 1.6), F(0, s * ty, sz)))
+				table.insert(parts, signBar(Vector3.new(1.6, ty * 2 + 3, 1.6), F(s * tx, 0, sz)))
+			end
+		else
+			-- four corner brackets
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					table.insert(parts, signBar(Vector3.new(12, 0.6, 0.6), F(sx * (tx - 6), sy * ty, sz)))
+					table.insert(parts, signBar(Vector3.new(0.6, 12, 0.6), F(sx * tx, sy * (ty - 6), sz)))
+				end
+			end
+		end
+		table.insert(signs, { z = sz, parts = parts })
+	end
+	local function updateSigns()
+		if not circuit then
+			return
+		end
+		local ahead = z + R.viewDistance
+		while signedTo < ahead do
+			signedTo += R.markerSpacing
+			-- checkpoints replace the nearest marker (none at the start/finish line: it has its own)
+			local k = math.floor(signedTo / cpSpacing + 0.5)
+			if math.abs(k * cpSpacing - signedTo) < R.markerSpacing / 2 then
+				if k % R.checkpoints ~= 0 then
+					buildSign(k * cpSpacing, true)
+				end
+			else
+				buildSign(signedTo, false)
+			end
+		end
+		for i = #signs, 1, -1 do
+			if signs[i].z < z - 30 then
+				for _, p in signs[i].parts do
+					p:Destroy()
+				end
+				table.remove(signs, i)
+			end
+		end
+	end
+	-- passing a checkpoint / the line: split time, flash, chime, FOV kick
+	local function checkSplits()
+		if not circuit then
+			return
+		end
+		while z >= nextCp * cpSpacing do
+			local now = os.clock()
+			local atLine = nextCp % R.checkpoints == 0
+			local lapTime = now - lapStart
+			if atLine then
+				local lapsDone = nextCp // R.checkpoints
+				if bestLap == nil or lapTime < bestLap then
+					bestLap = lapTime
+				end
+				lapStart = now
+				if lapsDone < track.laps then
+					local final = lapsDone + 1 == track.laps
+					FlightController.Popup:Fire(
+						if final
+							then `FINAL LAP  {fmtTime(lapTime)}`
+							else `LAP {lapsDone + 1}/{track.laps}  {fmtTime(lapTime)}`,
+						if final then Config.Palette.red else Config.Palette.white
+					)
+					Juice.flash(Config.Palette.white, 0.25, 0.4)
+				end
+			else
+				FlightController.Popup:Fire(`CHECKPOINT  {fmtTime(lapTime)}`, Config.Palette.cyan)
+				Juice.flash(Config.Palette.cyan, 0.12, 0.3)
+			end
+			Juice.kick(6)
+			sfx.crystal.PlaybackSpeed = 1.5
+			sfx.crystal:Play()
+			task.delay(0.3, function()
+				sfx.crystal.PlaybackSpeed = 1
+			end)
+			nextCp += 1
 		end
 	end
 
@@ -1474,8 +1647,9 @@ function FlightController:Run(
 					Name = "FinishTile",
 					Size = Vector3.new(tile, tile, 1),
 					CFrame = CFrame.new((i + 0.5) * tile, (j + 0.5) * tile, 0),
-					Color = if (i + j) % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(20, 20, 25),
-					Material = Enum.Material.Neon,
+					Color = if (i + j) % 2 == 0 then Config.Palette.white else Config.Palette.charcoal,
+					-- white squares glow, dark ones stay plain (dark neon would snap to red)
+					Material = if (i + j) % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 					Transparency = 0.55,
 					Parent = line,
 				})
@@ -1558,7 +1732,7 @@ function FlightController:Run(
 						-- crashed: the ghost vanishes for the cooldown and comes back where it crashed
 						if r.state == "down" then
 							raceLog.crashes[r.name] = (raceLog.crashes[r.name] or 0) + 1
-							stationsReact(r.z, r.name, origin + Vector3.new(r.x, r.y, -r.z))
+							stationsReact(r.z, r.name, W(r.x, r.y, r.z))
 							FlightController.Popup:Fire(`{r.name} crashed`, Color3.fromRGB(255, 140, 90))
 						elseif r.state == "out" then
 							FlightController.Popup:Fire(`{r.name} is OUT`, Color3.fromRGB(255, 90, 80))
@@ -1615,7 +1789,7 @@ function FlightController:Run(
 				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
 				local model, fans, screen, jumbo, floaters = buildStation(title, runSeed + i, racerNames)
 				-- off to the side of the field, stands turned toward the track
-				local cf = CFrame.new(origin + Vector3.new(x + plan.side * 120, y - 10, -plan.z))
+				local cf = F(plan.side * (R.tubeX + 60), -10, plan.z)
 					* CFrame.Angles(0, if plan.side > 0 then math.pi else 0, 0)
 				model:PivotTo(cf)
 				model.Parent = folder
@@ -1749,7 +1923,7 @@ function FlightController:Run(
 			if math.abs(st.z - crashZ) < 450 then
 				st.shockUntil = os.clock() + 3
 				st.crashName = name and string.upper((string.gsub(name, "🤖 ", ""))) or nil
-				st.crashAt = where or (origin + Vector3.new(x, y, -crashZ))
+				st.crashAt = where or (W(x, y, crashZ))
 				nearby = true
 			end
 		end
@@ -1771,11 +1945,11 @@ function FlightController:Run(
 				g.x += (g.sx - g.x) * k
 				g.y += (g.sy - g.y) * k
 				g.z = g.sz + g.vz * math.min(now - g.st, 0.6)
-				FlightController.placeShip(g.model, CFrame.new(origin + Vector3.new(g.x, g.y, -g.z)))
+				FlightController.placeShip(g.model, F(g.x, g.y, g.z))
 			end
 		end
 		if finishLine then
-			finishLine:PivotTo(CFrame.new(origin + Vector3.new(x, y, -(circuit :: any).length)))
+			finishLine:PivotTo(F(0, 0, (circuit :: any).length)) -- (= the start line: laps)
 		end
 		if not spectating and now - lastSent > 0.2 then
 			lastSent = now
@@ -1797,6 +1971,8 @@ function FlightController:Run(
 	-- Shield hit feedback (b): a blue bubble pops around the ship and fades (the ship also blinks
 	-- during the invulnerability that follows, which is option (a))
 	local function shieldFlash()
+		Juice.pulse(Config.Palette.red, 0.35, 0.45)
+		Juice.shake(0.35, 0.3)
 		local bubble = part({
 			Name = "ShieldFlash",
 			Shape = Enum.PartType.Ball,
@@ -1824,13 +2000,16 @@ function FlightController:Run(
 		running = false
 		local crashAt = os.clock()
 		if circuit then
-			stationsReact(z, player.DisplayName, origin + Vector3.new(x, y, -z))
+			stationsReact(z, player.DisplayName, W(x, y, z))
 			raceVerdict = nil
 			raceLog.crashes[player.DisplayName] = (raceLog.crashes[player.DisplayName] or 0) + 1
 			Remotes.Race:FireServer("Crash", z) -- starts the respawn cooldown
 		end
 		RunService:UnbindFromRenderStep("Flight")
 		FlightController.Crashing:Fire(true)
+		Juice.pulse(Config.Palette.red, 0.7, 1)
+		Juice.streaks(false)
+		Atmosphere.boost(false)
 		sfx.engine:Stop()
 		sfx.boom.PlaybackSpeed = 0.7 -- deeper in slow motion
 		sfx.boom:Play()
@@ -1917,7 +2096,6 @@ function FlightController:Run(
 
 		-- the asteroid shatters too: chunks fly outward (animated with the ship pieces), dust burst
 		if hitRock then
-			local zone = Config.Zones[zoneFor(hitRock.z)]
 			local r = hitRock.radius
 			local chunkColor = hitRock.part.Color
 			for _ = 1, 9 do
@@ -2050,6 +2228,7 @@ function FlightController:Run(
 			end
 			ship:Destroy()
 			ship = FlightController.buildShip(def, folder)
+			addTrails(ship)
 			for _, rock in rocks do
 				if
 					not rock.dead
@@ -2124,6 +2303,7 @@ function FlightController:Run(
 			raceConn:Disconnect()
 		end
 		folder:Destroy()
+		Juice.streaks(false)
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		Atmosphere.lobby()
 		camera.CameraType = Enum.CameraType.Custom
@@ -2231,7 +2411,7 @@ function FlightController:Run(
 			end
 			raceStep(dt, true)
 			updateCells() -- stream the asteroid field around the racer we watch
-			local target = origin + Vector3.new(x, y, -z)
+			local target = W(x, y, z)
 			if camMode == "crowd" then
 				-- from the stands: the nearest station ahead (or a trackside spot), looking at the racer
 				local best, bestD = nil, math.huge
@@ -2249,7 +2429,9 @@ function FlightController:Run(
 				camera.CFrame = CFrame.lookAt(crowdEye :: Vector3, target)
 				nameLabel.Text = if targetName then `crowd: {targetName}` else "crowd"
 			else
-				camera.CFrame = CFrame.lookAt(target + Vector3.new(0, 7, 24), target + Vector3.new(0, 1, -40))
+				local frame = F(x, y, z)
+				camera.CFrame =
+					CFrame.lookAt(frame * Vector3.new(0, 7, 24), frame * Vector3.new(0, 1, -40), frame.UpVector)
 				nameLabel.Text = targetName or "no racer left"
 			end
 			crowdButton.BackgroundColor3 = if camMode == "crowd"
@@ -2277,7 +2459,7 @@ function FlightController:Run(
 			end
 		end
 		-- the podium stands on the finish line, between the two finish grandstands
-		local center = origin + Vector3.new(x, y - 12, -(circuit :: any).length - 30)
+		local center = W(x, y - 12, (circuit :: any).length + 30)
 		-- clear the stage: no finish-line tiles or asteroids in front of the podium
 		if finishLine then
 			finishLine:Destroy()
@@ -2354,8 +2536,8 @@ function FlightController:Run(
 		while os.clock() - t0 < 1.8 do
 			local dt = RunService.RenderStepped:Wait()
 			z += speed * dt
-			local pos = origin + Vector3.new(x, y, -z)
-			FlightController.placeShip(ship, CFrame.new(pos))
+			local pos = W(x, y, z)
+			FlightController.placeShip(ship, F(x, y, z))
 			camera.CFrame = CFrame.lookAt(eye, pos)
 		end
 		sfx.engine:Stop()
@@ -2437,9 +2619,20 @@ function FlightController:Run(
 		-- no walls: the field is endless in every direction
 		x += vx * dt
 		y += vy * dt
+		-- races: the track is a tube around the circuit's line; its walls stop the ship softly
+		if circuit then
+			if math.abs(x) > R.tubeX then
+				x, vx = math.sign(x) * R.tubeX, 0
+			end
+			if math.abs(y) > R.tubeY then
+				y, vy = math.sign(y) * R.tubeY, 0
+			end
+		end
 
 		-- Spawn ahead / clean up behind
 		updateCells()
+		updateSigns()
+		checkSplits()
 		-- the record line follows the ship sideways so it's always in view, at the best distance
 		if not recordBeaten then
 			if not recordLine and bestDistance - z < R.viewDistance then
@@ -2469,8 +2662,7 @@ function FlightController:Run(
 				tag.Parent = recordLine
 			end
 			if recordLine then
-				recordLine.CFrame = CFrame.new(origin + Vector3.new(x, y, -bestDistance))
-					* CFrame.Angles(0, math.rad(90), 0)
+				recordLine.CFrame = F(x, y, bestDistance) * CFrame.Angles(0, math.rad(90), 0)
 			end
 			if z >= bestDistance then
 				recordBeaten = true
@@ -2489,7 +2681,7 @@ function FlightController:Run(
 			elseif g.z < z + 600 then
 				g.x += g.vx * dt
 				g.y += g.vy * dt
-				g.center = origin + Vector3.new(g.x, g.y, -g.z)
+				g.center = W(g.x, g.y, g.z)
 				g.part.CFrame = CFrame.new(g.center) * CFrame.Angles(0, 0, -g.x * 0.03)
 				for _, rock in rocks do
 					if
@@ -2514,7 +2706,7 @@ function FlightController:Run(
 			elseif comet.z < z + 500 then
 				comet.x += comet.vx * dt
 				comet.y += comet.vy * dt
-				comet.center = origin + Vector3.new(comet.x, comet.y, -comet.z)
+				comet.center = W(comet.x, comet.y, comet.z)
 				comet.part.Position = comet.center
 			end
 		end
@@ -2530,8 +2722,24 @@ function FlightController:Run(
 					-- a moment of invulnerability while the burst kicks in (golden aura)
 					invulnerableUntil = math.max(invulnerableUntil, os.clock() + R.ringInvulnerable)
 					boostAuraUntil = os.clock() + R.ringInvulnerable
-					FlightController.Popup:Fire(`💫 RING! +{R.ringCredits}`, Color3.fromRGB(90, 230, 255))
+					FlightController.Popup:Fire(`RING! +{R.ringCredits}`, Config.Palette.cyan)
 					sfx.powerup:Play()
+					-- shockwave: a cyan disc that grows and fades around the ring, plus an FOV kick
+					Juice.kick(8)
+					local wave = part({
+						Name = "RingWave",
+						Shape = Enum.PartType.Cylinder,
+						Size = Vector3.new(0.2, R.ringRadius * 2, R.ringRadius * 2),
+						CFrame = F(ring.x, ring.y, ring.z) * CFrame.Angles(0, math.rad(90), 0),
+						Color = Config.Palette.cyan,
+						Material = Enum.Material.ForceField,
+						Parent = folder,
+					})
+					TweenService:Create(wave, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+						Size = Vector3.new(0.2, R.ringRadius * 7, R.ringRadius * 7),
+						Transparency = 1,
+					}):Play()
+					Debris:AddItem(wave, 0.5)
 				end
 				kill(ring)
 				table.remove(rings, i)
@@ -2601,13 +2809,13 @@ function FlightController:Run(
 				rock.place()
 			end
 		end
-		local shipPos = origin + Vector3.new(x, y, -z)
 		local bank
 		local rollCf = CFrame.Angles(0, 0, roll)
 		-- bank from the steering as seen in the rolled view
 		local svx, svy = vx * cr + vy * sr, -vx * sr + vy * cr
 		bank = CFrame.Angles(math.rad(svy * -0.25), 0, math.rad(-svx * 0.5))
-		FlightController.placeShip(ship, CFrame.new(shipPos) * rollCf * bank)
+		local shipCf = F(x, y, z) * rollCf
+		FlightController.placeShip(ship, shipCf * bank)
 		local blink = os.clock() < invulnerableUntil
 			and os.clock() >= boostAuraUntil
 			and math.floor(os.clock() * 10) % 2 == 0
@@ -2749,7 +2957,7 @@ function FlightController:Run(
 			bubble:Destroy()
 		end
 		for i = #dust, 1, -1 do
-			if -(dust[i].Position.Z - origin.Z) < z - 10 then
+			if (dust[i]:GetAttribute("Z") :: number) < z - 10 then
 				dust[i]:Destroy()
 				table.remove(dust, i)
 			end
@@ -2757,11 +2965,16 @@ function FlightController:Run(
 
 		-- Camera: behind and above, wider FOV with speed, small shake when fast
 		local t = (speed - def.speed) / math.max(1, def.maxSpeed - def.speed)
-		camera.FieldOfView = 70 + 25 * t + (if boosting then 12 else 0)
+		local kick, shakeOffset = Juice.camera(dt)
+		fov += (70 + 25 * t + (if boosting then 12 else 0) - fov) * math.min(1, dt * 4)
+		camera.FieldOfView = fov + kick
 		sfx.engine.PlaybackSpeed = 0.8 + t * 0.5 + (if boosting then 0.2 else 0)
 		-- thruster flames flare while boosting
 		if boosting ~= lastBoosting then
 			lastBoosting = boosting
+			Atmosphere.boost(boosting)
+			Juice.streaks(boosting)
+			setTrails(ship, boosting)
 			for _, emitter in ship:GetDescendants() do
 				if emitter:IsA("ParticleEmitter") then
 					if emitter.Name == "ThrustCore" then
@@ -2781,9 +2994,9 @@ function FlightController:Run(
 		local shake = if speed > def.maxSpeed * 0.85 then (rng:NextNumber() - 0.5) * 0.15 else 0
 		-- the camera rolls with the ship
 		camera.CFrame = CFrame.lookAt(
-			shipPos + rollCf:VectorToWorldSpace(Vector3.new(-svx * 0.03, 3.2 + shake, 14)),
-			shipPos + rollCf:VectorToWorldSpace(Vector3.new(0, 1, -30)),
-			rollCf.UpVector
+			shipCf * (Vector3.new(-svx * 0.03, 3.2 + shake, 14) + shakeOffset),
+			shipCf * Vector3.new(0, 1, -30),
+			shipCf.UpVector
 		)
 
 		FlightController.Changed:Fire({
@@ -2802,7 +3015,16 @@ function FlightController:Run(
 			race = if circuit
 				then (function()
 					local place, total = racePlace()
-					return { place = place, total = total, toGo = circuit.length - z, circuit = circuit.name }
+					return {
+						place = place,
+						total = total,
+						toGo = circuit.length - z,
+						circuit = circuit.name,
+						lap = math.min(track.laps, z // lapLength + 1),
+						laps = track.laps,
+						lapTime = fmtTime(os.clock() - lapStart),
+						bestLap = bestLap and fmtTime(bestLap),
+					}
 				end)()
 				else nil,
 			powerups = (function()

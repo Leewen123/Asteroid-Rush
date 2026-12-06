@@ -60,8 +60,8 @@ green, no purple, no pink, no yellow.
 
 ## Effects (all palette-coloured)
 - **Engine:** white-hot core + Cyan plume (ship glow colour), flares on boost (exists, recolour).
-- **Wingtip trails:** `Trail` from both wingtips, White to transparent, `Lifetime 0.25`, width 0.3.
-  On boost: Cyan, `Lifetime 0.45`.
+- **Wingtip trails:** `Trail` from both wingtips, White to transparent, `Lifetime 0.06` (the chase cam is 14 studs back), tapering width.
+  On boost: Cyan, `Lifetime 0.075`.
 - **Speed lines:** thin white streaks in 3D around the ship (exists). On boost, add screen-edge
   streaks (UI) and an FOV punch (+12).
 - **Rings:** Cyan neon. Passing one gives a Cyan shockwave ring, a 1 s golden (Orange) aura and a

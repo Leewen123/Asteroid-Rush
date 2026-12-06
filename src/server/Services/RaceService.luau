@@ -429,7 +429,8 @@ function RaceService:Request(player: Player, action: string, arg: any): (boolean
 			return false, "Unknown circuit."
 		end
 		local profile = self.services.DataService:Get(player)
-		if profile.trophies < circuit.trophies then
+		local devUnlock = RunService:IsStudio() and player:GetAttribute("DevUnlock") -- (Studio test switch)
+		if profile.trophies < circuit.trophies and not devUnlock then
 			return false, `🔒 {circuit.name} needs {circuit.trophies} 🏆`
 		end
 		if raceOf[player] then
