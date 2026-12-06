@@ -788,10 +788,10 @@ Config.Run = {
 
 -- Power-ups (picked up in flight, last Config.Run.powerupSeconds)
 Config.Powerups = {
-	Magnet = { icon = "🧲", color = Color3.fromRGB(255, 80, 80), text = "MAGNET" },
-	Bubble = { icon = "🫧", color = Color3.fromRGB(110, 210, 255), text = "BUBBLE SHIELD" },
-	Double = { icon = "✖2", color = Color3.fromRGB(255, 220, 60), text = "DOUBLE CREDITS" },
-	Phase = { icon = "👻", color = Color3.fromRGB(190, 120, 255), text = "PHASE: fly through rocks" },
+	Magnet = { icon = "🧲", color = Config.Palette.red, text = "MAGNET" },
+	Bubble = { icon = "🫧", color = Config.Palette.cyan, text = "BUBBLE SHIELD" },
+	Double = { icon = "✖2", color = Config.Palette.orange, text = "DOUBLE CREDITS" },
+	Phase = { icon = "👻", color = Config.Palette.white, text = "PHASE: fly through rocks" },
 }
 
 -- Permanent upgrades (credits). price = base * (level + 1) for the next level.
@@ -877,37 +877,13 @@ function Config.difficulty(z: number, calm: boolean?)
 end
 
 -- Zones cycle every Config.Run.zoneLength studs: rock colours, fog and accent
+-- Biomes on the palette (ART_DIRECTION.md): rocks are indigo-grey tints, the accent is a palette colour
 Config.Zones = {
-	{
-		name = "Asteroid Belt",
-		rock = Color3.fromRGB(170, 150, 130),
-		fog = Color3.fromRGB(52, 50, 140),
-		accent = Color3.fromRGB(255, 200, 90),
-	},
-	{
-		name = "Ice Field",
-		rock = Color3.fromRGB(170, 210, 240),
-		fog = Color3.fromRGB(52, 50, 140),
-		accent = Color3.fromRGB(120, 220, 255),
-	},
-	{
-		name = "Debris Field",
-		rock = Color3.fromRGB(140, 145, 150),
-		fog = Color3.fromRGB(52, 50, 140),
-		accent = Color3.fromRGB(255, 140, 60),
-	},
-	{
-		name = "Nebula",
-		rock = Color3.fromRGB(190, 120, 210),
-		fog = Color3.fromRGB(52, 50, 140),
-		accent = Color3.fromRGB(255, 100, 220),
-	},
-	{
-		name = "Inferno",
-		rock = Color3.fromRGB(210, 90, 60),
-		fog = Color3.fromRGB(52, 50, 140),
-		accent = Color3.fromRGB(255, 90, 40),
-	},
+	{ name = "Asteroid Belt", rock = Color3.fromRGB(112, 112, 168), accent = Config.Palette.orange },
+	{ name = "Ice Field", rock = Color3.fromRGB(140, 186, 222), accent = Config.Palette.cyan },
+	{ name = "Debris Field", rock = Color3.fromRGB(88, 88, 112), accent = Config.Palette.orange },
+	{ name = "Nebula", rock = Color3.fromRGB(128, 116, 186), accent = Config.Palette.cyan },
+	{ name = "Inferno", rock = Color3.fromRGB(150, 72, 82), accent = Config.Palette.red },
 }
 
 return Config

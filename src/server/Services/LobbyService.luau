@@ -636,7 +636,10 @@ function LobbyService:_buildRooms(folder: Folder)
 	-- the shop counter with its terminal
 	local counter = H.shopCounter
 	box("Counter", Vector3.new(24, 3.6, 4), counter + Vector3.new(0, 1.8, 0), Color3.fromRGB(35, 38, 52))
-	box("CounterTop", Vector3.new(24.4, 0.4, 4.4), counter + Vector3.new(0, 3.8, 0), gold, Enum.Material.Neon)
+	box("CounterTop", Vector3.new(24.4, 0.4, 4.4), counter + Vector3.new(0, 3.8, 0), gold, Enum.Material.Neon):SetAttribute(
+		"StyleReward",
+		true
+	) -- the shop glows orange (rewards)
 	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-8, 0, -5), counter + Vector3.new(-8, 0, -30), gold)
 	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(8, 0, -5), counter + Vector3.new(8, 0, -30), gold)
 end

@@ -50,7 +50,7 @@ green, no purple, no pink, no yellow.
   and the background softens, like the Arsenal menu.
 - **Boost:** extra ColorCorrection pulse (`Saturation +0.15`, `Contrast +0.06`) while boosting.
 
-## Materials and surfaces
+## Materials and surfaces (enforced by `src/shared/Style.luau`)
 - **SmoothPlastic** for nearly everything: hulls, asteroids, structures (flat-shaded low-poly).
 - **Neon** only for emissive details: ship stripes and engine glow, rings, crystals, trims, lights.
 - **Glass** for canopies (cyan, `Reflectance 0.3`) and the hangar glass wall.

@@ -257,3 +257,9 @@
 - `src/client/Atmosphere.luau` owns the look (lobby/race/menu/boost). Future lighting, indigo ambient, tuned bloom, colour grade, no sun rays.
 - Generated "Indigo Void" skybox (default galaxy), fog fades rocks into the horizon indigo; run origin moved to y=120.
 - Still off: grey textured rocks, yellow lobby pads, cartoon UI (phases 2 and 6).
+
+## Overhaul phase 2: materials and colour
+- `src/shared/Style.luau`: snaps every part in Lobby / Pad* / HangarLife / HangarClient / Showroom / Run to the nearest palette tint, swaps Rock/DiamondPlate/Wood/Fabric/Grass/Foil... for SmoothPlastic/Metal. Neon only cyan/red/white, with calibrated "render" values so bloom shows the real hue. Orange neon only with `StyleReward` (crystals, shop counter). Skips Model "Ship", characters, `StyleKeep` (fan skin, rocks).
+- Asteroids: SmoothPlastic, biome tints of indigo (Ice cyan-ish, Inferno red-ish), lit/shadowed per rock. Crystals orange. Powerups on palette. Boost aura orange.
+- Race grade: less saturation and a white rim light so the rocks stay grey-indigo.
+- Still off: rock silhouettes are spheres/blocks (phase 4), the white factory ship (phase 4), the cartoon UI (phase 6).

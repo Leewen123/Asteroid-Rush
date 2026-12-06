@@ -87,6 +87,10 @@ function Atmosphere.race(galaxyId: string?, viewDistance: number)
 		atmo:Destroy()
 	end
 	Lighting.FogColor = galaxy.fog
+	-- in open space: less tint so rocks stay grey-indigo and the hero ship stands out
+	Lighting.ColorShift_Top = P.white
+	local grade = effect("ColorCorrectionEffect", "Grade")
+	grade.Saturation = 0.08
 	Lighting.FogStart, Lighting.FogEnd = viewDistance * 0.45, viewDistance
 end
 
@@ -99,7 +103,7 @@ end
 -- Boosting: colours punch up, back down when it ends
 function Atmosphere.boost(on: boolean)
 	local grade = effect("ColorCorrectionEffect", "Grade")
-	tween(grade, { Saturation = if on then 0.33 else 0.18, Contrast = if on then 0.18 else 0.12 }, 0.25)
+	tween(grade, { Saturation = if on then 0.25 else 0.08, Contrast = if on then 0.18 else 0.12 }, 0.25)
 end
 
 return Atmosphere

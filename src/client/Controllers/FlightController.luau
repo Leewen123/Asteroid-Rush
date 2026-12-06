@@ -393,6 +393,7 @@ function FlightController.buildFan(parent: Instance, base: CFrame, rng: Random)
 		Material = Enum.Material.SmoothPlastic,
 		Parent = parent,
 	})
+	head:SetAttribute("StyleKeep", true) -- skin tones stay natural
 	local calm, shocked = drawFace(head)
 	return { body = body, head = head, base = base, phase = rng:NextNumber(0, 6.28), calm = calm, shocked = shocked }
 end
@@ -1059,7 +1060,11 @@ function FlightController:Run(
 		-- one asteroid (random shape) at (rx, ry, rz) in run space
 		local function makeRock(rx: number, ry: number, rz: number, radius: number)
 			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
-			local color = zone.rock:Lerp(Color3.new(0, 0, 0), cellRng:NextNumber(0, 0.25))
+			-- palette rock tint, lit or shadowed a little per rock (flat low-poly, ART_DIRECTION.md)
+			local shade = cellRng:NextNumber(-1, 1)
+			local color = if shade > 0
+				then zone.rock:Lerp(Config.Palette.white, shade * 0.18)
+				else zone.rock:Lerp(Config.Palette.charcoal, -shade * 0.3)
 			local center = origin + Vector3.new(rx, ry, -rz)
 			local rot = CFrame.Angles(
 				cellRng:NextNumber(0, math.pi * 2),
@@ -1071,9 +1076,10 @@ function FlightController:Run(
 			local rock = part({
 				Name = "Rock",
 				Color = color,
-				Material = Enum.Material.Rock,
+				Material = Enum.Material.SmoothPlastic,
 				Parent = folder,
 			})
+			rock:SetAttribute("StyleKeep", true) -- (already a palette tint; keep the per-rock shade)
 			local lumps = nil
 			if kind < 0.35 then
 				rock.Shape = Enum.PartType.Ball
@@ -1097,10 +1103,11 @@ function FlightController:Run(
 						Name = "Rock",
 						Shape = Enum.PartType.Ball,
 						Size = Vector3.one * d * cellRng:NextNumber(0.45, 0.6),
-						Color = color:Lerp(Color3.new(0, 0, 0), 0.1),
-						Material = Enum.Material.Rock,
+						Color = color:Lerp(Config.Palette.charcoal, 0.12),
+						Material = Enum.Material.SmoothPlastic,
 						Parent = folder,
 					})
+					lump:SetAttribute("StyleKeep", true)
 					table.insert(lumps, { part = lump, offset = offset })
 				end
 			end
@@ -1166,10 +1173,11 @@ function FlightController:Run(
 				Name = "Crystal",
 				Size = Vector3.new(1.6, 1.6, 1.6),
 				CFrame = CFrame.new(origin + Vector3.new(gx, gy, -rowZ)) * CFrame.Angles(0.6, 0.6, 0),
-				Color = zone.accent,
+				Color = Config.Palette.orange,
 				Material = Enum.Material.Neon,
 				Parent = folder,
 			})
+			gem:SetAttribute("StyleReward", true) -- crystals are currency: always orange
 			local entry = { part = gem, x = gx, y = gy, z = rowZ }
 			table.insert(gems, entry)
 			table.insert(entries, entry)
@@ -1923,7 +1931,7 @@ function FlightController:Run(
 					CFrame = CFrame.new(hitRock.center + rng:NextUnitVector() * r * 0.4)
 						* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
 					Color = chunkColor,
-					Material = Enum.Material.Rock,
+					Material = Enum.Material.SmoothPlastic,
 					Parent = folder,
 				})
 				local piece = { part = chunk, velocity = Vector3.zero, spin = CFrame.new(), free = false }
@@ -1932,7 +1940,7 @@ function FlightController:Run(
 				table.insert(pieces, piece)
 			end
 			local burst = Instance.new("ParticleEmitter")
-			burst.Color = ColorSequence.new(chunkColor:Lerp(zone.fog, 0.3))
+			burst.Color = ColorSequence.new(chunkColor:Lerp(Config.Palette.indigo, 0.3))
 			burst.Size = NumberSequence.new(r * 0.4, r * 1.2)
 			burst.Transparency = NumberSequence.new(0.2, 1)
 			burst.Lifetime = NumberRange.new(1.5, 2.5)
@@ -2439,7 +2447,7 @@ function FlightController:Run(
 					Name = "RecordLine",
 					Shape = Enum.PartType.Cylinder,
 					Size = Vector3.new(0.6, 70, 70),
-					Color = Color3.fromRGB(255, 215, 60),
+					Color = Config.Palette.orange,
 					Material = Enum.Material.ForceField, -- see-through shimmer, doesn't hide the rocks
 					Transparency = 0.2,
 					Parent = folder,
@@ -2714,7 +2722,7 @@ function FlightController:Run(
 				Name = "BoostAura",
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(10, 10, 10),
-				Color = Color3.fromRGB(255, 210, 60),
+				Color = Config.Palette.orange,
 				Material = Enum.Material.ForceField,
 				Parent = ship,
 			})
