@@ -427,35 +427,52 @@ Config.Hangar = {
 	size = Vector3.new(360, 60, 410), -- inside the walls, floor at y = 0, centred on x = 0, z = 0
 	bayWidth = 120,
 	bayHeight = 44,
-	spawn = Vector3.new(0, 0.5, 176), -- where you spawn (back of the hall, facing the deck glass; room for the camera behind)
-	menuSquare = Vector3.new(0, 0.5, 72), -- stand on it to open the menu (the RACE gate)
+	spawn = Vector3.new(0, 0.5, 186), -- where you spawn, facing the two rooms' doors and signs
+	menuSquare = Vector3.new(0, 0.5, 49), -- stand on it to open the menu (the RACE gate)
 	displayPad = Vector3.new(38, 0, 4), -- your current ship is parked here (on the deck)
 	railStart = Vector3.new(0, 4, -20), -- launch rail toward the bay door
 	crewDoor = Vector3.new(176, 0, -10), -- the maintenance crew comes out of here (deck side)
 	padY = 0.3,
-	pads = { Vector3.new(-140, 0, 60), Vector3.new(-100, 0, 60), Vector3.new(100, 0, 60), Vector3.new(140, 0, 60) },
-	-- Layout (players walk from the spawn toward the deck glass at z = glassZ):
-	--   race zone  z < zoneZ: RACE gate on the main lane, squad pads, two centrepieces, kiosks
-	--   back zone  z > zoneZ: Pilot Lounge on the left (x < -laneHalf), Ship Shop on the right,
-	--   open to the main lane so you see both as soon as you spawn
+	pads = { Vector3.new(-140, 0, 42), Vector3.new(-100, 0, 42), Vector3.new(100, 0, 42), Vector3.new(140, 0, 42) },
+	-- Layout, walking from the spawn toward the deck glass (z = glassZ):
+	--   spawn plaza  z > roomFrontZ: you spawn facing the two rooms' fronts and their signs
+	--   two rooms    zoneZ < z < roomFrontZ: Pilot Lounge (x < -laneHalf), Ship Shop (x > laneHalf),
+	--                with the main lane between them
+	--   race zone    z < zoneZ: RACE gate on the lane, squad pads, two centrepieces, kiosks
 	glassZ = 26,
-	zoneZ = 110,
-	laneHalf = 24,
-	-- Ship Shop: a working hangar bay. Ships parked in numbered bays on both sides of an aisle
-	-- (z = shopAisleZ); the clerk's counter faces the main lane.
-	shopAisleZ = 156,
-	showroom = {
-		Vector3.new(62, 0, 133),
-		Vector3.new(94, 0, 133),
-		Vector3.new(126, 0, 133),
-		Vector3.new(158, 0, 133),
-		Vector3.new(62, 0, 179),
-		Vector3.new(94, 0, 179),
-		Vector3.new(126, 0, 179),
-		Vector3.new(158, 0, 179),
+	zoneZ = 70,
+	roomFrontZ = 145, -- (41 studs ahead of the spawn: both front doors and signs are in view)
+	roomDoorX = 48, -- the rooms' front doors (and signs) sit right next to the lane
+	roomHeight = 24,
+	laneHalf = 30,
+	-- Pilot Lounge furniture (shared by the server's build and the client's crew placement)
+	lounge = {
+		barX0 = -152,
+		barX1 = -104,
+		barZ = 78, -- bar counter (the bartender behind it, stools in front)
+		seatA = Vector3.new(-146, 0, 116), -- two seating areas (couches around a table)
+		seatB = Vector3.new(-72, 0, 116),
+		pool = Vector3.new(-108, 0, 100),
+		snack = Vector3.new(-58, 0, 86),
+		tvZ = 108, -- TV wall on the outer side wall
+		arcadeZ = 139, -- arcade cabinets along the front wall, facing in
 	},
-	shopCounter = Vector3.new(34, 0, 126), -- front corner of the shop, clear of the aisle entrance
-	shopCounterFacing = Vector3.new(-1, 0, 0), -- the clerk looks toward the main lane
+	-- Ship Shop: a working hangar bay. An aisle runs straight in from the front door (x = shopAisleX);
+	-- the bays are in four columns to its right, ships nosed toward the aisle; the clerk's counter
+	-- faces the door at the far end of the aisle.
+	shopAisleX = 48,
+	showroom = {
+		Vector3.new(76, 0, 125),
+		Vector3.new(105, 0, 125),
+		Vector3.new(134, 0, 125),
+		Vector3.new(163, 0, 125),
+		Vector3.new(76, 0, 86),
+		Vector3.new(105, 0, 86),
+		Vector3.new(134, 0, 86),
+		Vector3.new(163, 0, 86),
+	},
+	shopCounter = Vector3.new(48, 0, 78),
+	shopCounterFacing = Vector3.new(0, 0, 1), -- the clerk looks at the front door
 	shipScale = 4, -- ships look bigger parked in the hangar than in flight
 }
 
@@ -780,7 +797,7 @@ Config.Run = {
 	reviveClear = 120, -- rocks cleared this far ahead (and 40% of it sideways)
 	slab = 30, -- studs of depth per spawn row
 	maxRocks = 14,
-	rockSize = { 4, 16 },
+	rockSize = { 8, 18 }, -- (no tiny rocks: they were hard to see and made early circuits too hard)
 	shipRadius = 2.2,
 	nearMiss = 6, -- passing this close (beyond touching) counts as a near miss
 	crystalChance = 0.35, -- per row

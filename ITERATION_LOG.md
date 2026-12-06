@@ -297,3 +297,12 @@
 - Guide: chevrons along the main lane light up in a wave toward the glowing square; a cyan ground arrow in front of you points at the square while you're in the hub and far from it.
 - Catwalk crowd moved behind the railing (it clipped through it).
 - Big screen: onboard chase-cam broadcast like real gameplay (indigo tube, cyan brackets bending through turns, checkpoint arches, rocks, rivals ahead with names, streaks, LIVE/lap/top-3/onboard HUD, crash alerts, camera cuts between pilots).
+
+## Standalone rooms in view, player-sized crew, ad drones, screen crowd, edge barrier, no tiny rocks
+- Lounge and Shop are enclosed rooms (walls, ceiling, interior lights, lane windows, neon trim) right in front of the spawn (fronts 41 studs ahead), front doors next to the lane with big lit signs readable on spawn, plus lane-side doors. Layouts shared via Config.Hangar.lounge / showroom so server build and client crew match. Shop: aisle straight in from the door, bays in four columns, counter (lowered) at the end of the aisle facing the door, fuel domes with steam on the roof.
+- Crew scaled to a player's height (S = 0.74, checked: clerk 5.1 vs player 5.0 studs); tablet holders walk normally with the tablet tucked under the arm (the raised arm while walking looked like holding something behind).
+- Holo ads now fly on drones (rotors, cables) over the hub; wall ads removed. Camera drones keep blinking.
+- Balcony of fans in front of the big screen, watching it.
+- Rocks min size 8 (was 4): no tiny dots.
+- Race edge: a translucent yellow barrier with glowing edges fades in within 22 studs of a tube wall, angled toward the ship so the chase camera sees it.
+- Guide arrow hidden inside rooms.

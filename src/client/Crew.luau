@@ -31,10 +31,13 @@ Crew.lastRace = nil :: { place: number?, finished: boolean? }?
 
 local bots = {}
 
+-- crew are built at a 7-stud scale, then shrunk to a player's height
+local S = 0.74
+
 local function piece(model: Model, size: Vector3, color: Color3, material: Enum.Material?): Part
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-	p.Size, p.Color = size, color
+	p.Size, p.Color = size * S, color
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.Parent = model
 	return p
@@ -158,9 +161,9 @@ local function place(bot, t: number)
 		-- hands on the arcade controls, a little jiggle
 		armL = CFrame.Angles(math.rad(-60 + math.sin(t * 9) * 4), 0, 0)
 		armR = CFrame.Angles(math.rad(-60 + math.sin(t * 11 + 1) * 5), 0, 0)
-	elseif bot.pose == "inspect" or bot.tablet then
-		-- tablet held up in front
-		armL = if walking then armL else CFrame.Angles(math.rad(-55), 0, 0)
+	elseif (bot.pose == "inspect" or bot.tablet) and not walking then
+		-- tablet held up in front (while walking it's tucked under the left arm, see below)
+		armL = CFrame.Angles(math.rad(-55), 0, 0)
 		armR = CFrame.Angles(math.rad(-55), 0, math.rad(10))
 	end
 	if talking then
@@ -185,10 +188,19 @@ local function place(bot, t: number)
 	bot.eyeR.CFrame = root * CFrame.new(0.32, chest + 2, -0.71)
 	-- the mouth opens and closes while talking
 	local open = if talking then 0.1 + math.abs(math.sin(t * 14)) * 0.25 else 0.1
-	bot.mouth.Size = Vector3.new(0.5, open, 0.1)
+	bot.mouth.Size = Vector3.new(0.5, open, 0.1) * S
 	bot.mouth.CFrame = root * CFrame.new(0, chest + 1.55, -0.71)
 	if bot.tablet then
-		bot.tablet.CFrame = shoulderR * CFrame.new(-0.5, -2.2, -0.4) * CFrame.Angles(math.rad(60), 0, 0)
+		bot.tablet.CFrame = if walking
+			then root * CFrame.new(-1.15, chest - 0.2, 0.1) * CFrame.Angles(0, math.rad(90), 0)
+			else shoulderR * CFrame.new(-0.5, -2.2, -0.4) * CFrame.Angles(math.rad(60), 0, 0)
+	end
+	-- shrink the whole figure around its feet (bot.pos) to a player's height
+	for _, p in bot.model:GetChildren() do
+		if p:IsA("BasePart") then
+			local rel = root:ToObjectSpace(p.CFrame)
+			p.CFrame = root * (CFrame.new(rel.Position * S) * rel.Rotation)
+		end
 	end
 end
 

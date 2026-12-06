@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local FlightController = require(script.Parent.FlightController)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local Crew = require(script.Parent.Parent.Crew)
+local Ads = require(ReplicatedStorage.Shared.Ads)
 
 local H = Config.Hangar
 
@@ -561,6 +562,25 @@ local function catwalkCrowd(folder: Folder)
 			end
 		end
 	end
+	-- a balcony of fans in front of the big screen (watching it, backs to the hall): it frames
+	-- the screen and hides its lower edge
+	local P = Config.Palette
+	local bz = H.glassZ + 7
+	part(folder, Vector3.new(56, 1, 9), CFrame.new(0, 26.5, bz), P.charcoal, Enum.Material.Metal)
+	part(folder, Vector3.new(56, 0.4, 0.4), CFrame.new(0, 28.4, bz + 4.3), P.white, Enum.Material.Metal)
+	part(folder, Vector3.new(56, 0.3, 0.3), CFrame.new(0, 26.9, bz + 4.6), P.cyan, Enum.Material.Neon)
+	for _, x in { -24, 24 } do
+		part(folder, Vector3.new(0.6, 26, 0.6), CFrame.new(x, 13, bz + 3.6), P.charcoal, Enum.Material.Metal)
+	end
+	for x = -25, 25, 3.4 do
+		for row, z in { bz - 2.4, bz + 0.6, bz + 3 } do
+			if rng:NextNumber() < 0.85 then
+				local base = CFrame.new(x + rng:NextNumber(-0.4, 0.4), 28.5 + (row - 1) * 0.5, z)
+					* CFrame.Angles(0, math.pi / 2, 0) -- facing the screen (-Z)
+				table.insert(fans, FlightController.buildFan(folder, base, rng))
+			end
+		end
+	end
 	local cheer = Instance.new("Sound")
 	cheer.SoundId = Config.Sounds.crowdCheer
 	cheer.Looped = true
@@ -585,32 +605,73 @@ end
 
 ------------------------------------------------------------------ drones
 local function drones(folder: Folder)
+	-- camera drones with blinking lamps, and ad drones carrying a holographic ad under them, all
+	-- cruising slow loops high over the hub (above the rooms' roofs)
+	local P = Config.Palette
 	local list = {}
-	for i = 1, 4 do
-		local body =
-			part(folder, Vector3.new(2.4, 0.8, 2.4), CFrame.new(), Color3.fromRGB(60, 64, 80), Enum.Material.Metal)
+	for i = 1, 7 do
+		local carriesAd = i <= 4
+		local body = part(folder, Vector3.new(3, 0.9, 3), CFrame.new(), P.charcoal, Enum.Material.Metal)
+		local rotors = {}
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			local rotor = part(folder, Vector3.new(0.15, 2, 2), CFrame.new(), P.white, Enum.Material.SmoothPlastic)
+			rotor.Shape = Enum.PartType.Cylinder
+			rotor.Transparency = 0.4
+			table.insert(rotors, { p = rotor, off = CFrame.new(c[1] * 1.9, 0.5, c[2] * 1.9) })
+		end
 		local lamp = part(
 			folder,
 			Vector3.new(0.6, 0.6, 0.6),
 			CFrame.new(),
-			if i % 2 == 0 then Color3.fromRGB(255, 70, 70) else Color3.fromRGB(70, 200, 255),
+			if i % 2 == 0 then P.red else P.cyan,
 			Enum.Material.Neon
 		)
 		lamp.Shape = Enum.PartType.Ball
-		list[i] = { body = body, lamp = lamp, phase = i * 1.6, radius = 30 + i * 8, height = 40 + (i % 2) * 4 }
+		local ad, cables = nil, {}
+		if carriesAd then
+			ad = Ads.panel(folder, CFrame.new(), Vector2.new(16, 6.5), Ads.Brands[(i - 1) % #Ads.Brands + 1])
+			for _, sx in { -1, 1 } do
+				table.insert(cables, { p = part(folder, Vector3.new(0.1, 3, 0.1), CFrame.new(), P.charcoal), sx = sx })
+			end
+		end
+		list[i] = {
+			body = body,
+			rotors = rotors,
+			lamp = lamp,
+			ad = ad,
+			cables = cables,
+			phase = i * 0.9,
+			speed = 0.05 + (i % 3) * 0.015,
+			rx = 120 - (i % 3) * 22,
+			rz = 64 - (i % 2) * 12,
+			height = 45 + (i % 3) * 3,
+		}
 	end
+	local centerZ = (H.glassZ + H.size.Z / 2) / 2
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		for _, d in list do
-			local a = now * 0.25 + d.phase
+			local a = now * d.speed + d.phase
 			local pos = Vector3.new(
-				math.cos(a) * d.radius,
-				d.height + math.sin(now * 2 + d.phase) * 0.6,
-				math.sin(a) * d.radius * 0.6
+				math.cos(a) * d.rx,
+				d.height + math.sin(now * 1.5 + d.phase) * 0.8,
+				centerZ + math.sin(a) * d.rz
 			)
-			d.body.CFrame = CFrame.lookAt(pos, pos + Vector3.new(-math.sin(a), 0, math.cos(a)))
-			d.lamp.CFrame = d.body.CFrame * CFrame.new(0, -0.6, 0)
+			local ahead = Vector3.new(-math.sin(a) * d.rx, 0, math.cos(a) * d.rz)
+			local cf = CFrame.lookAt(pos, pos + ahead) * CFrame.Angles(math.rad(-6), 0, 0)
+			d.body.CFrame = cf
+			for _, r in d.rotors do
+				r.p.CFrame = cf * r.off * CFrame.Angles(0, now * 30, 0) * CFrame.Angles(0, 0, math.rad(90))
+			end
+			d.lamp.CFrame = cf * CFrame.new(0, -0.7, -1.2)
 			d.lamp.Transparency = if math.floor(now * 2 + d.phase) % 2 == 0 then 0 else 0.7
+			if d.ad then
+				-- the ad hangs under the drone, turned sideways so the hall can read it
+				d.ad.CFrame = cf * CFrame.new(0, -6.5, 0) * CFrame.Angles(0, math.rad(90), 0)
+				for _, c in d.cables do
+					c.p.CFrame = cf * CFrame.new(0, -1.8, c.sx * 6)
+				end
+			end
 		end
 	end)
 end
@@ -625,12 +686,12 @@ local function staffBots(folder: Folder)
 	local fzc = (H.glassZ + 2 + H.zoneZ) / 2
 	local blockers = {
 		{ Vector3.new(0, 0, H.menuSquare.Z), 16 },
-		{ Vector3.new(-54, 0, fzc + 6), 24 },
-		{ Vector3.new(54, 0, fzc + 6), 24 },
+		{ Vector3.new(-54, 0, fzc), 24 },
+		{ Vector3.new(54, 0, fzc), 24 },
 	}
 	local function free(pos: Vector3): boolean
-		-- the back zone is the lounge and the shop: plaza staff only use the main lane there
-		if pos.Z > H.zoneZ - 4 and math.abs(pos.X) > H.laneHalf - 4 then
+		-- the lounge and the shop are rooms: plaza staff stay on the lane between them
+		if pos.Z > H.zoneZ - 4 and pos.Z < H.roomFrontZ + 4 and math.abs(pos.X) > H.laneHalf - 4 then
 			return false
 		end
 		for _, blocker in blockers do
@@ -642,11 +703,13 @@ local function staffBots(folder: Folder)
 	end
 	local function randomSpot(): Vector3
 		for _ = 1, 30 do
-			local pos = if rng:NextNumber() < 0.25
-				then Vector3.new(
-					rng:NextNumber(-H.laneHalf + 6, H.laneHalf - 6),
+			local roll = rng:NextNumber()
+			local pos = if roll < 0.2
+				then Vector3.new(rng:NextNumber(-H.laneHalf + 6, H.laneHalf - 6), 0, rng:NextNumber(z1, H.roomFrontZ))
+				elseif roll < 0.4 then Vector3.new(
+					rng:NextNumber(-H.size.X / 2 + 16, H.size.X / 2 - 16),
 					0,
-					rng:NextNumber(z1, H.size.Z / 2 - 14)
+					rng:NextNumber(H.roomFrontZ + 6, H.size.Z / 2 - 12)
 				)
 				else Vector3.new(rng:NextNumber(-H.size.X / 2 + 16, H.size.X / 2 - 16), 0, rng:NextNumber(z0, z1))
 			if free(pos) then
@@ -715,7 +778,8 @@ end
 local function shopCrew(folder: Folder)
 	local P = Config.Palette
 	local slots = H.showroom
-	local aisle = H.shopAisleZ
+	local ax = H.shopAisleX
+	local z0, z1 = H.zoneZ, H.roomFrontZ
 	local counter = H.shopCounter
 	local facing = H.shopCounterFacing
 	-- the clerk stands behind the counter and watches whoever comes close
@@ -725,7 +789,7 @@ local function shopCrew(folder: Folder)
 		vest = P.orange,
 		cap = P.orange,
 		chatty = false,
-		watch = 26,
+		watch = 30,
 		lines = {
 			"Welcome to the Ship Shop! Take a look around.",
 			"Every ship here is race-ready. Check the stands.",
@@ -733,18 +797,17 @@ local function shopCrew(folder: Folder)
 			"Credits short? Win a few races and come back!",
 		},
 	})
-	local function side(slot: Vector3, dx: number, dz: number, heading: number, opts)
-		opts.pos = slot + Vector3.new(dx, 0, dz)
-		opts.heading = heading
-		return Crew.spawn(folder, opts)
-	end
-	side(slots[2], -9, 0, -math.pi / 2, { pose = "weld", vest = P.orange, cap = P.charcoal }) -- facing +X, at the ship
-	side(slots[6], 8, -4, math.pi / 2, { pose = "inspect", tablet = true })
-	side(slots[4], 0, -12, math.pi, { tablet = true })
+	-- mechanics at the ships (ships face the aisle, along X)
+	Crew.spawn(
+		folder,
+		{ pos = slots[2] + Vector3.new(0, 0, -9), heading = math.pi, pose = "weld", vest = P.orange, cap = P.charcoal }
+	)
+	Crew.spawn(folder, { pos = slots[6] + Vector3.new(2, 0, 9), heading = 0, pose = "inspect", tablet = true })
+	Crew.spawn(folder, { pos = slots[3] + Vector3.new(0, 0, -11), heading = math.pi, tablet = true })
 	-- a mechanic walking up and down the aisle
-	local walker = Crew.spawn(folder, { pos = Vector3.new(50, 0, aisle - 3), vest = P.cyan })
-	local ends = { Vector3.new(46, 0, aisle - 3), Vector3.new(172, 0, aisle - 3) }
-	local goal, pause = 2, 0
+	local walker = Crew.spawn(folder, { pos = Vector3.new(ax + 4, 0, z1 - 10), vest = P.cyan })
+	local ends = { Vector3.new(ax + 4, 0, z0 + 14), Vector3.new(ax + 4, 0, z1 - 8) }
+	local goal, pause = 1, 0
 	-- service droid: barrel body, dome head with a cyan eye, rolls along the aisle
 	local droid = Instance.new("Model")
 	droid.Name = "Droid"
@@ -755,12 +818,12 @@ local function shopCrew(folder: Folder)
 		end
 		return p
 	end
-	local body = dpart(Vector3.new(3, 2.4, 2.4), P.white, Enum.PartType.Cylinder)
-	local band = dpart(Vector3.new(0.5, 2.5, 2.5), P.cyan, Enum.PartType.Cylinder, Enum.Material.Neon)
-	local head = dpart(Vector3.new(2.3, 2.3, 2.3), P.white:Lerp(P.indigo, 0.2), Enum.PartType.Ball)
-	local eye = dpart(Vector3.new(0.5, 0.5, 0.3), P.cyan, nil, Enum.Material.Neon)
+	local body = dpart(Vector3.new(2.4, 1.9, 1.9), P.white, Enum.PartType.Cylinder)
+	local band = dpart(Vector3.new(0.4, 2, 2), P.cyan, Enum.PartType.Cylinder, Enum.Material.Neon)
+	local head = dpart(Vector3.new(1.8, 1.8, 1.8), P.white:Lerp(P.indigo, 0.2), Enum.PartType.Ball)
+	local eye = dpart(Vector3.new(0.4, 0.4, 0.25), P.cyan, nil, Enum.Material.Neon)
 	droid.Parent = folder
-	local droidX, droidDir = 100, 1
+	local droidZ, droidDir = z0 + 30, 1
 	RunService.Heartbeat:Connect(function(dt)
 		if os.clock() >= walker.talkUntil then
 			if pause > 0 then
@@ -779,24 +842,21 @@ local function shopCrew(folder: Folder)
 		else
 			walker.walking = false
 		end
-		droidX += droidDir * 4 * dt
-		if droidX > 170 or droidX < 50 then
+		droidZ += droidDir * 3.5 * dt
+		if droidZ > z1 - 10 or droidZ < z0 + 16 then
 			droidDir = -droidDir
 		end
 		local t = os.clock()
-		local root = CFrame.new(droidX, 0, aisle + 4)
-			* CFrame.Angles(0, if droidDir > 0 then -math.pi / 2 else math.pi / 2, 0)
-		body.CFrame = root * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90))
-		band.CFrame = root * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90))
-		head.CFrame = root * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.sin(t * 1.3) * 0.8, 0)
-		eye.CFrame = head.CFrame * CFrame.new(0, 0.3, -1.05)
+		local root = CFrame.new(ax - 5, 0, droidZ) * CFrame.Angles(0, if droidDir > 0 then math.pi else 0, 0)
+		body.CFrame = root * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(90))
+		band.CFrame = root * CFrame.new(0, 1.6, 0) * CFrame.Angles(0, 0, math.rad(90))
+		head.CFrame = root * CFrame.new(0, 2.4, 0) * CFrame.Angles(0, math.sin(t * 1.3) * 0.8, 0)
+		eye.CFrame = head.CFrame * CFrame.new(0, 0.25, -0.85)
 	end)
 
-	-- Pilot Lounge (matches LobbyService's lounge layout): pilots on the couches of both seating
-	-- areas, two at the bar, the bartender, an arcade player and one watching the TV wall
-	local lx0, lx1 = -H.size.X / 2, -H.laneHalf
-	local lcx = (lx0 + lx1) / 2
-	local zc = (H.zoneZ + H.size.Z / 2) / 2
+	-- Pilot Lounge (positions from Config.Hangar.lounge, matching LobbyService's build)
+	local L = H.lounge
+	local lx0 = -H.size.X / 2 + 2
 	local pilotLines = {
 		{ "Grab a seat, pilot. Races are better with snacks.", "Ever tried the corkscrew on Nebula? Wild." },
 		{ "I crashed on lap two. Again.", "Tip: hold the boost on the straights." },
@@ -815,21 +875,18 @@ local function shopCrew(folder: Folder)
 		opts.lines = opts.lines or pilotLines[n % #pilotLines + 1]
 		return Crew.spawn(folder, opts)
 	end
-	-- seating areas: back couch seat (faces -Z) and side couches (face the table)
-	for _, center in { Vector3.new(lcx - 30, 0, zc - 4), Vector3.new(lcx + 26, 0, zc + 10) } do
-		-- (hips 0.9 behind each couch's centre line, on the 1.8-high seat)
-		pilot(center + Vector3.new(-2.5, 1.8, 9.9), 0, "sit")
-		pilot(center + Vector3.new(-10.9, 1.8, 1), -math.pi / 2, "sit")
-		pilot(center + Vector3.new(10.9, 1.8, 2.5), math.pi / 2, "sit")
+	-- couches: seat top 1.1; hips 0.5 behind each couch's centre line
+	for _, center in { L.seatA, L.seatB } do
+		pilot(center + Vector3.new(-2.5, 1.1, 7.5), 0, "sit")
+		pilot(center + Vector3.new(-9, 1.1, 0.5), -math.pi / 2, "sit")
+		pilot(center + Vector3.new(9, 1.1, 2), math.pi / 2, "sit")
 	end
-	-- bar: two on stools facing the bar (+Z), the bartender behind it watching the room
-	local barX0, barX1 = lx0 + 30, lx0 + 78
-	local barZ = H.size.Z / 2 - 12
+	-- bar: two on stools facing the bar (-Z), the bartender behind it watching the room
 	for _, k in { 1, 3 } do
-		local sx = barX0 + 4 + k * ((barX1 - barX0 - 8) / 5)
-		pilot(Vector3.new(sx, 2.95, barZ - 4.5), math.pi, "sit")
+		local sx = L.barX0 + 4 + k * ((L.barX1 - L.barX0 - 8) / 5)
+		pilot(Vector3.new(sx, 2.8, L.barZ + 4.5), 0, "sit")
 	end
-	pilot(Vector3.new((barX0 + barX1) / 2, 0, barZ + 3.5), 0, "stand", {
+	pilot(Vector3.new((L.barX0 + L.barX1) / 2, 0, L.barZ - 3.5), math.pi, "stand", {
 		suit = P.white,
 		vest = P.cyan,
 		cap = P.white,
@@ -837,18 +894,18 @@ local function shopCrew(folder: Folder)
 		chatty = false,
 		lines = { "What'll it be? Plasma soda's on the house.", "Big race tonight. Good luck out there!" },
 	})
-	-- pool players, two pilots chatting at the snack table
-	local pool = Vector3.new(lcx - 6, 0, H.zoneZ + 26)
-	pilot(pool + Vector3.new(-9.5, 0, 0), -math.pi / 2, "stand", { tablet = false })
-	pilot(pool + Vector3.new(9.5, 0, 1.5), math.pi / 2, "stand")
-	local snack = Vector3.new(lcx + 30, 0, H.zoneZ + 22)
-	pilot(snack + Vector3.new(-3.5, 0, 0), -math.pi / 2, "stand")
-	pilot(snack + Vector3.new(3.5, 0, 0.5), math.pi / 2, "stand")
+	-- pool players, two pilots chatting at the snack table, an arcade player, a TV watcher
+	pilot(L.pool + Vector3.new(-8.5, 0, 0), -math.pi / 2, "stand")
+	pilot(L.pool + Vector3.new(8.5, 0, 1.5), math.pi / 2, "stand")
+	pilot(L.snack + Vector3.new(-3, 0, 0), -math.pi / 2, "stand")
+	pilot(L.snack + Vector3.new(3, 0, 0.5), math.pi / 2, "stand")
+	pilot(Vector3.new(lx0 + 21, 0, L.arcadeZ - 4.2), math.pi, "play", { chatty = false })
+	pilot(Vector3.new(lx0 + 18, 0, L.tvZ + 12), math.pi / 2, "stand")
 	-- the TV wall shows the live race standings (from the big screen's simulation)
 	local tvPart = Instance.new("Part")
 	tvPart.Anchored, tvPart.CanCollide, tvPart.CanQuery = true, false, false
-	tvPart.Size = Vector3.new(31, 17, 0.2)
-	tvPart.CFrame = CFrame.new(lx0 + 1, 11, zc - 4) * CFrame.Angles(0, -math.pi / 2, 0) -- front faces +X (the room)
+	tvPart.Size = Vector3.new(23, 12.4, 0.2)
+	tvPart.CFrame = CFrame.new(lx0 + 1.45, 9.5, L.tvZ) * CFrame.Angles(0, -math.pi / 2, 0) -- front faces +X (the room)
 	tvPart.Transparency = 1
 	tvPart.Parent = folder
 	local tv = Instance.new("SurfaceGui")
@@ -889,9 +946,6 @@ local function shopCrew(folder: Folder)
 			task.wait(0.5)
 		end
 	end)
-	-- arcade player and a TV watcher
-	pilot(Vector3.new(lx0 + 30, 0, H.zoneZ + 14.5), 0, "play", { chatty = false })
-	pilot(Vector3.new(lx0 + 14, 0, zc - 4), math.pi / 2, "stand")
 end
 
 ------------------------------------------------------------------ guide arrows
@@ -951,7 +1005,11 @@ local function guideArrows(folder: Folder)
 			and root.Position.Z > H.glassZ
 			and root.Position.Y < 20
 		local toSquare = if root then (square - root.Position) * Vector3.new(1, 0, 1) else Vector3.zero
-		local show = inHub and toSquare.Magnitude > 14
+		local inRoom = root ~= nil
+			and root.Position.Z > H.zoneZ
+			and root.Position.Z < H.roomFrontZ
+			and math.abs(root.Position.X) > H.laneHalf
+		local show = inHub and not inRoom and toSquare.Magnitude > 14
 		for k, bars in follow do
 			if not show or not root then
 				for _, bar in bars do

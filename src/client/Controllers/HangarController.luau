@@ -869,16 +869,16 @@ function HangarController:BuildShowroom()
 			end
 		end
 		local drop, width = underside(model)
-		local facing = if slot.Z < H.shopAisleZ then math.pi else 0 -- both rows face the aisle
+		local facing = if slot.X < H.shopAisleX then -math.pi / 2 else math.pi / 2 -- noses toward the aisle
 		local pos = slot + Vector3.new(0, drop + 3, 0)
 		model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, facing, 0))
 		cradle(folder, pos - Vector3.new(0, drop, 0), width)
 		local has = table.find(owned, def.id) ~= nil
 		-- info stand at the bay's aisle edge: name, a stat line and the price (or OWNED)
 		local P = Config.Palette
-		local towardAisle = if slot.Z < H.shopAisleZ then 1 else -1
-		local standPos = slot + Vector3.new(9, 0, towardAisle * 13)
-		local standCf = CFrame.lookAt(standPos, standPos + Vector3.new(0, 0, towardAisle))
+		local towardAisle = if slot.X < H.shopAisleX then 1 else -1
+		local standPos = slot + Vector3.new(towardAisle * 12, 0, 10)
+		local standCf = CFrame.lookAt(standPos, standPos + Vector3.new(towardAisle, 0, 0))
 		local post = Instance.new("Part")
 		post.Anchored, post.CanCollide = true, false
 		post.Size = Vector3.new(0.5, 3, 0.5)

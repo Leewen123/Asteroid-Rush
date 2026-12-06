@@ -1620,6 +1620,70 @@ function FlightController:Run(
 		end
 	end
 
+	-- the tube's edges: see-through yellow barriers that fade in as you get close to them, so you
+	-- can see why you can't go further (left, right, top, bottom; built on the first race frame).
+	-- Each is a translucent yellow panel with glowing edges, turned toward the ship like a shield
+	-- ahead of it (a panel lying flat along the wall would be seen edge-on by the chase camera).
+	local barriers = nil
+	local BARRIER_YELLOW = Color3.fromRGB(255, 205, 40)
+	local function updateBarriers()
+		if not circuit then
+			return
+		end
+		if not barriers then
+			local list = {}
+			for _, spec in { { "x", -1 }, { "x", 1 }, { "y", -1 }, { "y", 1 } } do
+				local w, h = if spec[1] == "x" then 44 else 56, if spec[1] == "x" then 40 else 40
+				local pieces = {}
+				local function piece(size: Vector3, offset: CFrame, material: Enum.Material)
+					local pt = part({
+						Name = "EdgeBarrier",
+						Size = size,
+						Color = BARRIER_YELLOW,
+						Material = material,
+						Transparency = 1,
+						CanQuery = false,
+						Parent = folder,
+					})
+					pt:SetAttribute("StyleKeep", true) -- (not snapped to the palette: warning yellow)
+					table.insert(pieces, { p = pt, offset = offset, edge = material == Enum.Material.Neon })
+				end
+				-- panel in its own frame: X across, Y up... laid out flat as a W x H rectangle
+				piece(Vector3.new(w, h, 0.2), CFrame.new(), Enum.Material.SmoothPlastic)
+				for _, sy in { -1, 1 } do
+					piece(Vector3.new(w, 0.5, 0.5), CFrame.new(0, sy * h / 2, 0), Enum.Material.Neon)
+				end
+				for _, sx in { -1, 1 } do
+					piece(Vector3.new(0.5, h, 0.5), CFrame.new(sx * w / 2, 0, 0), Enum.Material.Neon)
+				end
+				table.insert(list, { pieces = pieces, axis = spec[1], sign = spec[2] })
+			end
+			barriers = list
+		end
+		local fade = 22 -- studs from the edge where the barrier starts to show
+		for _, b in barriers do
+			local pos = if b.axis == "x" then x else y
+			local limit = if b.axis == "x" then R.tubeX else R.tubeY
+			local close = math.clamp((pos * b.sign - (limit - fade)) / fade, 0, 1)
+			local cf
+			if close > 0 then
+				local cx = if b.axis == "x" then b.sign * (limit + 1) else math.clamp(x, -R.tubeX + 30, R.tubeX - 30)
+				local cy = if b.axis == "y" then b.sign * (limit + 1) else math.clamp(y, -R.tubeY + 23, R.tubeY - 23)
+				-- side walls: the panel stands upright, turned to face the ship; top/bottom: lying
+				-- flat, tilted toward the ship
+				local turn = if b.axis == "x"
+					then CFrame.Angles(0, b.sign * math.rad(-52), 0)
+					else CFrame.Angles(b.sign * math.rad(62), 0, 0)
+				cf = F(cx, cy, z + 28) * turn
+			end
+			for _, piece in b.pieces do
+				piece.p.Transparency = if piece.edge then 1 - close * 0.9 else 1 - close * 0.45
+				if cf then
+					piece.p.CFrame = cf * piece.offset
+				end
+			end
+		end
+	end
 	local step -- the per-frame function (defined below, rebound after a revive)
 	local endRun -- clean up and fire Ended (defined below)
 	local raceTime: number? = nil -- seconds from the start to the finish line (races)
@@ -2730,6 +2794,7 @@ function FlightController:Run(
 				Juice.pulse(Config.Palette.cyan, 0.18, 0.4) -- a light touch when you reach the wall
 			end
 			wasAtWall = atWall
+			updateBarriers()
 		else
 			x += vx * dt
 			y += vy * dt
