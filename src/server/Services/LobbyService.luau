@@ -419,7 +419,7 @@ function LobbyService:_buildRooms(folder: Folder)
 	for _, x in { -w / 2 + 0.2, -1.2, 1.2, w / 2 - 0.2 } do
 		box("RoomStrip", Vector3.new(0.4, 0.5, rd), Vector3.new(x, 5, zc), NEON, Enum.Material.Neon)
 	end
-	for x = -60, 60, 40 do
+	for x = -w / 2 + 20, -10, 40 do -- (the lounge; the shop has its own work lamps)
 		for z = z0 + 12, z1 - 8, 18 do
 			local panel = box(
 				"RoomLight",
@@ -450,7 +450,7 @@ function LobbyService:_buildRooms(folder: Folder)
 	)
 	sign(shop, Enum.NormalId.Front, "SHIP SHOP", gold)
 	local shopWall =
-		box("ShopWallSign", Vector3.new(40, 7, 0.6), Vector3.new(40, rh - 7, z1 - 0.3), Color3.fromRGB(10, 12, 25))
+		box("ShopWallSign", Vector3.new(44, 7, 0.6), Vector3.new(w / 4, rh - 6, z1 - 0.3), Color3.fromRGB(10, 12, 25))
 	sign(shopWall, Enum.NormalId.Front, "SHIP SHOP", gold)
 
 	-- a terminal: pedestal + tilted screen with its name, and the prompt
@@ -625,23 +625,197 @@ function LobbyService:_buildRooms(folder: Folder)
 	end
 
 	------------------------------------------------------------- Ship Shop (x > 0)
-	-- showroom floor: a neon outline under each parking slot (the client parks the ships)
-	for _, slot in H.showroom do
-		local plate =
-			box("ShowroomPlate", Vector3.new(15, 0.2, 15), slot + Vector3.new(0, 0.1, 0), Color3.fromRGB(30, 34, 48))
-		plate.Material = Enum.Material.DiamondPlate
-		box("ShowroomTrim", Vector3.new(15.4, 0.15, 0.4), slot + Vector3.new(0, 0.15, -7.5), gold, Enum.Material.Neon)
-		box("ShowroomTrim", Vector3.new(15.4, 0.15, 0.4), slot + Vector3.new(0, 0.15, 7.5), gold, Enum.Material.Neon)
+	-- A working hangar bay (references: sci-fi hangar concept art): dark metal deck with painted
+	-- orange bay outlines and codes, landing pads under hanging work lamps, fuel domes with steam
+	-- vents behind a catwalk, a gantry crane and cables. The client parks the ships, puts info
+	-- stands at each bay and adds the mechanics, a droid and the clerk (HangarLifeController).
+	local P = Config.Palette
+	local sx0, sx1 = 2, w / 2 -- shop floor (x)
+	local scx = (sx0 + sx1) / 2
+	local aisle = H.shopAisleZ
+	box("ShopDeck", Vector3.new(sx1 - sx0, 0.1, rd), Vector3.new(scx, 0.05, zc), P.charcoal:Lerp(P.indigo, 0.25))
+	-- aisle: orange dashed centre line and cyan guide lights
+	for x = sx0 + 4, sx1 - 4, 8 do
+		box("AisleDash", Vector3.new(4, 0.12, 0.5), Vector3.new(x, 0.1, aisle), P.orange, Enum.Material.SmoothPlastic)
 	end
-	-- the shop counter with its terminal
+	for x = sx0 + 8, sx1 - 8, 16 do
+		for _, dz in { -7, 7 } do
+			local guide = box(
+				"AisleLight",
+				Vector3.new(0.8, 0.14, 0.8),
+				Vector3.new(x, 0.1, aisle + dz),
+				P.cyan,
+				Enum.Material.Neon
+			)
+			guide.Shape = Enum.PartType.Cylinder
+			guide.CFrame = CFrame.new(x, 0.1, aisle + dz) * CFrame.Angles(0, 0, math.rad(90))
+		end
+	end
+	-- bays: painted outline, bay code, landing pad with a thin cyan rim, hanging work lamp
+	for i, slot in H.showroom do
+		local bw, bd = 28, 30
+		for _, side in { -1, 1 } do
+			box(
+				"BayLine",
+				Vector3.new(0.5, 0.12, bd),
+				slot + Vector3.new(side * bw / 2, 0.1, 0),
+				P.orange,
+				Enum.Material.SmoothPlastic
+			)
+			box(
+				"BayLine",
+				Vector3.new(bw, 0.12, 0.5),
+				slot + Vector3.new(0, 0.1, side * bd / 2),
+				P.orange,
+				Enum.Material.SmoothPlastic
+			)
+		end
+		local codeZ = if slot.Z < aisle then slot.Z + bd / 2 - 3 else slot.Z - bd / 2 + 3
+		local code = box("BayCode", Vector3.new(6, 0.12, 3), Vector3.new(slot.X - bw / 2 + 5, 0.1, codeZ), P.charcoal)
+		local codeGui = Instance.new("SurfaceGui")
+		codeGui.Face = Enum.NormalId.Top
+		codeGui.CanvasSize = Vector2.new(120, 60)
+		codeGui.LightInfluence = 0.5
+		codeGui.Parent = code
+		local codeText = Instance.new("TextLabel")
+		codeText.Size = UDim2.fromScale(1, 1)
+		codeText.BackgroundTransparency = 1
+		codeText.Font = Enum.Font.GothamBlack
+		codeText.TextScaled = true
+		codeText.TextColor3 = P.orange
+		codeText.Text = `B{i}`
+		codeText.Rotation = if slot.Z < aisle then 180 else 0
+		codeText.Parent = codeGui
+		local pad = box("LandingPad", Vector3.new(0.6, 18, 18), slot, P.charcoal)
+		pad.Shape = Enum.PartType.Cylinder
+		pad.CFrame = CFrame.new(slot + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local rim = box("LandingPadRim", Vector3.new(0.4, 18.6, 18.6), slot, P.cyan, Enum.Material.Neon)
+		rim.Shape = Enum.PartType.Cylinder
+		rim.CFrame = CFrame.new(slot + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		-- hanging lamp: cable, shade, glowing disc and a spotlight down on the ship
+		local lampY = rh - 9
+		box("LampCable", Vector3.new(0.15, rh - lampY, 0.15), slot + Vector3.new(0, (rh + lampY) / 2, 0), P.charcoal)
+		local shade = box(
+			"LampShade",
+			Vector3.new(5, 1.2, 5),
+			slot + Vector3.new(0, lampY, 0),
+			P.charcoal:Lerp(P.indigo, 0.4),
+			Enum.Material.Metal
+		)
+		local disc =
+			box("LampDisc", Vector3.new(4, 0.2, 4), slot + Vector3.new(0, lampY - 0.65, 0), P.white, Enum.Material.Neon)
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Bottom
+		spot.Angle, spot.Range, spot.Brightness = 70, 40, 3
+		spot.Color = Color3.fromRGB(235, 240, 255)
+		spot.Parent = disc
+		shade.CanCollide = false
+	end
+	-- dim ambient panels between the work lamps
+	for x = sx0 + 20, sx1 - 10, 40 do
+		for _, z in { z0 + 10, H.shopAisleZ, z1 - 26 } do
+			local panel =
+				box("ShopPanel", Vector3.new(12, 0.4, 4), Vector3.new(x, rh - 0.2, z), P.white, Enum.Material.Neon)
+			local light = Instance.new("PointLight")
+			light.Range, light.Brightness, light.Color = 36, 0.9, Color3.fromRGB(200, 215, 255)
+			light.Parent = panel
+		end
+	end
+	-- back wall: fuel domes on plinths with an orange band and a steam vent, catwalk in front
+	for k = 0, 4 do
+		local x = sx0 + 18 + k * ((sx1 - sx0 - 36) / 4)
+		local base = Vector3.new(x, 0, z1 - 9)
+		box("DomePlinth", Vector3.new(15, 4, 15), base + Vector3.new(0, 2, 0), P.charcoal)
+		local dome = box(
+			"FuelDome",
+			Vector3.one * 14,
+			base + Vector3.new(0, 6, 0),
+			P.indigo:Lerp(P.white, 0.25),
+			Enum.Material.Metal
+		)
+		dome.Shape = Enum.PartType.Ball
+		local band = box("DomeBand", Vector3.new(0.6, 14.4, 14.4), base, P.orange, Enum.Material.SmoothPlastic)
+		band.Shape = Enum.PartType.Cylinder
+		band.CFrame = CFrame.new(base + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local vent =
+			box("DomeVent", Vector3.new(1.4, 2, 1.4), base + Vector3.new(0, 13.6, 0), P.charcoal, Enum.Material.Metal)
+		local steam = Instance.new("ParticleEmitter")
+		steam.Color = ColorSequence.new(P.white)
+		steam.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		steam.Size = NumberSequence.new(1, 4)
+		steam.Lifetime = NumberRange.new(2, 3)
+		steam.Speed = NumberRange.new(3, 5)
+		steam.SpreadAngle = Vector2.new(12, 12)
+		steam.Rate = 4
+		steam.Parent = vent
+		local lamp =
+			box("VentLight", Vector3.new(0.6, 0.6, 0.6), base + Vector3.new(0, 14.8, 0), P.orange, Enum.Material.Neon)
+		lamp:SetAttribute("StyleReward", true)
+	end
+	box("ShopCatwalk", Vector3.new(sx1 - sx0, 0.8, 5), Vector3.new(scx, 14, z1 - 19), P.charcoal, Enum.Material.Metal)
+	box(
+		"ShopRail",
+		Vector3.new(sx1 - sx0, 0.3, 0.3),
+		Vector3.new(scx, 17, z1 - 21.3),
+		P.charcoal:Lerp(P.white, 0.3),
+		Enum.Material.Metal
+	)
+	for x = sx0 + 4, sx1 - 2, 6 do
+		box(
+			"ShopRailPost",
+			Vector3.new(0.3, 3, 0.3),
+			Vector3.new(x, 15.5, z1 - 21.3),
+			P.charcoal:Lerp(P.white, 0.3),
+			Enum.Material.Metal
+		)
+	end
+	-- gantry crane: two ceiling rails along the bay and a bridge with a hook
+	for _, z in { aisle - 22, aisle + 22 } do
+		box(
+			"GantryRail",
+			Vector3.new(sx1 - sx0, 1.4, 1.4),
+			Vector3.new(scx, rh - 1.5, z),
+			P.charcoal,
+			Enum.Material.Metal
+		)
+	end
+	local bridgeX = scx + 20
+	box(
+		"GantryBridge",
+		Vector3.new(3, 2, 46),
+		Vector3.new(bridgeX, rh - 3, aisle),
+		P.orange:Lerp(P.charcoal, 0.15),
+		Enum.Material.Metal
+	)
+	box("GantryCable", Vector3.new(0.2, 10, 0.2), Vector3.new(bridgeX, rh - 9, aisle), P.charcoal)
+	box(
+		"GantryHook",
+		Vector3.new(1.6, 1.6, 0.6),
+		Vector3.new(bridgeX, rh - 14.5, aisle),
+		P.charcoal:Lerp(P.white, 0.3),
+		Enum.Material.Metal
+	)
+	-- cables hanging from the ceiling here and there
+	for _, c in { { 30, 170, 8 }, { 70, 190, 5 }, { 128, 175, 7 }, { 100, 214, 6 } } do
+		box("Cable", Vector3.new(0.15, c[3], 0.15), Vector3.new(c[1], rh - c[3] / 2, c[2]), P.charcoal)
+	end
+	-- the shop counter with its terminals (the clerk stands behind it)
 	local counter = H.shopCounter
-	box("Counter", Vector3.new(24, 3.6, 4), counter + Vector3.new(0, 1.8, 0), Color3.fromRGB(35, 38, 52))
-	box("CounterTop", Vector3.new(24.4, 0.4, 4.4), counter + Vector3.new(0, 3.8, 0), gold, Enum.Material.Neon):SetAttribute(
+	box("Counter", Vector3.new(16, 3.6, 4), counter + Vector3.new(0, 1.8, 0), P.charcoal)
+	box(
+		"CounterTop",
+		Vector3.new(16.4, 0.4, 4.4),
+		counter + Vector3.new(0, 3.8, 0),
+		P.orange,
+		Enum.Material.SmoothPlastic
+	)
+	box("CounterEdge", Vector3.new(16.5, 0.2, 0.3), counter + Vector3.new(0, 3.5, -2.2), gold, Enum.Material.Neon):SetAttribute(
 		"StyleReward",
 		true
-	) -- the shop glows orange (rewards)
-	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-8, 0, -5), counter + Vector3.new(-8, 0, -30), gold)
-	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(8, 0, -5), counter + Vector3.new(8, 0, -30), gold)
+	) -- a thin orange glow (a whole neon top is a glare)
+	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-5, 0, -5), counter + Vector3.new(-5, 0, -30), gold)
+	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(5, 0, -5), counter + Vector3.new(5, 0, -30), gold)
 
 	-- THE PLAZA (concourse between the deck glass and the back wall): wide lanes, two hologram
 	-- centrepieces, kiosks along the side walls, lamp posts, planters and benches, staff walking

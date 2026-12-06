@@ -862,32 +862,77 @@ function HangarController:BuildShowroom()
 		local shipDef = table.clone(def)
 		local model = FlightController.buildShip(shipDef, folder)
 		FlightController.placeShip(model, CFrame.new())
-		model:ScaleTo(1.6)
+		model:ScaleTo(2.4)
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") then
 				p.Anchored, p.CanCollide = true, false
 			end
 		end
 		local drop, width = underside(model)
-		local facing = if slot.Z < 104 then 0 else math.pi -- both rows face the aisle
+		local facing = if slot.Z < H.shopAisleZ then math.pi else 0 -- both rows face the aisle
 		local pos = slot + Vector3.new(0, drop + 3, 0)
 		model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, facing, 0))
 		cradle(folder, pos - Vector3.new(0, drop, 0), width)
 		local has = table.find(owned, def.id) ~= nil
-		local tag = Instance.new("BillboardGui")
-		tag.Size = UDim2.fromScale(10, 2.6)
-		tag.StudsOffset = Vector3.new(0, 5, 0)
-		tag.MaxDistance = 70
-		tag.Parent = model.PrimaryPart
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextStrokeTransparency = 0.2
-		label.TextColor3 = if has then Color3.fromRGB(110, 230, 140) else Color3.fromRGB(255, 210, 90)
-		label.Text = `{def.name}\n{if has then "OWNED" else Format.credits(def.price)}`
-		label.Parent = tag
+		-- info stand at the bay's aisle edge: name, a stat line and the price (or OWNED)
+		local P = Config.Palette
+		local towardAisle = if slot.Z < H.shopAisleZ then 1 else -1
+		local standPos = slot + Vector3.new(9, 0, towardAisle * 13)
+		local standCf = CFrame.lookAt(standPos, standPos + Vector3.new(0, 0, towardAisle))
+		local post = Instance.new("Part")
+		post.Anchored, post.CanCollide = true, false
+		post.Size = Vector3.new(0.5, 3, 0.5)
+		post.CFrame = standCf * CFrame.new(0, 1.5, 0)
+		post.Color = P.charcoal
+		post.Material = Enum.Material.Metal
+		post.Parent = folder
+		local board = Instance.new("Part")
+		board.Anchored, board.CanCollide = true, false
+		board.Size = Vector3.new(6, 3.4, 0.25)
+		board.CFrame = standCf * CFrame.new(0, 4.4, 0) * CFrame.Angles(math.rad(-15), 0, 0)
+		board.Color = P.charcoal
+		board.Material = Enum.Material.SmoothPlastic
+		board.Parent = folder
+		local edge = Instance.new("Part")
+		edge.Anchored, edge.CanCollide = true, false
+		edge.Size = Vector3.new(6, 0.15, 0.3)
+		edge.CFrame = board.CFrame * CFrame.new(0, -1.75, 0)
+		edge.Color = if has then P.cyan else P.orange
+		edge.Material = Enum.Material.Neon
+		edge:SetAttribute("StyleReward", not has)
+		edge.Parent = folder
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Front
+		sg.CanvasSize = Vector2.new(300, 170)
+		sg.LightInfluence = 0
+		sg.Parent = board
+		local function text(t: string, y: number, h: number, color: Color3, font: Enum.Font)
+			local l = Instance.new("TextLabel")
+			l.Size = UDim2.new(1, -24, 0, h)
+			l.Position = UDim2.fromOffset(12, y)
+			l.BackgroundTransparency = 1
+			l.Font = font
+			l.TextScaled = true
+			l.TextXAlignment = Enum.TextXAlignment.Left
+			l.TextColor3 = color
+			l.Text = t
+			l.Parent = sg
+		end
+		text(def.name:upper(), 10, 48, P.white, Enum.Font.GothamBlack)
+		text(
+			`SPEED {def.maxSpeed}   HANDLING {def.handling}   SHIELDS {def.shields or 0}`,
+			66,
+			22,
+			P.white:Lerp(P.indigo, 0.35),
+			Enum.Font.GothamBold
+		)
+		text(
+			if has then "OWNED" else Format.credits(def.price),
+			104,
+			50,
+			if has then P.cyan else P.orange,
+			Enum.Font.GothamBlack
+		)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = if has then "Select" else "Buy"
 		prompt.ObjectText = def.name
@@ -897,8 +942,7 @@ function HangarController:BuildShowroom()
 		prompt:SetAttribute("Opens", "Hangar")
 		prompt.Parent = model.PrimaryPart
 	end
-	local clerk = repairBot(Color3.fromRGB(255, 200, 60), folder)
-	clerk:PivotTo(CFrame.lookAt(H.shopCounter + Vector3.new(0, 0, 4), H.shopCounter + Vector3.new(0, 0, -10)))
+	-- (the clerk and the mechanics are crew members: HangarLifeController)
 end
 
 function HangarController:IsBusy(): boolean

@@ -440,20 +440,22 @@ Config.Hangar = {
 	doorX = 45, -- doorways in the back wall at x = -doorX (Pilot Lounge) and +doorX (Ship Shop)
 	doorWidth = 16,
 	doorHeight = 14,
-	roomDepth = 56,
-	roomHeight = 24,
-	-- Ship Shop showroom: every ship parked on a cradle (built by the client)
+	roomDepth = 100,
+	roomHeight = 34,
+	-- Ship Shop (x > 0 behind the back wall, z from 137 to 221): a working hangar bay. Ships parked
+	-- in numbered bays on both sides of an aisle (z = shopAisleZ); the clerk's counter near the door.
+	shopAisleZ = 180,
 	showroom = {
-		Vector3.new(14, 0, 154),
-		Vector3.new(32, 0, 154),
-		Vector3.new(50, 0, 154),
-		Vector3.new(68, 0, 154),
-		Vector3.new(14, 0, 174),
-		Vector3.new(32, 0, 174),
-		Vector3.new(50, 0, 174),
-		Vector3.new(68, 0, 174),
+		Vector3.new(84, 0, 158),
+		Vector3.new(116, 0, 158),
+		Vector3.new(146, 0, 158),
+		Vector3.new(22, 0, 202),
+		Vector3.new(53, 0, 202),
+		Vector3.new(84, 0, 202),
+		Vector3.new(116, 0, 202),
+		Vector3.new(146, 0, 202),
 	},
-	shopCounter = Vector3.new(40, 0, 187),
+	shopCounter = Vector3.new(22, 0, 162),
 	shipScale = 4, -- ships look bigger parked in the hangar than in flight
 }
 

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local FlightController = require(script.Parent.FlightController)
 local RaceShow = require(script.Parent.Parent.RaceShow)
+local Crew = require(script.Parent.Parent.Crew)
 
 local H = Config.Hangar
 
@@ -443,14 +444,8 @@ local function drones(folder: Folder)
 end
 
 ------------------------------------------------------------------ staff bots
--- Crew members walking around the plaza between random spots (they avoid the RACE gate and the
--- two centrepieces), pausing now and then; some carry a tablet.
-local SKIN = {
-	Color3.fromRGB(255, 220, 180),
-	Color3.fromRGB(230, 180, 140),
-	Color3.fromRGB(170, 120, 85),
-	Color3.fromRGB(110, 75, 55),
-}
+-- Crew members (Crew.luau) walking around the plaza between random spots (they avoid the RACE
+-- gate and the two centrepieces), pausing now and then, chatting and greeting the player.
 local function staffBots(folder: Folder)
 	local rng = Random.new(42)
 	local P = Config.Palette
@@ -462,8 +457,8 @@ local function staffBots(folder: Folder)
 		{ Vector3.new(52, 0, zc + 14), 24 },
 	}
 	local function free(pos: Vector3): boolean
-		for _, b in blockers do
-			if (Vector3.new(pos.X, 0, pos.Z) - b[1]).Magnitude < b[2] then
+		for _, blocker in blockers do
+			if (Vector3.new(pos.X, 0, pos.Z) - blocker[1]).Magnitude < blocker[2] then
 				return false
 			end
 		end
@@ -486,85 +481,153 @@ local function staffBots(folder: Folder)
 		end
 		return true
 	end
-	local bots = {}
+	local walkers = {}
 	for i = 1, 12 do
-		local vest = if i % 3 == 0 then P.orange else P.cyan
-		local model = Instance.new("Model")
-		model.Name = "Staff"
-		local function piece(size: Vector3, color: Color3, material: Enum.Material?)
-			local pt = part(model, size, CFrame.new(), color, material)
-			pt.CanCollide = false
-			pt.CanQuery = false
-			return pt
-		end
-		local bot = {
-			model = model,
-			legL = piece(Vector3.new(0.9, 2.4, 0.9), P.charcoal),
-			legR = piece(Vector3.new(0.9, 2.4, 0.9), P.charcoal),
-			body = piece(Vector3.new(2, 2.4, 1.2), P.charcoal),
-			vest = piece(Vector3.new(2.05, 0.5, 1.25), vest, Enum.Material.Neon),
-			head = piece(Vector3.new(1.4, 1.4, 1.4), SKIN[rng:NextInteger(1, #SKIN)]),
-			cap = piece(Vector3.new(1.5, 0.45, 1.5), P.white),
-			visor = piece(Vector3.new(1.0, 0.2, 0.6), P.charcoal),
-			eyeL = piece(Vector3.new(0.2, 0.28, 0.1), P.charcoal),
-			eyeR = piece(Vector3.new(0.2, 0.28, 0.1), P.charcoal),
-			tablet = if rng:NextNumber() < 0.5 then piece(Vector3.new(1, 1.3, 0.15), P.white) else nil,
-			pos = randomSpot(),
-			target = Vector3.zero,
-			wait = rng:NextNumber(0, 3),
-			speed = rng:NextNumber(5, 7.5),
-			phase = rng:NextNumber(0, 6),
+		local start = randomSpot()
+		local bot = Crew.spawn(folder, {
+			vest = if i % 3 == 0 then P.orange else P.cyan,
+			tablet = rng:NextNumber() < 0.4,
+			pos = start,
 			heading = rng:NextNumber(0, math.pi * 2),
-		}
-		bot.head:SetAttribute("StyleKeep", true) -- skin tones stay natural
-		bot.target = bot.pos
-		model.Parent = folder
-		table.insert(bots, bot)
+			speed = rng:NextNumber(5, 7.5),
+		})
+		table.insert(walkers, { bot = bot, target = start, wait = rng:NextNumber(0, 3) })
 	end
-	local t = 0
 	RunService.Heartbeat:Connect(function(dt)
-		t += dt
-		for _, b in bots do
-			local walking = false
-			if b.wait > 0 then
-				b.wait -= dt
-			else
-				local to = b.target - b.pos
-				if to.Magnitude < 0.5 then
-					-- arrived: pause, then pick a new spot reachable in a straight line
-					b.wait = rng:NextNumber(1, 5)
-					for _ = 1, 10 do
-						local spot = randomSpot()
-						if pathClear(b.pos, spot) then
-							b.target = spot
-							break
-						end
-					end
-				else
-					walking = true
-					b.pos += to.Unit * math.min(to.Magnitude, b.speed * dt)
-					local want = math.atan2(-to.X, -to.Z)
-					local diff = (want - b.heading + math.pi) % (math.pi * 2) - math.pi
-					b.heading += diff * math.min(1, dt * 8)
-				end
+		for _, w in walkers do
+			local b = w.bot
+			b.walking = false
+			if os.clock() < b.talkUntil then
+				continue -- stops to talk
 			end
-			local swing = if walking then math.sin(t * b.speed * 1.4 + b.phase) * 0.6 else 0
-			local bob = if walking then math.abs(math.sin(t * b.speed * 1.4 + b.phase)) * 0.15 else 0
-			local root = CFrame.new(b.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, b.heading, 0)
-			b.legL.CFrame = root * CFrame.new(-0.5, 2.4, 0) * CFrame.Angles(swing, 0, 0) * CFrame.new(0, -1.2, 0)
-			b.legR.CFrame = root * CFrame.new(0.5, 2.4, 0) * CFrame.Angles(-swing, 0, 0) * CFrame.new(0, -1.2, 0)
-			b.body.CFrame = root * CFrame.new(0, 3.6, 0)
-			b.vest.CFrame = root * CFrame.new(0, 3.9, 0)
-			b.head.CFrame = root * CFrame.new(0, 5.5, 0)
-			b.cap.CFrame = root * CFrame.new(0, 6.3, 0)
-			b.visor.CFrame = root * CFrame.new(0, 6.2, -0.9)
-			b.eyeL.CFrame = root * CFrame.new(-0.32, 5.6, -0.71)
-			b.eyeR.CFrame = root * CFrame.new(0.32, 5.6, -0.71)
-			if b.tablet then
-				b.tablet.CFrame = root * CFrame.new(0.4, 3.6, -1) * CFrame.Angles(math.rad(-50), 0, 0)
+			if w.wait > 0 then
+				w.wait -= dt
+				continue
+			end
+			local to = w.target - b.pos
+			if to.Magnitude < 0.5 then
+				-- arrived: pause, then pick a new spot reachable in a straight line
+				w.wait = rng:NextNumber(1, 5)
+				for _ = 1, 10 do
+					local spot = randomSpot()
+					if pathClear(b.pos, spot) then
+						w.target = spot
+						break
+					end
+				end
+			else
+				b.walking = true
+				b.pos += to.Unit * math.min(to.Magnitude, b.speed * dt)
+				local want = math.atan2(-to.X, -to.Z)
+				local diff = (want - b.heading + math.pi) % (math.pi * 2) - math.pi
+				b.heading += diff * math.min(1, dt * 8)
 			end
 		end
 	end)
+end
+
+------------------------------------------------------------------ ship shop & lounge crew
+-- Ship Shop: the clerk behind the counter, a welder kneeling at a bay, an inspector with a
+-- tablet, a mechanic walking the aisle and a service droid. Pilot Lounge: two pilots chatting on
+-- the couches.
+local function shopCrew(folder: Folder)
+	local P = Config.Palette
+	local slots = H.showroom
+	local aisle = H.shopAisleZ
+	local counter = H.shopCounter
+	Crew.spawn(folder, {
+		pos = counter + Vector3.new(0, 0, 4),
+		heading = 0, -- faces the door (-Z)
+		vest = P.orange,
+		cap = P.orange,
+		chatty = false,
+		lines = {
+			"Welcome to the Ship Shop! Take a look around.",
+			"Every ship here is race-ready. Check the stands.",
+			"Looking for speed? Bay 8 is something special.",
+			"Credits short? Win a few races and come back!",
+		},
+	})
+	local function side(slot: Vector3, dx: number, dz: number, heading: number, opts)
+		opts.pos = slot + Vector3.new(dx, 0, dz)
+		opts.heading = heading
+		return Crew.spawn(folder, opts)
+	end
+	side(slots[2], -9, 0, -math.pi / 2, { pose = "weld", vest = P.orange, cap = P.charcoal }) -- facing +X, at the ship
+	side(slots[6], 8, -4, math.pi / 2, { pose = "inspect", tablet = true })
+	side(slots[4], 0, -12, math.pi, { tablet = true })
+	-- a mechanic walking up and down the aisle
+	local walker = Crew.spawn(folder, { pos = Vector3.new(20, 0, aisle), vest = P.cyan })
+	local ends = { Vector3.new(14, 0, aisle - 3), Vector3.new(150, 0, aisle - 3) }
+	local goal, pause = 2, 0
+	-- service droid: barrel body, dome head with a cyan eye, rolls along the aisle and beeps
+	local droid = Instance.new("Model")
+	droid.Name = "Droid"
+	local function dpart(size: Vector3, color: Color3, shape: Enum.PartType?, material: Enum.Material?)
+		local p = part(droid, size, CFrame.new(), color, material)
+		if shape then
+			p.Shape = shape
+		end
+		return p
+	end
+	local body = dpart(Vector3.new(3, 2.4, 2.4), P.white, Enum.PartType.Cylinder)
+	local band = dpart(Vector3.new(0.5, 2.5, 2.5), P.cyan, Enum.PartType.Cylinder, Enum.Material.Neon)
+	local head = dpart(Vector3.new(2.3, 2.3, 2.3), P.white:Lerp(P.indigo, 0.2), Enum.PartType.Ball)
+	local eye = dpart(Vector3.new(0.5, 0.5, 0.3), P.cyan, nil, Enum.Material.Neon)
+	droid.Parent = folder
+	local droidX, droidDir = 60, 1
+	RunService.Heartbeat:Connect(function(dt)
+		-- walker
+		if os.clock() >= walker.talkUntil then
+			if pause > 0 then
+				pause -= dt
+				walker.walking = false
+			else
+				local to = ends[goal] - walker.pos
+				if to.Magnitude < 0.5 then
+					goal, pause = 3 - goal, 3
+				else
+					walker.walking = true
+					walker.pos += to.Unit * math.min(to.Magnitude, walker.speed * dt)
+					walker.heading = math.atan2(-to.X, -to.Z)
+				end
+			end
+		else
+			walker.walking = false
+		end
+		-- droid
+		droidX += droidDir * 4 * dt
+		if droidX > 140 or droidX < 30 then
+			droidDir = -droidDir
+		end
+		local t = os.clock()
+		local root = CFrame.new(droidX, 0, aisle + 4)
+			* CFrame.Angles(0, if droidDir > 0 then -math.pi / 2 else math.pi / 2, 0)
+		body.CFrame = root * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+		band.CFrame = root * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90))
+		head.CFrame = root * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.sin(t * 1.3) * 0.8, 0)
+		eye.CFrame = head.CFrame * CFrame.new(0, 0.3, -1.05)
+	end)
+	-- Pilot Lounge: two pilots on the couches, facing each other across the table
+	local zc = H.size.Z / 2 + 2 + H.roomDepth / 2
+	local a = Crew.spawn(folder, {
+		pos = Vector3.new(-42, 0.4, zc - 8),
+		heading = math.pi,
+		pose = "sit",
+		suit = P.indigo,
+		vest = P.red,
+		cap = P.red,
+	})
+	local b = Crew.spawn(folder, {
+		pos = Vector3.new(-38, 0.4, zc + 8),
+		heading = 0,
+		pose = "sit",
+		suit = P.indigo,
+		vest = P.white,
+		cap = P.charcoal,
+	})
+	a.lines = { "Grab a seat, pilot. Races are better with snacks.", "Ever tried the corkscrew on Nebula? Wild." }
+	b.lines = { "I crashed on lap two. Again.", "Tip: hold the boost on the straights." }
 end
 
 function HangarLifeController:Start()
@@ -577,6 +640,12 @@ function HangarLifeController:Start()
 	catwalkCrowd(folder)
 	drones(folder)
 	staffBots(folder)
+	shopCrew(folder)
+	Crew.start()
+	-- crew greet you about your last race
+	FlightController.RaceOver.Event:Connect(function(data)
+		Crew.lastRace = { place = data and data.place, finished = data and data.finished }
+	end)
 end
 
 return HangarLifeController

@@ -1007,6 +1007,7 @@ function FlightController:Run(
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local fov = 70 -- eased toward the speed-based target
+	local lastWallFx = 0 -- tube wall bump feedback
 	-- Permanent upgrades
 	local function up(id: string): number
 		return player:GetAttribute("Up_" .. id) or 0
@@ -1510,6 +1511,7 @@ function FlightController:Run(
 	-- Track signs (races): cyan corner brackets outline the tube every markerSpacing, a full arch
 	-- marks each checkpoint (split time), and the start/finish line counts the laps.
 	local signs = {} -- { z, parts }
+	local gateBanner: TextLabel? = nil -- the gate's lap / FINISH banner
 	local signedTo = math.floor(z / R.markerSpacing) * R.markerSpacing -- signs exist up to here
 	local lapLength = track.lapLength
 	local cpSpacing = lapLength / R.checkpoints
@@ -1591,6 +1593,9 @@ function FlightController:Run(
 					bestLap = lapTime
 				end
 				lapStart = now
+				if gateBanner then
+					gateBanner.Text = if lapsDone + 1 >= track.laps then "FINISH" else `LAP {lapsDone + 2}/{track.laps}`
+				end
 				if lapsDone < track.laps then
 					local final = lapsDone + 1 == track.laps
 					FlightController.Popup:Fire(
@@ -1638,23 +1643,107 @@ function FlightController:Run(
 	local stationsReact: (number, string?, Vector3?) -> () -- crowd gasps at a crash (defined below)
 	local lastSent = 0
 	if circuit then
+		-- start/finish gate: two pylons outside the tube, a crossbeam with a lit banner (lap
+		-- count, FINAL LAP, FINISH), a thin checkered band under the beam, red light strips, a faint
+		-- cyan energy curtain across the tube and floodlights. Built around its pivot (track frame).
+		local Pal = Config.Palette
 		local line = Instance.new("Model")
 		line.Name = "FinishLine"
-		local tile = 40
-		for i = -6, 5 do
-			for j = -4, 3 do
-				part({
-					Name = "FinishTile",
-					Size = Vector3.new(tile, tile, 1),
-					CFrame = CFrame.new((i + 0.5) * tile, (j + 0.5) * tile, 0),
-					Color = if (i + j) % 2 == 0 then Config.Palette.white else Config.Palette.charcoal,
-					-- white squares glow, dark ones stay plain (dark neon would snap to red)
-					Material = if (i + j) % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-					Transparency = 0.55,
-					Parent = line,
-				})
+		local gx, gy = R.tubeX + 14, R.tubeY + 10
+		local function gpart(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+			return part({
+				Name = name,
+				Size = size,
+				CFrame = cf,
+				Color = color,
+				Material = material or Enum.Material.Metal,
+				CanQuery = false,
+				Parent = line,
+			})
+		end
+		for _, sxn in { -1, 1 } do
+			gpart("GatePylon", Vector3.new(10, gy * 2 + 20, 10), CFrame.new(sxn * gx, -10, 0), Pal.charcoal)
+			gpart(
+				"GatePylonFoot",
+				Vector3.new(16, 6, 16),
+				CFrame.new(sxn * gx, -gy - 20, 0),
+				Pal.charcoal:Lerp(Pal.indigo, 0.3)
+			)
+			for _, face in { -1, 1 } do
+				gpart(
+					"GateStrip",
+					Vector3.new(1, gy * 2 + 16, 0.6),
+					CFrame.new(sxn * (gx - 5.2), -10, face * 5.2),
+					Pal.red,
+					Enum.Material.Neon
+				)
+			end
+			-- floodlight on top, aimed at the track
+			local flood = gpart(
+				"GateFlood",
+				Vector3.new(6, 3, 4),
+				CFrame.new(sxn * gx, gy + 2, -3) * CFrame.Angles(math.rad(-25), 0, 0),
+				Pal.white,
+				Enum.Material.Neon
+			)
+			local beam = Instance.new("SpotLight")
+			beam.Face = Enum.NormalId.Front
+			beam.Angle, beam.Range, beam.Brightness = 60, 120, 4
+			beam.Parent = flood
+		end
+		-- crossbeam with the banner
+		gpart("GateBeam", Vector3.new(gx * 2 + 10, 20, 8), CFrame.new(0, gy + 6, 0), Pal.charcoal)
+		local banner = gpart(
+			"GateBanner",
+			Vector3.new(gx * 1.1, 15, 0.4),
+			CFrame.new(0, gy + 7, 4.3), -- (racers arrive from +Z)
+			Pal.charcoal,
+			Enum.Material.SmoothPlastic
+		)
+		local bannerGui = Instance.new("SurfaceGui")
+		bannerGui.Face = Enum.NormalId.Back
+		bannerGui.CanvasSize = Vector2.new(800, 110)
+		bannerGui.LightInfluence = 0
+		bannerGui.Parent = banner
+		local bannerText = Instance.new("TextLabel")
+		bannerText.Size = UDim2.fromScale(1, 1)
+		bannerText.BackgroundTransparency = 1
+		bannerText.Font = Enum.Font.GothamBlack
+		bannerText.TextScaled = true
+		bannerText.TextColor3 = Pal.white
+		bannerText.Text = if track.laps > 1 then `LAP 1/{track.laps}` else "FINISH"
+		bannerText.Parent = bannerGui
+		gateBanner = bannerText
+		gpart(
+			"GateBannerEdge",
+			Vector3.new(gx * 1.3, 0.6, 0.6),
+			CFrame.new(0, gy - 1.6, 4.4),
+			Pal.red,
+			Enum.Material.Neon
+		)
+		-- the only checkers left: a thin band along the underside of the beam
+		local squares = 24
+		local sqw = (gx * 2) / squares
+		for k = 0, squares - 1 do
+			for row = 0, 1 do
+				gpart(
+					"GateChecker",
+					Vector3.new(sqw, sqw, 0.4),
+					CFrame.new(-gx + (k + 0.5) * sqw, gy - 4 - (row + 0.5) * sqw, 4.4),
+					if (k + row) % 2 == 0 then Pal.white else Pal.charcoal,
+					Enum.Material.SmoothPlastic -- (neon squares bloom into a white smear)
+				)
 			end
 		end
+		-- faint energy curtain across the tube
+		local curtain = gpart(
+			"GateCurtain",
+			Vector3.new(R.tubeX * 2 + 8, R.tubeY * 2 + 8, 0.3),
+			CFrame.new(),
+			Pal.cyan,
+			Enum.Material.ForceField
+		)
+		curtain.Transparency = 0.6
 		line.WorldPivot = CFrame.new()
 		line.Parent = folder
 		finishLine = line
@@ -2620,12 +2709,26 @@ function FlightController:Run(
 		x += vx * dt
 		y += vy * dt
 		-- races: the track is a tube around the circuit's line; its walls stop the ship softly
+		-- (a gentle bounce, never sticky: steering into the wall just bumps along it)
 		if circuit then
+			local hit = false
 			if math.abs(x) > R.tubeX then
-				x, vx = math.sign(x) * R.tubeX, 0
+				local sgn = math.sign(x)
+				x, hit = sgn * R.tubeX, true
+				if vx * sgn > 0 then
+					vx = -sgn * 12
+				end
 			end
 			if math.abs(y) > R.tubeY then
-				y, vy = math.sign(y) * R.tubeY, 0
+				local sgn = math.sign(y)
+				y, hit = sgn * R.tubeY, true
+				if vy * sgn > 0 then
+					vy = -sgn * 12
+				end
+			end
+			if hit and os.clock() - lastWallFx > 0.6 then
+				lastWallFx = os.clock()
+				Juice.pulse(Config.Palette.cyan, 0.25, 0.35)
 			end
 		end
 

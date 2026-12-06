@@ -1,0 +1,364 @@
+-- Blocky crew members for the mothership (plaza staff, ship shop mechanics, lounge pilots):
+--   Crew.spawn(parent, opts) -> bot      build one (opts: vest, tablet, cap, pose, pos, heading)
+--   bot.pos / bot.heading / bot.walking  set by whoever moves it; Crew animates the limbs
+--   bot.pose = "stand" | "weld" | "sit" | "inspect"
+--   Crew.say(bot, text, seconds)         speech bubble with a typewriter effect and gibberish blips
+-- Social life (Crew.start): idle crew who meet chat with each other, and crew near the player
+-- turn to greet them ("Nice race last time!"). Talking bots stop walking (bot.talkUntil).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local Crew = {}
+
+local P = Config.Palette
+local player = Players.LocalPlayer
+local rng = Random.new()
+
+local SKIN = {
+	Color3.fromRGB(255, 220, 180),
+	Color3.fromRGB(230, 180, 140),
+	Color3.fromRGB(170, 120, 85),
+	Color3.fromRGB(110, 75, 55),
+}
+
+-- what the last race did (set by HangarLifeController from FlightController.RaceOver)
+Crew.lastRace = nil :: { place: number?, finished: boolean? }?
+
+local bots = {}
+
+local function piece(model: Model, size: Vector3, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Size, p.Color = size, color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Parent = model
+	return p
+end
+
+function Crew.spawn(parent: Instance, opts)
+	opts = opts or {}
+	local model = Instance.new("Model")
+	model.Name = "Crew"
+	local suit = opts.suit or P.charcoal
+	local bot = {
+		model = model,
+		legL = piece(model, Vector3.new(0.9, 2.4, 0.9), suit),
+		legR = piece(model, Vector3.new(0.9, 2.4, 0.9), suit),
+		armL = piece(model, Vector3.new(0.75, 2.2, 0.75), suit),
+		armR = piece(model, Vector3.new(0.75, 2.2, 0.75), suit),
+		handL = piece(model, Vector3.new(0.6, 0.6, 0.6), SKIN[1]),
+		handR = piece(model, Vector3.new(0.6, 0.6, 0.6), SKIN[1]),
+		body = piece(model, Vector3.new(2, 2.4, 1.2), suit),
+		vest = piece(model, Vector3.new(2.05, 0.5, 1.25), opts.vest or P.cyan, Enum.Material.Neon),
+		head = piece(model, Vector3.new(1.4, 1.4, 1.4), SKIN[rng:NextInteger(1, #SKIN)]),
+		cap = piece(model, Vector3.new(1.5, 0.45, 1.5), opts.cap or P.white),
+		visor = piece(model, Vector3.new(1.0, 0.2, 0.6), P.charcoal),
+		eyeL = piece(model, Vector3.new(0.2, 0.28, 0.1), P.charcoal),
+		eyeR = piece(model, Vector3.new(0.2, 0.28, 0.1), P.charcoal),
+		mouth = piece(model, Vector3.new(0.5, 0.1, 0.1), P.charcoal),
+		tablet = if opts.tablet then piece(model, Vector3.new(1, 1.3, 0.15), P.white) else nil,
+		pos = opts.pos or Vector3.zero,
+		heading = opts.heading or 0,
+		walking = false,
+		speed = opts.speed or 6,
+		phase = rng:NextNumber(0, 6),
+		pose = opts.pose or "stand",
+		talkUntil = 0,
+		greetAt = 0,
+		face = nil :: Vector3?,
+		social = opts.social ~= false,
+		name = opts.name,
+		lines = opts.lines, -- own greetings (the shop clerk...)
+		chatty = opts.chatty ~= false, -- chats with other crew
+	}
+	bot.handL.Color, bot.handR.Color = bot.head.Color, bot.head.Color
+	bot.vest:SetAttribute("StyleReward", bot.vest.Color == P.orange) -- (orange neon is opt-in)
+	for _, p in { bot.head, bot.handL, bot.handR } do
+		p:SetAttribute("StyleKeep", true) -- skin tones stay natural
+	end
+	if bot.pose == "weld" then
+		-- welding torch: sparks fly off the right hand
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Color = ColorSequence.new(P.white, P.orange)
+		sparks.LightEmission = 1
+		sparks.Size = NumberSequence.new(0.15, 0)
+		sparks.Lifetime = NumberRange.new(0.2, 0.5)
+		sparks.Speed = NumberRange.new(6, 12)
+		sparks.SpreadAngle = Vector2.new(60, 60)
+		sparks.Acceleration = Vector3.new(0, -30, 0)
+		sparks.Rate = 40
+		sparks.Parent = bot.handR
+		local glow = Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(200, 230, 255), 10, 2
+		glow.Parent = bot.handR
+		bot.sparks, bot.glow = sparks, glow
+	end
+	model.Parent = parent
+	table.insert(bots, bot)
+	return bot
+end
+
+function Crew.remove(bot)
+	local i = table.find(bots, bot)
+	if i then
+		table.remove(bots, i)
+	end
+	bot.model:Destroy()
+end
+
+-- Lay out the limbs for this frame
+local function place(bot, t: number)
+	local walking = bot.walking and os.clock() >= bot.talkUntil
+	local talking = os.clock() < bot.talkUntil
+	local w = t * bot.speed * 1.4 + bot.phase
+	local swing = if walking then math.sin(w) * 0.6 else 0
+	local bob = if walking then math.abs(math.sin(w)) * 0.15 else 0
+	local root = CFrame.new(bot.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, bot.heading, 0)
+	local hip, chest = 2.4, 3.6
+	local legL = CFrame.Angles(swing, 0, 0)
+	local legR = CFrame.Angles(-swing, 0, 0)
+	local armL = CFrame.Angles(-swing * 0.8, 0, 0)
+	local armR = CFrame.Angles(swing * 0.8, 0, 0)
+	if bot.pose == "weld" then
+		-- kneeling, torch arm reaching forward and moving a little
+		root *= CFrame.new(0, -1.1, 0)
+		legL = CFrame.Angles(math.rad(80), 0, 0)
+		legR = CFrame.Angles(math.rad(-10), 0, 0)
+		armR = CFrame.Angles(math.rad(-75 + math.sin(t * 3) * 8), 0, 0)
+		armL = CFrame.Angles(math.rad(-30), 0, 0)
+	elseif bot.pose == "sit" then
+		root *= CFrame.new(0, -0.9, 0)
+		legL = CFrame.Angles(math.rad(85), 0, 0)
+		legR = CFrame.Angles(math.rad(85), 0, 0)
+		armL = CFrame.Angles(math.rad(-20), 0, 0)
+		armR = CFrame.Angles(math.rad(-20), 0, 0)
+	elseif bot.pose == "inspect" or bot.tablet then
+		-- tablet held up in front
+		armL = if walking then armL else CFrame.Angles(math.rad(-55), 0, 0)
+		armR = CFrame.Angles(math.rad(-55), 0, math.rad(10))
+	end
+	if talking then
+		-- hand gestures while talking
+		armR = CFrame.Angles(math.rad(-50 + math.sin(t * 6 + bot.phase) * 25), 0, math.rad(-10))
+	end
+	bot.legL.CFrame = root * CFrame.new(-0.5, hip, 0) * legL * CFrame.new(0, -1.2, 0)
+	bot.legR.CFrame = root * CFrame.new(0.5, hip, 0) * legR * CFrame.new(0, -1.2, 0)
+	bot.body.CFrame = root * CFrame.new(0, chest, 0)
+	bot.vest.CFrame = root * CFrame.new(0, chest + 0.3, 0)
+	local shoulderL = root * CFrame.new(-1.4, chest + 1, 0) * armL
+	local shoulderR = root * CFrame.new(1.4, chest + 1, 0) * armR
+	bot.armL.CFrame = shoulderL * CFrame.new(0, -1.05, 0)
+	bot.armR.CFrame = shoulderR * CFrame.new(0, -1.05, 0)
+	bot.handL.CFrame = shoulderL * CFrame.new(0, -2.3, 0)
+	bot.handR.CFrame = shoulderR * CFrame.new(0, -2.3, 0)
+	bot.head.CFrame = root * CFrame.new(0, chest + 1.9, 0)
+	bot.cap.CFrame = root * CFrame.new(0, chest + 2.7, 0)
+	bot.visor.CFrame = root * CFrame.new(0, chest + 2.6, -0.9)
+	bot.eyeL.CFrame = root * CFrame.new(-0.32, chest + 2, -0.71)
+	bot.eyeR.CFrame = root * CFrame.new(0.32, chest + 2, -0.71)
+	-- the mouth opens and closes while talking
+	local open = if talking then 0.1 + math.abs(math.sin(t * 14)) * 0.25 else 0.1
+	bot.mouth.Size = Vector3.new(0.5, open, 0.1)
+	bot.mouth.CFrame = root * CFrame.new(0, chest + 1.55, -0.71)
+	if bot.tablet then
+		bot.tablet.CFrame = shoulderR * CFrame.new(-0.5, -2.2, -0.4) * CFrame.Angles(math.rad(60), 0, 0)
+	end
+end
+
+-- Speech bubble over the head: white rounded box, charcoal text, typed out with blips
+function Crew.say(bot, text: string, seconds: number?)
+	seconds = seconds or math.clamp(#text * 0.07 + 1.6, 2.5, 5)
+	bot.talkUntil = os.clock() + seconds :: number
+	local old = bot.head:FindFirstChild("Bubble")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Bubble"
+	gui.Size = UDim2.fromOffset(math.clamp(#text * 8 + 30, 90, 260), 44)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 55
+	gui.LightInfluence = 0
+	gui.Parent = bot.head
+	local box = Instance.new("Frame")
+	box.Size = UDim2.fromScale(1, 1)
+	box.BackgroundColor3 = P.white
+	box.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = box
+	local stroke = Instance.new("UIStroke")
+	stroke.Color, stroke.Thickness = P.charcoal, 2
+	stroke.Parent = box
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.3
+	scale.Parent = box
+	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, -16, 1, -8)
+	label.Position = UDim2.fromOffset(8, 4)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 15
+	label.TextWrapped = true
+	label.TextColor3 = P.charcoal
+	label.Text = ""
+	label.Parent = box
+	local blip = Instance.new("Sound")
+	blip.SoundId = Config.Sounds.voiceBlip
+	blip.Volume = 0.25
+	blip.RollOffMaxDistance = 50
+	blip.Parent = bot.head
+	local pitch = 1.3 + (bot.phase % 1) * 0.8 -- each crew member keeps their own voice
+	task.spawn(function()
+		for i = 1, #text do
+			if not gui.Parent then
+				return
+			end
+			label.Text = string.sub(text, 1, i)
+			if i % 2 == 0 and string.sub(text, i, i):match("%a") then
+				blip.PlaybackSpeed = pitch + rng:NextNumber(-0.15, 0.15)
+				blip:Play()
+			end
+			task.wait(0.03)
+		end
+	end)
+	task.delay(seconds, function()
+		if gui.Parent then
+			TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 0 }):Play()
+			task.wait(0.16)
+			gui:Destroy()
+			blip:Destroy()
+		end
+	end)
+end
+
+------------------------------------------------------------------ social life
+local CHATS = {
+	{ "Did you see that crash on the Comet loop?", "Third one today. The crowd loved it." },
+	{ "Bay 4 needs a new thruster.", "On it after my break." },
+	{ "The boss wants the deck spotless.", "With these pilots? Good luck." },
+	{ "Who's leading the standings?", "Some rookie. Flies like a comet." },
+	{ "Coffee machine's broken again.", "That's the third time this week!" },
+	{ "Heard the Inferno track got a new climb.", "My stomach hurts just thinking about it." },
+	{ "Nice weather out there today.", "We're in space, Kev." },
+	{ "Shift ends in an hour.", "Then the night crew gets the fun races." },
+}
+
+local function greeting(): string
+	local name = player.DisplayName
+	local last = Crew.lastRace
+	local ship = player:GetAttribute("Ship") or "ship"
+	local trophies = player:GetAttribute("Trophies") or 0
+	local lines = {
+		`Good luck out there, {name}!`,
+		`Your {ship} looks sharp today.`,
+		"The RACE gate is straight ahead, pilot.",
+		"Mind the rocks in the Ice Field!",
+		`Hey {name}! Ready to fly?`,
+	}
+	if last then
+		if last.place == 1 then
+			table.insert(lines, `What a win, {name}! Everyone's talking about it.`)
+			table.insert(lines, "First place! I knew you had it.")
+		elseif last.finished then
+			table.insert(lines, "Nice race last time!")
+			table.insert(lines, `P{last.place or "?"}? Next time it's the podium.`)
+		else
+			table.insert(lines, "Rough crash out there. Happens to the best.")
+		end
+	end
+	if trophies >= 50 then
+		table.insert(lines, `{trophies} trophies? You're a legend here.`)
+	end
+	return lines[rng:NextInteger(1, #lines)]
+end
+
+local function faceTowards(bot, target: Vector3)
+	local d = target - bot.pos
+	if d.Magnitude > 0.1 then
+		bot.heading = math.atan2(-d.X, -d.Z)
+	end
+end
+
+local lastGreet = 0
+local lastChat = 0
+local function social()
+	local now = os.clock()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- greet the player
+	if root and now - lastGreet > 5 then
+		for _, b in bots do
+			if b.social and now >= b.talkUntil and now >= b.greetAt then
+				local d = (root.Position - b.pos) * Vector3.new(1, 0, 1)
+				if d.Magnitude < 10 then
+					lastGreet, b.greetAt = now, now + 40
+					b.face = root.Position
+					Crew.say(b, if b.lines then b.lines[rng:NextInteger(1, #b.lines)] else greeting())
+					break
+				end
+			end
+		end
+	end
+	-- two idle crew close to each other chat
+	if now - lastChat > 6 then
+		lastChat = now
+		for i, a in bots do
+			for j = i + 1, #bots do
+				local b = bots[j]
+				if
+					a.social
+					and b.social
+					and a.chatty
+					and b.chatty
+					and now >= a.talkUntil
+					and now >= b.talkUntil
+					and (a.pos - b.pos).Magnitude < 14
+					and rng:NextNumber() < 0.5
+				then
+					local chat = CHATS[rng:NextInteger(1, #CHATS)]
+					a.face, b.face = b.pos, a.pos
+					local first = math.clamp(#chat[1] * 0.07 + 1.6, 2.5, 5)
+					Crew.say(a, chat[1], first)
+					b.talkUntil = now + first + 0.3 -- listens, then answers
+					task.delay(first * 0.7, function()
+						Crew.say(b, chat[2])
+						a.talkUntil = os.clock() + 2
+					end)
+					return
+				end
+			end
+		end
+	end
+end
+
+local started = false
+function Crew.start()
+	if started then
+		return
+	end
+	started = true
+	local t, acc = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		t += dt
+		acc += dt
+		if acc > 0.4 then
+			acc = 0
+			social()
+		end
+		for _, b in bots do
+			if b.face and os.clock() < b.talkUntil then
+				faceTowards(b, b.face)
+			end
+			place(b, t)
+		end
+	end)
+end
+
+return Crew
