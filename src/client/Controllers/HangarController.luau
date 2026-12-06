@@ -541,7 +541,7 @@ function HangarController:RaceIntro(data, seconds: number)
 		FlightController.placeShip(model, CFrame.new())
 		model:ScaleTo(2.6)
 		local drop, width = underside(model)
-		local pos = Vector3.new((i - (n + 1) / 2) * 24, drop + 2.5, -16) -- mid-hangar, on cradles
+		local pos = Vector3.new((i - (n + 1) / 2) * 24, drop + 2.5, bayZ + 59) -- in front of the bay, on cradles
 		model:PivotTo(CFrame.new(pos))
 		local stand = cradle(folder, pos - Vector3.new(0, drop, 0), width)
 		local tag = Instance.new("BillboardGui")

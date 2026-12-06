@@ -143,8 +143,8 @@ function LobbyService:_build(folder: Folder)
 			box("Strip", Vector3.new(0.4, 0.6, d), Vector3.new(x, y, 0), NEON, Enum.Material.Neon)
 		end
 	end
-	for x = -60, 60, 40 do
-		for z = -50, 50, 33 do
+	for x = -w / 2 + 30, w / 2 - 30, 52 do
+		for z = -d / 2 + 20, d / 2 - 15, 38 do
 			local panel = box(
 				"Light",
 				Vector3.new(16, 0.4, 6),
@@ -153,8 +153,8 @@ function LobbyService:_build(folder: Folder)
 				Enum.Material.Neon
 			)
 			local light = Instance.new("PointLight")
-			light.Range = 45
-			light.Brightness = 1.4
+			light.Range = 50
+			light.Brightness = 1.2
 			light.Color = Color3.fromRGB(220, 235, 255)
 			light.Parent = panel
 		end
@@ -642,6 +642,176 @@ function LobbyService:_buildRooms(folder: Folder)
 	) -- the shop glows orange (rewards)
 	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-8, 0, -5), counter + Vector3.new(-8, 0, -30), gold)
 	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(8, 0, -5), counter + Vector3.new(8, 0, -30), gold)
+
+	-- THE PLAZA (concourse between the deck glass and the back wall): wide lanes, two hologram
+	-- centrepieces, kiosks along the side walls, lamp posts, planters and benches, staff walking
+	-- around (client: HangarLifeController).
+	local hw = w / 2
+	local pz0, pz1 = H.glassZ + 2, d / 2 - 2 -- plaza depth
+	local pzc = (pz0 + pz1) / 2
+	local CYAN, RED, ORANGE = Config.Palette.cyan, Config.Palette.red, Config.Palette.orange
+	-- floor: indigo panels with cyan lane lines (main lane spawn -> gate, cross lane pad to pad)
+	box(
+		"PlazaFloor",
+		Vector3.new(w - 4, 0.1, pz1 - pz0),
+		Vector3.new(0, 0.05, pzc),
+		Config.Palette.indigo,
+		Enum.Material.SmoothPlastic
+	)
+	for _, x in { -12, 12 } do
+		box("LaneLine", Vector3.new(0.6, 0.12, pz1 - pz0 - 6), Vector3.new(x, 0.08, pzc), CYAN, Enum.Material.Neon)
+	end
+	for _, z in { H.pads[1].Z - 14, H.pads[1].Z + 14 } do
+		for _, sx in { -1, 1 } do
+			box(
+				"LaneLine",
+				Vector3.new(hw - 24, 0.12, 0.6),
+				Vector3.new(sx * (12 + (hw - 24) / 2), 0.08, z),
+				CYAN,
+				Enum.Material.Neon
+			)
+		end
+	end
+	-- hologram centrepieces: a planet with orbit rings (left) and the big reward crystal (right)
+	local spinning = {}
+	local function pedestal(pos: Vector3, trim: Color3)
+		local base = box("Pedestal", Vector3.new(3, 22, 22), pos + Vector3.new(0, 1.5, 0), Config.Palette.charcoal)
+		base.Shape = Enum.PartType.Cylinder
+		base.CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local ring = box("PedestalTrim", Vector3.new(0.5, 22.8, 22.8), pos, trim, Enum.Material.Neon)
+		ring.Shape = Enum.PartType.Cylinder
+		ring.CFrame = CFrame.new(pos + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		return ring
+	end
+	local planetPos = Vector3.new(-52, 0, pzc + 14)
+	pedestal(planetPos, CYAN)
+	local planet =
+		box("HoloPlanet", Vector3.one * 13, planetPos + Vector3.new(0, 16, 0), CYAN, Enum.Material.ForceField)
+	planet.Shape = Enum.PartType.Ball
+	planet.Transparency = 0.5
+	local core = box(
+		"HoloPlanetCore",
+		Vector3.one * 9,
+		planetPos + Vector3.new(0, 16, 0),
+		Config.Palette.indigo,
+		Enum.Material.SmoothPlastic
+	)
+	core.Shape = Enum.PartType.Ball
+	for k, tilt in { 20, -35 } do
+		-- a ring of short neon segments (a cylinder would be a solid disc), turned as one model
+		local orbit = Instance.new("Model")
+		orbit.Name = "HoloOrbit"
+		local radius = (26 + k * 6) / 2
+		for seg = 0, 31 do
+			local a = seg / 32 * math.pi * 2
+			local piece =
+				box("HoloOrbitSeg", Vector3.new(0.35, 0.35, radius * 0.19), Vector3.zero, CYAN, Enum.Material.Neon)
+			piece.CFrame = CFrame.new(math.cos(a) * radius, 0, math.sin(a) * radius) * CFrame.Angles(0, -a, 0)
+			piece.Parent = orbit
+		end
+		orbit.WorldPivot = CFrame.new()
+		orbit.Parent = folder
+		table.insert(
+			spinning,
+			{ model = orbit, center = planetPos + Vector3.new(0, 16, 0), tilt = math.rad(tilt), speed = 0.3 * k }
+		)
+		local moon = box("HoloMoon", Vector3.one * 1.6, planetPos, Config.Palette.white, Enum.Material.Neon)
+		moon.Shape = Enum.PartType.Ball
+		table.insert(spinning, {
+			part = moon,
+			center = planetPos + Vector3.new(0, 16, 0),
+			tilt = math.rad(tilt),
+			speed = 0.6 * k,
+			radius = (26 + k * 6) / 2,
+		})
+	end
+	local crystalPos = Vector3.new(52, 0, pzc + 14)
+	pedestal(crystalPos, ORANGE):SetAttribute("StyleReward", true)
+	local crystal = box(
+		"HoloCrystal",
+		Vector3.new(6, 6, 6),
+		crystalPos + Vector3.new(0, 15, 0),
+		ORANGE,
+		Enum.Material.SmoothPlastic
+	)
+	local crystalLight = Instance.new("PointLight") -- (big orange neon blooms to yellow: plain orange + a light)
+	crystalLight.Color, crystalLight.Range, crystalLight.Brightness = ORANGE, 24, 2
+	crystalLight.Parent = crystal
+	table.insert(
+		spinning,
+		{ part = crystal, center = crystalPos + Vector3.new(0, 15, 0), tilt = math.rad(45), speed = 0.8, bob = true }
+	)
+	terminal("STORE", "Store", crystalPos + Vector3.new(0, 0, -15), crystalPos, ORANGE)
+	terminal("GALAXIES", "Galaxies", planetPos + Vector3.new(0, 0, -15), planetPos, CYAN)
+	task.spawn(function()
+		local t = 0
+		while planet.Parent do
+			t += task.wait(1 / 20)
+			for _, s in spinning do
+				if s.radius then
+					local a = t * s.speed
+					s.part.Position = s.center
+						+ CFrame.Angles(s.tilt, 0, 0)
+							:VectorToWorldSpace(Vector3.new(math.cos(a), 0, math.sin(a)) * s.radius)
+				elseif s.bob then
+					s.part.CFrame = CFrame.new(s.center + Vector3.new(0, math.sin(t * 1.5) * 1.2, 0))
+						* CFrame.Angles(0, t * s.speed, s.tilt)
+						* CFrame.Angles(s.tilt, 0, 0)
+				else
+					s.model:PivotTo(CFrame.new(s.center) * CFrame.Angles(s.tilt, t * s.speed, 0))
+				end
+			end
+		end
+	end)
+	-- kiosks along the side walls, each under a big lit sign
+	local function kiosk(title: string, opens: string, pos: Vector3, facing: Vector3, color: Color3)
+		local back = CFrame.lookAt(pos, Vector3.new(facing.X, pos.Y, facing.Z))
+		local kioskBody = box("Kiosk", Vector3.new(14, 10, 4), Vector3.zero, Config.Palette.charcoal)
+		kioskBody.CFrame = back * CFrame.new(0, 5, 4)
+		local trimTop = box("KioskTrim", Vector3.new(14.2, 0.5, 4.2), Vector3.zero, color, Enum.Material.Neon)
+		trimTop.CFrame = back * CFrame.new(0, 10.2, 4)
+		local board = box("KioskSign", Vector3.new(16, 4, 0.6), Vector3.zero, Config.Palette.charcoal)
+		board.CFrame = back * CFrame.new(0, 13, 4)
+		sign(board, Enum.NormalId.Front, title, color)
+		terminal(title, opens, (back * CFrame.new(0, 0, -1)).Position, facing, color)
+	end
+	local leftX, rightX = -hw + 8, hw - 8
+	kiosk("TROPHIES", "Trophies", Vector3.new(leftX, 0, pzc - 22), Vector3.new(0, 0, pzc - 22), ORANGE)
+	kiosk("UPGRADES", "Upgrades", Vector3.new(leftX, 0, pzc + 22), Vector3.new(0, 0, pzc + 22), CYAN)
+	kiosk("HANGAR", "Hangar", Vector3.new(rightX, 0, pzc - 22), Vector3.new(0, 0, pzc - 22), RED)
+	kiosk("CUSTOMIZE", "Customize", Vector3.new(rightX, 0, pzc + 22), Vector3.new(0, 0, pzc + 22), CYAN)
+	-- lamp posts along the main lane, planters and benches around the centrepieces
+	for z = pz0 + 10, pz1 - 6, 22 do
+		for _, sx in { -1, 1 } do
+			local pos = Vector3.new(sx * 18, 0, z)
+			box("LampPost", Vector3.new(0.8, 10, 0.8), pos + Vector3.new(0, 5, 0), Config.Palette.charcoal)
+			local lamp =
+				box("Lamp", Vector3.new(2.4, 0.6, 2.4), pos + Vector3.new(0, 10.2, 0), CYAN, Enum.Material.Neon)
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness = CYAN, 16, 1
+			light.Parent = lamp
+		end
+	end
+	for _, pos in { planetPos, crystalPos } do
+		for k = 0, 3 do
+			local a = k / 4 * math.pi * 2 + math.pi / 4
+			local at = pos + Vector3.new(math.cos(a) * 19, 0, math.sin(a) * 19)
+			box("Planter", Vector3.new(5, 2.4, 5), at + Vector3.new(0, 1.2, 0), Config.Palette.charcoal)
+			local bush = box(
+				"PlanterBush",
+				Vector3.new(4, 3, 4),
+				at + Vector3.new(0, 3.6, 0),
+				CYAN:Lerp(Config.Palette.indigo, 0.5),
+				Enum.Material.SmoothPlastic
+			)
+			bush.Shape = Enum.PartType.Ball
+			local benchCf = CFrame.lookAt(pos + Vector3.new(math.cos(a + 0.8) * 17, 0, math.sin(a + 0.8) * 17), pos)
+			local seat = box("Bench", Vector3.new(7, 1, 2.4), Vector3.zero, Config.Palette.white)
+			seat.CFrame = benchCf * CFrame.new(0, 1.6, 0)
+			local benchBack = box("BenchBack", Vector3.new(7, 2, 0.5), Vector3.zero, Config.Palette.white)
+			benchBack.CFrame = benchCf * CFrame.new(0, 2.8, 1.2)
+		end
+	end
 end
 
 function LobbyService:Init(services)

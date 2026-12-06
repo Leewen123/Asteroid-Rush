@@ -260,7 +260,7 @@ local function simulatedRace(folder: Folder)
 	local board = screenPart(
 		folder,
 		Vector3.new(30, 16, 0.4),
-		CFrame.new(H.size.X / 2 - 1, 14, 50) * CFrame.Angles(0, math.pi / 2, 0),
+		CFrame.new(H.size.X / 2 - 1, 16, 80) * CFrame.Angles(0, math.pi / 2, 0),
 		Enum.NormalId.Front,
 		Vector2.new(600, 320)
 	)
@@ -297,7 +297,7 @@ local function newsScreen(folder: Folder)
 	local gui = screenPart(
 		folder,
 		Vector3.new(30, 16, 0.4),
-		CFrame.new(-H.size.X / 2 + 1, 14, 50) * CFrame.Angles(0, -math.pi / 2, 0),
+		CFrame.new(-H.size.X / 2 + 1, 16, 80) * CFrame.Angles(0, -math.pi / 2, 0),
 		Enum.NormalId.Front,
 		Vector2.new(600, 320)
 	)
@@ -442,6 +442,131 @@ local function drones(folder: Folder)
 	end)
 end
 
+------------------------------------------------------------------ staff bots
+-- Crew members walking around the plaza between random spots (they avoid the RACE gate and the
+-- two centrepieces), pausing now and then; some carry a tablet.
+local SKIN = {
+	Color3.fromRGB(255, 220, 180),
+	Color3.fromRGB(230, 180, 140),
+	Color3.fromRGB(170, 120, 85),
+	Color3.fromRGB(110, 75, 55),
+}
+local function staffBots(folder: Folder)
+	local rng = Random.new(42)
+	local P = Config.Palette
+	local z0, z1 = H.glassZ + 8, H.size.Z / 2 - 10
+	local zc = (H.glassZ + 2 + H.size.Z / 2 - 2) / 2
+	local blockers = {
+		{ Vector3.new(0, 0, H.menuSquare.Z), 16 },
+		{ Vector3.new(-52, 0, zc + 14), 24 },
+		{ Vector3.new(52, 0, zc + 14), 24 },
+	}
+	local function free(pos: Vector3): boolean
+		for _, b in blockers do
+			if (Vector3.new(pos.X, 0, pos.Z) - b[1]).Magnitude < b[2] then
+				return false
+			end
+		end
+		return true
+	end
+	local function randomSpot(): Vector3
+		for _ = 1, 30 do
+			local pos = Vector3.new(rng:NextNumber(-H.size.X / 2 + 16, H.size.X / 2 - 16), 0, rng:NextNumber(z0, z1))
+			if free(pos) then
+				return pos
+			end
+		end
+		return Vector3.new(0, 0, z1)
+	end
+	local function pathClear(a: Vector3, b: Vector3): boolean
+		for k = 1, 10 do
+			if not free(a:Lerp(b, k / 10)) then
+				return false
+			end
+		end
+		return true
+	end
+	local bots = {}
+	for i = 1, 12 do
+		local vest = if i % 3 == 0 then P.orange else P.cyan
+		local model = Instance.new("Model")
+		model.Name = "Staff"
+		local function piece(size: Vector3, color: Color3, material: Enum.Material?)
+			local pt = part(model, size, CFrame.new(), color, material)
+			pt.CanCollide = false
+			pt.CanQuery = false
+			return pt
+		end
+		local bot = {
+			model = model,
+			legL = piece(Vector3.new(0.9, 2.4, 0.9), P.charcoal),
+			legR = piece(Vector3.new(0.9, 2.4, 0.9), P.charcoal),
+			body = piece(Vector3.new(2, 2.4, 1.2), P.charcoal),
+			vest = piece(Vector3.new(2.05, 0.5, 1.25), vest, Enum.Material.Neon),
+			head = piece(Vector3.new(1.4, 1.4, 1.4), SKIN[rng:NextInteger(1, #SKIN)]),
+			cap = piece(Vector3.new(1.5, 0.45, 1.5), P.white),
+			visor = piece(Vector3.new(1.0, 0.2, 0.6), P.charcoal),
+			eyeL = piece(Vector3.new(0.2, 0.28, 0.1), P.charcoal),
+			eyeR = piece(Vector3.new(0.2, 0.28, 0.1), P.charcoal),
+			tablet = if rng:NextNumber() < 0.5 then piece(Vector3.new(1, 1.3, 0.15), P.white) else nil,
+			pos = randomSpot(),
+			target = Vector3.zero,
+			wait = rng:NextNumber(0, 3),
+			speed = rng:NextNumber(5, 7.5),
+			phase = rng:NextNumber(0, 6),
+			heading = rng:NextNumber(0, math.pi * 2),
+		}
+		bot.head:SetAttribute("StyleKeep", true) -- skin tones stay natural
+		bot.target = bot.pos
+		model.Parent = folder
+		table.insert(bots, bot)
+	end
+	local t = 0
+	RunService.Heartbeat:Connect(function(dt)
+		t += dt
+		for _, b in bots do
+			local walking = false
+			if b.wait > 0 then
+				b.wait -= dt
+			else
+				local to = b.target - b.pos
+				if to.Magnitude < 0.5 then
+					-- arrived: pause, then pick a new spot reachable in a straight line
+					b.wait = rng:NextNumber(1, 5)
+					for _ = 1, 10 do
+						local spot = randomSpot()
+						if pathClear(b.pos, spot) then
+							b.target = spot
+							break
+						end
+					end
+				else
+					walking = true
+					b.pos += to.Unit * math.min(to.Magnitude, b.speed * dt)
+					local want = math.atan2(-to.X, -to.Z)
+					local diff = (want - b.heading + math.pi) % (math.pi * 2) - math.pi
+					b.heading += diff * math.min(1, dt * 8)
+				end
+			end
+			local swing = if walking then math.sin(t * b.speed * 1.4 + b.phase) * 0.6 else 0
+			local bob = if walking then math.abs(math.sin(t * b.speed * 1.4 + b.phase)) * 0.15 else 0
+			local root = CFrame.new(b.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, b.heading, 0)
+			b.legL.CFrame = root * CFrame.new(-0.5, 2.4, 0) * CFrame.Angles(swing, 0, 0) * CFrame.new(0, -1.2, 0)
+			b.legR.CFrame = root * CFrame.new(0.5, 2.4, 0) * CFrame.Angles(-swing, 0, 0) * CFrame.new(0, -1.2, 0)
+			b.body.CFrame = root * CFrame.new(0, 3.6, 0)
+			b.vest.CFrame = root * CFrame.new(0, 3.9, 0)
+			b.head.CFrame = root * CFrame.new(0, 5.5, 0)
+			b.cap.CFrame = root * CFrame.new(0, 6.3, 0)
+			b.visor.CFrame = root * CFrame.new(0, 6.2, -0.9)
+			b.eyeL.CFrame = root * CFrame.new(-0.32, 5.6, -0.71)
+			b.eyeR.CFrame = root * CFrame.new(0.32, 5.6, -0.71)
+			if b.tablet then
+				b.tablet.CFrame = root * CFrame.new(0.4, 3.6, -1) * CFrame.Angles(math.rad(-50), 0, 0)
+			end
+		end
+	end)
+end
+
 function HangarLifeController:Start()
 	workspace:WaitForChild("Lobby")
 	local folder = Instance.new("Folder")
@@ -451,6 +576,7 @@ function HangarLifeController:Start()
 	newsScreen(folder)
 	catwalkCrowd(folder)
 	drones(folder)
+	staffBots(folder)
 end
 
 return HangarLifeController

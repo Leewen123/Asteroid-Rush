@@ -5,6 +5,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 
 local LeaderboardService = {}
@@ -33,7 +34,7 @@ function LeaderboardService:_build()
 	board.Anchored = true
 	board.Size = Vector3.new(30, 20, 1)
 	-- off to the side of the deck, clear of the menu title
-	board.CFrame = CFrame.new(0, 28, 72) * CFrame.Angles(0, math.rad(180), 0) -- above the catwalk, facing the bay
+	board.CFrame = CFrame.new(0, 32, Config.Hangar.size.Z / 2 - 3) * CFrame.Angles(0, math.rad(180), 0) -- above the catwalk, facing the bay
 	board.Color = Color3.fromRGB(15, 15, 30)
 	board.Parent = workspace:WaitForChild("Lobby")
 	local gui = Instance.new("SurfaceGui")

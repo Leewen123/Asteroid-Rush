@@ -424,16 +424,16 @@ end
 -- Mothership hangar (the lobby). Layout shared by the server (builds it) and the client (cutscenes).
 -- The bay door is the open front wall (-Z) looking out into space.
 Config.Hangar = {
-	size = Vector3.new(160, 50, 150), -- inside the walls, floor at y = 0, centred on x = 0, z = 0
-	bayWidth = 90,
-	bayHeight = 36,
-	spawn = Vector3.new(0, 0.5, 62), -- where you spawn (back of the hangar, under the catwalk)
-	menuSquare = Vector3.new(0, 0.5, 36), -- stand on it to open the menu
+	size = Vector3.new(320, 60, 270), -- inside the walls (a big mothership: a plaza for players), floor at y = 0, centred on x = 0, z = 0
+	bayWidth = 120,
+	bayHeight = 44,
+	spawn = Vector3.new(0, 0.5, 122), -- where you spawn (back of the plaza, under the catwalk)
+	menuSquare = Vector3.new(0, 0.5, 70), -- stand on it to open the menu (the RACE gate)
 	displayPad = Vector3.new(38, 0, 4), -- your current ship is parked here (on the deck)
 	railStart = Vector3.new(0, 4, -20), -- launch rail toward the bay door
-	crewDoor = Vector3.new(76, 0, -10), -- the maintenance crew comes out of here (deck side)
+	crewDoor = Vector3.new(156, 0, -10), -- the maintenance crew comes out of here (deck side)
 	padY = 0.3,
-	pads = { Vector3.new(-64, 0, 50), Vector3.new(-40, 0, 50), Vector3.new(40, 0, 50), Vector3.new(64, 0, 50) },
+	pads = { Vector3.new(-120, 0, 62), Vector3.new(-80, 0, 62), Vector3.new(80, 0, 62), Vector3.new(120, 0, 62) },
 	-- Layout: the launch deck (bay door side) is behind a glass wall at z = glassZ; players stay on
 	-- the concourse (spawn, RACE gate, squad pads) and the two rooms behind the back wall.
 	glassZ = 26,
@@ -444,16 +444,16 @@ Config.Hangar = {
 	roomHeight = 24,
 	-- Ship Shop showroom: every ship parked on a cradle (built by the client)
 	showroom = {
-		Vector3.new(14, 0, 94),
-		Vector3.new(32, 0, 94),
-		Vector3.new(50, 0, 94),
-		Vector3.new(68, 0, 94),
-		Vector3.new(14, 0, 114),
-		Vector3.new(32, 0, 114),
-		Vector3.new(50, 0, 114),
-		Vector3.new(68, 0, 114),
+		Vector3.new(14, 0, 154),
+		Vector3.new(32, 0, 154),
+		Vector3.new(50, 0, 154),
+		Vector3.new(68, 0, 154),
+		Vector3.new(14, 0, 174),
+		Vector3.new(32, 0, 174),
+		Vector3.new(50, 0, 174),
+		Vector3.new(68, 0, 174),
 	},
-	shopCounter = Vector3.new(40, 0, 127),
+	shopCounter = Vector3.new(40, 0, 187),
 	shipScale = 4, -- ships look bigger parked in the hangar than in flight
 }
 

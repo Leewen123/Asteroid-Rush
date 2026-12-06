@@ -271,3 +271,9 @@
 - Flight works in track space; `F(x, y, z)` / `W(x, y, z)` map to world. Races are a tube (80 x 50) with soft walls, cyan corner markers every 160 studs, 4 checkpoint arches per lap (split time, flash, chime, FOV kick), the start/finish line counts laps. HUD: place, LAP n/N, lap time, best lap, metres to go.
 - Laps: Rookie 2, Comet 2 (long), Nebula 3, Inferno 2; total distances unchanged so the server is untouched.
 - Studio switch `DevUnlock` (set on the server) lifts the trophy lock for tests.
+
+## Bigger mothership lobby + staff bots
+- Hall 160x50x150 -> 320x60x270 (bay door 120 wide). The plaza players walk in (deck glass to back wall) is now ~320x105 instead of 160x49; the launch deck behind the glass is deeper too.
+- Plaza: indigo floor with cyan lanes, RACE gate on the main lane (spawn at the back), squad pads spread to x = +-80 / +-120, cyan lamp posts, two hologram centrepieces on pedestals (planet with orbit rings and moons + GALAXIES terminal, floating orange crystal + STORE terminal), planters and benches, four wall kiosks with lit signs (TROPHIES, UPGRADES, HANGAR, CUSTOMIZE). Ceiling lights cover the whole hall.
+- 12 staff bots (HangarLifeController) walk between random plaza spots avoiding the gate and centrepieces, pause, some carry tablets.
+- Fixes for the new size: race intro grid placed relative to the bay door, leaderboard and side screens moved, showroom/shop counter +60 z (rooms follow the back wall).
