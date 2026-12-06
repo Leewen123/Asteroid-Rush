@@ -1,5 +1,7 @@
 -- Client bootstrap
 
+require(script:WaitForChild("Atmosphere")).lobby() -- lighting and post-processing (ART_DIRECTION.md)
+
 local Controllers = script:WaitForChild("Controllers")
 for _, name in
 	{

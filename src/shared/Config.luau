@@ -4,6 +4,16 @@ local Config = {}
 
 Config.GameName = "ASTEROID RUSH"
 
+-- The strict palette (ART_DIRECTION.md): every visible colour is one of these or a tint of one.
+Config.Palette = {
+	indigo = Color3.fromRGB(38, 38, 110), -- #26266E background, space, fog
+	red = Color3.fromRGB(255, 42, 42), -- #FF2A2A primary accent, player ship, danger
+	cyan = Color3.fromRGB(63, 224, 240), -- #3FE0F0 secondary accent, neon, boost
+	orange = Color3.fromRGB(255, 165, 31), -- #FFA51F rewards, currency, progress
+	charcoal = Color3.fromRGB(30, 31, 38), -- #1E1F26 panels, trim, structures
+	white = Color3.fromRGB(244, 246, 250), -- #F4F6FA text, decals
+}
+
 -- Ships (hangar). The game never speeds up: maxSpeed is the ship's constant cruise speed, reached
 -- ~2 s after launch (speed = launch speed, accel = studs/s gained per second during that ramp);
 -- difficulty comes from the asteroid patterns (Config.Biomes),
@@ -341,6 +351,21 @@ local function sky(prefix: string, b: number, d: number, f: number, l: number, r
 	return { Bk = prefix .. b, Dn = prefix .. d, Ft = prefix .. f, Lf = prefix .. l, Rt = prefix .. r, Up = prefix .. u }
 end
 Config.Galaxies = {
+	{
+		-- the house style (ART_DIRECTION.md): flat indigo gradient, crisp stars, faint low-poly shards
+		id = "Indigo",
+		name = "Indigo Void",
+		price = 0,
+		fog = Color3.fromRGB(52, 50, 140),
+		sky = {
+			Bk = "rbxassetid://108326793923304",
+			Ft = "rbxassetid://101969638450888",
+			Lf = "rbxassetid://105170249161925",
+			Rt = "rbxassetid://124160831290583",
+			Up = "rbxassetid://97818450221524",
+			Dn = "rbxassetid://107728467772455",
+		},
+	},
 	{
 		id = "MilkyWay",
 		name = "Milky Way",
@@ -711,7 +736,7 @@ Config.Sounds = {
 
 -- The run happens far above the lobby, flying toward -Z
 Config.Run = {
-	origin = Vector3.new(0, 5000, 0),
+	origin = Vector3.new(40000, 120, 0), -- far from the lobby, low enough for the Atmosphere (it thins with altitude)
 	halfWidth = 55, -- playable area around the flight line
 	halfHeight = 32,
 	viewDistance = 600, -- asteroids are spawned this far ahead
@@ -856,31 +881,31 @@ Config.Zones = {
 	{
 		name = "Asteroid Belt",
 		rock = Color3.fromRGB(170, 150, 130),
-		fog = Color3.fromRGB(10, 10, 20),
+		fog = Color3.fromRGB(52, 50, 140),
 		accent = Color3.fromRGB(255, 200, 90),
 	},
 	{
 		name = "Ice Field",
 		rock = Color3.fromRGB(170, 210, 240),
-		fog = Color3.fromRGB(10, 25, 45),
+		fog = Color3.fromRGB(52, 50, 140),
 		accent = Color3.fromRGB(120, 220, 255),
 	},
 	{
 		name = "Debris Field",
 		rock = Color3.fromRGB(140, 145, 150),
-		fog = Color3.fromRGB(20, 18, 15),
+		fog = Color3.fromRGB(52, 50, 140),
 		accent = Color3.fromRGB(255, 140, 60),
 	},
 	{
 		name = "Nebula",
 		rock = Color3.fromRGB(190, 120, 210),
-		fog = Color3.fromRGB(40, 10, 50),
+		fog = Color3.fromRGB(52, 50, 140),
 		accent = Color3.fromRGB(255, 100, 220),
 	},
 	{
 		name = "Inferno",
 		rock = Color3.fromRGB(210, 90, 60),
-		fog = Color3.fromRGB(50, 10, 5),
+		fog = Color3.fromRGB(52, 50, 140),
 		accent = Color3.fromRGB(255, 90, 40),
 	},
 }

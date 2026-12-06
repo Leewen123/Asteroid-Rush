@@ -33,8 +33,8 @@ local function default()
 		decor = "None", -- equipped decorations: comma list ("None" = none)
 		builds = {}, -- [shipId] = { { k, x, y, z, r, c } } modular parts (hangar BUILD tab)
 		raceBests = {}, -- [circuitId] = best finish time (s)
-		galaxies = { MilkyWay = true },
-		galaxy = "MilkyWay",
+		galaxies = { MilkyWay = true, Indigo = true },
+		galaxy = "Indigo",
 		level = 1,
 		xp = 0,
 		daily = { day = 0, streak = 0 },

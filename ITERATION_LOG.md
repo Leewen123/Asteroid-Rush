@@ -251,3 +251,9 @@
   - The podium photo is framed tighter.
   - The crash photo shows the ship tumbling off the asteroid it clipped, a three-layer fireball and debris.
   - The "Pilot of the day" photo is auto-framed on the ship.
+
+## Overhaul phase 0-1: art direction, atmosphere and lighting
+- `ART_DIRECTION.md`: mood, 6-colour palette, lighting/post values, materials, effects, camera, UI, audio, gameplay gaps.
+- `src/client/Atmosphere.luau` owns the look (lobby/race/menu/boost). Future lighting, indigo ambient, tuned bloom, colour grade, no sun rays.
+- Generated "Indigo Void" skybox (default galaxy), fog fades rocks into the horizon indigo; run origin moved to y=120.
+- Still off: grey textured rocks, yellow lobby pads, cartoon UI (phases 2 and 6).

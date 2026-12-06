@@ -1,0 +1,105 @@
+-- Lighting, sky, atmosphere and post-processing (ART_DIRECTION.md). The client owns the look:
+-- Atmosphere.lobby() in the mothership, Atmosphere.race(galaxyId) during a race,
+-- Atmosphere.menu(on) softens the background behind menus, Atmosphere.boost(on) punches the colours.
+-- (No Atmosphere: it makes Roblox ignore Lighting.Fog*, and it thins out at race altitude anyway.)
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local Atmosphere = {}
+
+local P = Config.Palette
+
+local function effect(className: string, name: string): any
+	local e = Lighting:FindFirstChild(name)
+	if e and e.ClassName ~= className then
+		e:Destroy()
+		e = nil
+	end
+	if not e then
+		e = Instance.new(className)
+		e.Name = name
+		e.Parent = Lighting
+	end
+	return e
+end
+
+local function tween(instance: Instance, props, time: number?)
+	TweenService:Create(instance, TweenInfo.new(time or 0.6, Enum.EasingStyle.Quad), props):Play()
+end
+
+local function setSky(faces)
+	local sky = effect("Sky", "Sky")
+	for face, id in faces do
+		(sky :: any)["Skybox" .. face] = id
+	end
+	sky.StarCount = 0
+	sky.CelestialBodiesShown = false
+end
+
+-- shared base: indigo ambient, cool rim light, tuned bloom and grading, no sun rays
+local function base()
+	Lighting.ClockTime = 14 -- skyboxes go black at night
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = Color3.fromRGB(46, 46, 92)
+	Lighting.OutdoorAmbient = Color3.fromRGB(74, 74, 140)
+	Lighting.ColorShift_Top = P.cyan:Lerp(P.white, 0.6) -- a cool rim, not a teal wash
+	Lighting.ColorShift_Bottom = P.indigo
+	Lighting.EnvironmentDiffuseScale = 0.4
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.ExposureCompensation = 0.1
+	Lighting.GlobalShadows = true
+	local bloom = effect("BloomEffect", "Bloom")
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.7, 28, 1.4
+	local grade = effect("ColorCorrectionEffect", "Grade")
+	grade.Saturation, grade.Contrast, grade.Brightness = 0.18, 0.12, 0.02
+	grade.TintColor = Color3.fromRGB(242, 240, 255)
+	local rays = effect("SunRaysEffect", "SunRays")
+	rays.Intensity = 0
+	local dof = effect("DepthOfFieldEffect", "DepthOfField")
+	dof.Enabled = false
+	dof.FarIntensity, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity = 0.35, 40, 30, 0
+end
+
+-- The mothership: indigo space seen through the bay door
+function Atmosphere.lobby()
+	base()
+	setSky(Config.galaxy("Indigo").sky)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		atmo:Destroy() -- (an Atmosphere disables Lighting.Fog*; the races need fog)
+	end
+	Lighting.FogStart, Lighting.FogEnd = 100000, 100000
+	-- indoors: more ambient so the deck isn't black between the ceiling lights
+	Lighting.Ambient = Color3.fromRGB(70, 70, 120)
+end
+
+-- A race: asteroids fade into the sky's horizon indigo at the view distance
+function Atmosphere.race(galaxyId: string?, viewDistance: number)
+	base()
+	local galaxy = Config.galaxy(galaxyId)
+	setSky(galaxy.sky)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		atmo:Destroy()
+	end
+	Lighting.FogColor = galaxy.fog
+	Lighting.FogStart, Lighting.FogEnd = viewDistance * 0.45, viewDistance
+end
+
+-- Menus and the garage: blur the background a little so the UI and the ship pop
+function Atmosphere.menu(on: boolean)
+	local dof = effect("DepthOfFieldEffect", "DepthOfField")
+	dof.Enabled = on
+end
+
+-- Boosting: colours punch up, back down when it ends
+function Atmosphere.boost(on: boolean)
+	local grade = effect("ColorCorrectionEffect", "Grade")
+	tween(grade, { Saturation = if on then 0.33 else 0.18, Contrast = if on then 0.18 else 0.12 }, 0.25)
+end
+
+return Atmosphere

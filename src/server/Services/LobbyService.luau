@@ -3,7 +3,6 @@
 -- the ship on it), a launch rail and a huge open bay door onto space behind an energy shield.
 -- Layout in Config.Hangar.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -662,13 +661,7 @@ function LobbyService:Start()
 
 	-- Sky seen through the bay door: the free Milky Way galaxy (skyboxes need daytime lighting:
 	-- ClockTime 14 in the project file; at night Roblox dims them to almost black)
-	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
-	for face, id in Config.galaxy("MilkyWay").sky do
-		(sky :: any)["Skybox" .. face] = id
-	end
-	sky.StarCount = 0
-	sky.CelestialBodiesShown = false
-	sky.Parent = Lighting
+	-- (the sky, lighting and post-processing are set by the client: src/client/Atmosphere.luau)
 end
 
 return LobbyService

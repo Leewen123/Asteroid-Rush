@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
+local Atmosphere = require(script.Parent.Parent.Atmosphere)
 local Ads = require(ReplicatedStorage.Shared.Ads)
 
 local R = Config.Run
@@ -944,22 +945,11 @@ function FlightController:Run(
 	end
 
 	local savedFog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
-	-- the chosen galaxy's skybox for this run (the lobby sky comes back afterwards)
+	-- the chosen galaxy's skybox for this run (Atmosphere.race sets it; the lobby sky comes back after)
 	local galaxy = Config.galaxy(opts and opts.galaxy or player:GetAttribute("Galaxy"))
-	local lobbySky = Lighting:FindFirstChildOfClass("Sky")
-	local runSky = Instance.new("Sky")
-	runSky.Name = "RunSky"
-	runSky.CelestialBodiesShown = false
-	runSky.StarCount = 0
-	for face, id in galaxy.sky do
-		(runSky :: any)["Skybox" .. face] = id
-	end
-	if lobbySky then
-		lobbySky.Parent = nil
-	end
-	runSky.Parent = Lighting
 	Lighting.FogStart = R.viewDistance * 0.45
 	Lighting.FogEnd = R.viewDistance
+	Atmosphere.race(galaxy.id, R.viewDistance) -- sky + fog in the galaxy's horizon colour
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local origin = R.origin
@@ -2127,10 +2117,7 @@ function FlightController:Run(
 		end
 		folder:Destroy()
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
-		runSky:Destroy()
-		if lobbySky then
-			lobbySky.Parent = Lighting
-		end
+		Atmosphere.lobby()
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
 		if root then
@@ -2629,7 +2616,6 @@ function FlightController:Run(
 		local zi = zoneFor(z)
 		if zi ~= zoneIndex then
 			zoneIndex = zi
-			Lighting.FogColor = Config.Zones[zi].fog
 			if z > 10 then
 				FlightController.Popup:Fire(Config.Zones[zi].name:upper(), Config.Zones[zi].accent)
 			end
