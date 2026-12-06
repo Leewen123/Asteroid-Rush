@@ -287,3 +287,13 @@
 ## Light hub
 - The lobby is now a white hub: walls, floor, ceiling, room floors white / light grey (LobbyService METAL/DARK, deck, plaza floor, shop deck); charcoal stays for accents. Style has three light-grey tints.
 - Atmosphere.lobby: neutral bright ambient, exposure -0.15, bloom threshold 2.4 so white walls don't bloom. Races keep the indigo look (Atmosphere.race resets everything).
+
+## Open hub layout, lounge life, guide arrows, onboard broadcast, movement fixes
+- Movement (tested frame by frame in Studio): the tube-wall bounce flipped the ship's bank from -24 to +6 degrees in one frame and kept shaking while steering into the wall. Replaced by a cushion: outward speed fades to zero over the last 12 studs (Config.Run.tubeCushion), no flip; a light cyan pulse only on arrival. Retested: roll changes stay smooth into/along/away from walls, with Q/E roll, and on quick reversals.
+- Lobby walking: all thin floor overlays (plaza floor, lane lines, bay lines, aisle marks, codes, rugs) are non-colliding decals; walking across them now stays in Running with a steady height. The shop counter moved off the aisle entrance (it blocked walking in).
+- Layout: no rooms behind the back wall any more. Hall 360x410. Race zone in front (gate, pads, centrepieces, kiosks); behind it, on both sides of the main lane, the Pilot Lounge (left) and the Ship Shop (right) as open zones with hanging signs and light planter borders: you see both from the spawn.
+- Pilot Lounge filled: Orbit Bar (bartender who watches you, stools, bottle shelves), two seating areas on rugs, TV wall with live race standings, arcade cabinets, pool table, snack table, bean bags, trophy case, vending and coffee machines, plants, pendant lamps; 12 pilots sitting, playing, chatting.
+- Crew: legs with knees (thigh + shin + boots) so sitting is correct; kneel pose fixed; `watch` option: the clerk and the bartender turn to look at the nearest player (else a crew member nearby).
+- Guide: chevrons along the main lane light up in a wave toward the glowing square; a cyan ground arrow in front of you points at the square while you're in the hub and far from it.
+- Catwalk crowd moved behind the railing (it clipped through it).
+- Big screen: onboard chase-cam broadcast like real gameplay (indigo tube, cyan brackets bending through turns, checkpoint arches, rocks, rivals ahead with names, streaks, LIVE/lap/top-3/onboard HUD, crash alerts, camera cuts between pilots).

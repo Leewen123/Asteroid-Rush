@@ -424,38 +424,38 @@ end
 -- Mothership hangar (the lobby). Layout shared by the server (builds it) and the client (cutscenes).
 -- The bay door is the open front wall (-Z) looking out into space.
 Config.Hangar = {
-	size = Vector3.new(320, 60, 270), -- inside the walls (a big mothership: a plaza for players), floor at y = 0, centred on x = 0, z = 0
+	size = Vector3.new(360, 60, 410), -- inside the walls, floor at y = 0, centred on x = 0, z = 0
 	bayWidth = 120,
 	bayHeight = 44,
-	spawn = Vector3.new(0, 0.5, 122), -- where you spawn (back of the plaza, under the catwalk)
-	menuSquare = Vector3.new(0, 0.5, 70), -- stand on it to open the menu (the RACE gate)
+	spawn = Vector3.new(0, 0.5, 176), -- where you spawn (back of the hall, facing the deck glass; room for the camera behind)
+	menuSquare = Vector3.new(0, 0.5, 72), -- stand on it to open the menu (the RACE gate)
 	displayPad = Vector3.new(38, 0, 4), -- your current ship is parked here (on the deck)
 	railStart = Vector3.new(0, 4, -20), -- launch rail toward the bay door
-	crewDoor = Vector3.new(156, 0, -10), -- the maintenance crew comes out of here (deck side)
+	crewDoor = Vector3.new(176, 0, -10), -- the maintenance crew comes out of here (deck side)
 	padY = 0.3,
-	pads = { Vector3.new(-120, 0, 62), Vector3.new(-80, 0, 62), Vector3.new(80, 0, 62), Vector3.new(120, 0, 62) },
-	-- Layout: the launch deck (bay door side) is behind a glass wall at z = glassZ; players stay on
-	-- the concourse (spawn, RACE gate, squad pads) and the two rooms behind the back wall.
+	pads = { Vector3.new(-140, 0, 60), Vector3.new(-100, 0, 60), Vector3.new(100, 0, 60), Vector3.new(140, 0, 60) },
+	-- Layout (players walk from the spawn toward the deck glass at z = glassZ):
+	--   race zone  z < zoneZ: RACE gate on the main lane, squad pads, two centrepieces, kiosks
+	--   back zone  z > zoneZ: Pilot Lounge on the left (x < -laneHalf), Ship Shop on the right,
+	--   open to the main lane so you see both as soon as you spawn
 	glassZ = 26,
-	doorX = 45, -- doorways in the back wall at x = -doorX (Pilot Lounge) and +doorX (Ship Shop)
-	doorWidth = 16,
-	doorHeight = 14,
-	roomDepth = 100,
-	roomHeight = 34,
-	-- Ship Shop (x > 0 behind the back wall, z from 137 to 221): a working hangar bay. Ships parked
-	-- in numbered bays on both sides of an aisle (z = shopAisleZ); the clerk's counter near the door.
-	shopAisleZ = 180,
+	zoneZ = 110,
+	laneHalf = 24,
+	-- Ship Shop: a working hangar bay. Ships parked in numbered bays on both sides of an aisle
+	-- (z = shopAisleZ); the clerk's counter faces the main lane.
+	shopAisleZ = 156,
 	showroom = {
-		Vector3.new(84, 0, 158),
-		Vector3.new(116, 0, 158),
-		Vector3.new(146, 0, 158),
-		Vector3.new(22, 0, 202),
-		Vector3.new(53, 0, 202),
-		Vector3.new(84, 0, 202),
-		Vector3.new(116, 0, 202),
-		Vector3.new(146, 0, 202),
+		Vector3.new(62, 0, 133),
+		Vector3.new(94, 0, 133),
+		Vector3.new(126, 0, 133),
+		Vector3.new(158, 0, 133),
+		Vector3.new(62, 0, 179),
+		Vector3.new(94, 0, 179),
+		Vector3.new(126, 0, 179),
+		Vector3.new(158, 0, 179),
 	},
-	shopCounter = Vector3.new(22, 0, 162),
+	shopCounter = Vector3.new(34, 0, 126), -- front corner of the shop, clear of the aisle entrance
+	shopCounterFacing = Vector3.new(-1, 0, 0), -- the clerk looks toward the main lane
 	shipScale = 4, -- ships look bigger parked in the hangar than in flight
 }
 
@@ -751,6 +751,7 @@ Config.Run = {
 	halfHeight = 32,
 	tubeX = 80, -- races: the track is a tube this wide / tall around the circuit's line
 	tubeY = 50,
+	tubeCushion = 12, -- outward speed fades to zero over the last studs before a tube wall
 	markerSpacing = 160, -- tube corner markers along the track
 	checkpoints = 4, -- checkpoint arches per lap (split times)
 	viewDistance = 600, -- asteroids are spawned this far ahead

@@ -49,29 +49,8 @@ function LobbyService:_build(folder: Folder)
 	box("Ceiling", Vector3.new(w, 2, d), Vector3.new(0, h + 1, 0), DARK, Enum.Material.Metal)
 	box("WallLeft", Vector3.new(2, h, d), Vector3.new(-w / 2 - 1, h / 2, 0), METAL, Enum.Material.Metal)
 	box("WallRight", Vector3.new(2, h, d), Vector3.new(w / 2 + 1, h / 2, 0), METAL, Enum.Material.Metal)
-	-- back wall with two doorways (Pilot Lounge on the left, Ship Shop on the right)
-	local dw, dh = H.doorWidth, H.doorHeight
-	local edges = { -w / 2, -H.doorX - dw / 2, -H.doorX + dw / 2, H.doorX - dw / 2, H.doorX + dw / 2, w / 2 }
-	for i = 1, #edges - 1, 2 do
-		local a, b = edges[i], edges[i + 1]
-		box(
-			"WallBack",
-			Vector3.new(b - a, h, 2),
-			Vector3.new((a + b) / 2, h / 2, d / 2 + 1),
-			METAL,
-			Enum.Material.Metal
-		)
-	end
-	for _, dx in { -H.doorX, H.doorX } do
-		box(
-			"Lintel",
-			Vector3.new(dw, h - dh, 2),
-			Vector3.new(dx, dh + (h - dh) / 2, d / 2 + 1),
-			METAL,
-			Enum.Material.Metal
-		)
-		box("DoorFrame", Vector3.new(dw + 1, 0.8, 2.4), Vector3.new(dx, dh + 0.4, d / 2 + 1), NEON, Enum.Material.Neon)
-	end
+	-- back wall (solid: the lounge and the shop are open zones inside the hall)
+	box("WallBack", Vector3.new(w, h, 2), Vector3.new(0, h / 2, d / 2 + 1), METAL, Enum.Material.Metal)
 	-- glass wall sealing off the launch deck: you can watch the ships but not walk onto the deck
 	local glass = box(
 		"DeckGlass",
@@ -330,21 +309,6 @@ function LobbyService:_build(folder: Folder)
 			end
 		end
 	end)
-	-- glowing arrows on the floor from the spawn to the pad
-	for z = H.spawn.Z - 7, sq.Z + 7, -5 do
-		local arrow = box("FloorArrow", Vector3.new(2.4, 0.1, 1), Vector3.new(sq.X, 0.06, z), gold, Enum.Material.Neon)
-		arrow.Transparency = 0.2
-		box("FloorArrowL", Vector3.new(1.6, 0.1, 0.5), Vector3.new(sq.X - 1, 0.06, z - 0.8), gold, Enum.Material.Neon).CFrame = CFrame.new(
-			sq.X - 0.9,
-			0.06,
-			z - 0.6
-		) * CFrame.Angles(0, math.rad(-40), 0)
-		box("FloorArrowR", Vector3.new(1.6, 0.1, 0.5), Vector3.new(sq.X + 1, 0.06, z - 0.8), gold, Enum.Material.Neon).CFrame = CFrame.new(
-			sq.X + 0.9,
-			0.06,
-			z - 0.6
-		) * CFrame.Angles(0, math.rad(40), 0)
-	end
 	-- light posts and rope barriers around the pad
 	local posts = {}
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -377,9 +341,10 @@ end
 -- "Opens" attribute names the menu window the client opens.
 function LobbyService:_buildRooms(folder: Folder)
 	local w, d = H.size.X, H.size.Z
-	local rd, rh = H.roomDepth, H.roomHeight
-	local z0, z1 = d / 2 + 2, d / 2 + 2 + rd
+	local zoneZ, lane = H.zoneZ, H.laneHalf
+	local z0, z1 = zoneZ, d / 2 -- the back zone (lounge + shop), open to the main lane
 	local zc = (z0 + z1) / 2
+	local rd, rh = z1 - z0, H.size.Y -- shop depth; the shop's lamps and gantry hang from the ceiling
 	local function box(name, size, pos, color, material)
 		return part({
 			Name = name,
@@ -390,6 +355,12 @@ function LobbyService:_buildRooms(folder: Folder)
 			Parent = folder,
 		})
 	end
+	-- decorative floor overlays never collide (walking over thin strips made characters stutter)
+	local function decal(name, size, pos, color, material)
+		local p = box(name, size, pos, color, material or Enum.Material.SmoothPlastic)
+		p.CanCollide = false
+		return p
+	end
 	local function sign(p: BasePart, face: Enum.NormalId, text: string, color: Color3)
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
@@ -399,62 +370,15 @@ function LobbyService:_buildRooms(folder: Folder)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.LuckiestGuy
+		label.Font = Enum.Font.GothamBlack
 		label.TextScaled = true
 		label.TextColor3 = color
 		label.Text = text
 		label.Parent = gui
 	end
-	-- shell: floor, ceiling, walls, divider
-	box(
-		"RoomFloor",
-		Vector3.new(w, 2, rd),
-		Vector3.new(0, -1, zc),
-		Color3.fromRGB(226, 229, 236),
-		Enum.Material.DiamondPlate
-	)
-	box("RoomCeiling", Vector3.new(w, 2, rd), Vector3.new(0, rh + 1, zc), DARK)
-	box("RoomBack", Vector3.new(w, rh, 2), Vector3.new(0, rh / 2, z1 + 1))
-	box("RoomLeft", Vector3.new(2, rh, rd), Vector3.new(-w / 2 - 1, rh / 2, zc))
-	box("RoomRight", Vector3.new(2, rh, rd), Vector3.new(w / 2 + 1, rh / 2, zc))
-	box("RoomDivider", Vector3.new(2, rh, rd), Vector3.new(0, rh / 2, zc))
-	for _, x in { -w / 2 + 0.2, -1.2, 1.2, w / 2 - 0.2 } do
-		box("RoomStrip", Vector3.new(0.4, 0.5, rd), Vector3.new(x, 5, zc), NEON, Enum.Material.Neon)
-	end
-	for x = -w / 2 + 20, -10, 40 do -- (the lounge; the shop has its own work lamps)
-		for z = z0 + 12, z1 - 8, 18 do
-			local panel = box(
-				"RoomLight",
-				Vector3.new(14, 0.4, 5),
-				Vector3.new(x, rh - 0.2, z),
-				Color3.fromRGB(235, 240, 255),
-				Enum.Material.Neon
-			)
-			local light = Instance.new("PointLight")
-			light.Range, light.Brightness = 40, 1.2
-			light.Parent = panel
-		end
-	end
-	-- room names over the doorways (concourse side) and on the far walls
 	local gold = Color3.fromRGB(255, 200, 60)
-	local lounge = box(
-		"LoungeSign",
-		Vector3.new(22, 4, 0.6),
-		Vector3.new(-H.doorX, H.doorHeight + 4, d / 2 - 0.4),
-		Color3.fromRGB(10, 12, 25)
-	)
-	sign(lounge, Enum.NormalId.Front, "PILOT LOUNGE", Color3.fromRGB(150, 230, 255))
-	local shop = box(
-		"ShopSign",
-		Vector3.new(22, 4, 0.6),
-		Vector3.new(H.doorX, H.doorHeight + 4, d / 2 - 0.4),
-		Color3.fromRGB(10, 12, 25)
-	)
-	sign(shop, Enum.NormalId.Front, "SHIP SHOP", gold)
-	local shopWall =
-		box("ShopWallSign", Vector3.new(44, 7, 0.6), Vector3.new(w / 4, rh - 6, z1 - 0.3), Color3.fromRGB(10, 12, 25))
-	sign(shopWall, Enum.NormalId.Front, "SHIP SHOP", gold)
-
+	local P = Config.Palette
+	local h0 = H.size.Y -- hall height
 	-- a terminal: pedestal + tilted screen with its name, and the prompt
 	local function terminal(name: string, opens: string, pos: Vector3, facing: Vector3, color: Color3)
 		local base = CFrame.lookAt(pos, Vector3.new(facing.X, pos.Y, facing.Z))
@@ -483,147 +407,246 @@ function LobbyService:_buildRooms(folder: Folder)
 		return base
 	end
 
-	------------------------------------------------------------- Pilot Lounge (x < 0)
-	local mid = Vector3.new(-40, 0, zc)
-	-- paint booth: three glass walls with spray nozzles, the Customize terminal in front
-	local booth = Vector3.new(-66, 0, z0 + 16)
-	for _, dz in { -8, 8 } do
-		local wall = box(
-			"BoothWall",
-			Vector3.new(16, 12, 0.5),
-			booth + Vector3.new(0, 6, dz),
-			Color3.fromRGB(200, 230, 255),
-			Enum.Material.Glass
-		)
-		wall.Transparency = 0.6
-	end
-	box("BoothRoof", Vector3.new(16, 0.6, 16.5), booth + Vector3.new(0, 12, 0), DARK)
-	for _, dz in { -6, 0, 6 } do
-		box(
-			"Nozzle",
-			Vector3.new(1, 1, 1),
-			booth + Vector3.new(-6, 11, dz),
-			Color3.fromRGB(255, 120, 200),
-			Enum.Material.Neon
-		)
-	end
-	box(
-		"BoothFloor",
-		Vector3.new(16, 0.2, 16),
-		booth + Vector3.new(0, 0.1, 0),
-		Color3.fromRGB(230, 90, 170),
-		Enum.Material.SmoothPlastic
-	)
-	terminal("CUSTOMIZE", "Customize", booth + Vector3.new(10, 0, 0), mid, Color3.fromRGB(255, 120, 200))
-	-- upgrades workbench with tools
-	local bench = Vector3.new(-66, 0, z1 - 12)
-	box(
-		"Workbench",
-		Vector3.new(6, 3.4, 14),
-		bench + Vector3.new(0, 1.7, 0),
-		Color3.fromRGB(110, 80, 50),
-		Enum.Material.WoodPlanks
-	)
-	box("Vice", Vector3.new(1.4, 1.2, 2), bench + Vector3.new(0, 4, -4), METAL)
-	box("Toolbox", Vector3.new(2, 1.4, 3), bench + Vector3.new(0, 4.1, 3), Color3.fromRGB(200, 40, 40))
-	box(
-		"Pegboard",
-		Vector3.new(0.4, 8, 14),
-		bench + Vector3.new(-3.4, 8, 0),
-		Color3.fromRGB(150, 120, 80),
-		Enum.Material.WoodPlanks
-	)
-	terminal("UPGRADES", "Upgrades", bench + Vector3.new(8, 0, 0), mid, Color3.fromRGB(255, 200, 60))
-	-- galaxy map: a big screen on the back wall showing the Milky Way
-	local map = box(
-		"GalaxyMap",
-		Vector3.new(30, 14, 0.6),
-		Vector3.new(-40, 10, z1 - 0.3),
-		Color3.fromRGB(5, 5, 12),
-		Enum.Material.SmoothPlastic
-	)
-	local mapGui = Instance.new("SurfaceGui")
-	mapGui.Face = Enum.NormalId.Front
-	mapGui.LightInfluence = 0
-	mapGui.Parent = map
-	local image = Instance.new("ImageLabel")
-	image.Size = UDim2.fromScale(1, 1)
-	image.BackgroundTransparency = 1
-	image.ScaleType = Enum.ScaleType.Crop
-	image.Image = Config.galaxy("MilkyWay").sky.Ft
-	image.Parent = mapGui
-	box(
-		"GalaxyMapFrame",
-		Vector3.new(31, 0.6, 0.8),
-		Vector3.new(-40, 17.2, z1 - 0.4),
-		Color3.fromRGB(170, 110, 255),
-		Enum.Material.Neon
-	)
-	box(
-		"GalaxyMapFrame",
-		Vector3.new(31, 0.6, 0.8),
-		Vector3.new(-40, 2.8, z1 - 0.4),
-		Color3.fromRGB(170, 110, 255),
-		Enum.Material.Neon
-	)
-	terminal("GALAXIES", "Galaxies", Vector3.new(-40, 0, z1 - 8), mid, Color3.fromRGB(170, 110, 255))
-	-- store: a vending machine
-	local vend = Vector3.new(-10, 0, z1 - 6)
-	box("Vending", Vector3.new(6, 9, 4), vend + Vector3.new(0, 4.5, 0), Color3.fromRGB(60, 160, 90))
-	box(
-		"VendingGlass",
-		Vector3.new(4, 5, 0.3),
-		vend + Vector3.new(-0.5, 5.5, -2.1),
-		Color3.fromRGB(200, 240, 255),
-		Enum.Material.Glass
-	).Transparency =
-		0.4
-	terminal("STORE", "Store", vend + Vector3.new(0, 0, -6), mid, Color3.fromRGB(90, 220, 130))
-	-- trophy case: shelves with gold cups
-	local case = Vector3.new(-10, 0, z0 + 14)
-	box(
-		"TrophyCase",
-		Vector3.new(4, 10, 12),
-		case + Vector3.new(0, 5, 0),
-		Color3.fromRGB(70, 50, 35),
-		Enum.Material.WoodPlanks
-	)
-	for _, y in { 3.5, 6.5, 9 } do
-		for _, dz in { -3.5, 0, 3.5 } do
-			local cup =
-				box("Cup", Vector3.new(1.2, 1.6, 1.2), case + Vector3.new(-2.4, y, dz), gold, Enum.Material.Foil)
-			cup.Shape = Enum.PartType.Cylinder
-			cup.CFrame = CFrame.new(case + Vector3.new(-2.4, y, dz)) * CFrame.Angles(0, 0, math.rad(90))
+	-- a hanging zone sign: charcoal board with big white letters and a coloured underline
+	local function zoneSign(text: string, cf: CFrame, width: number, color: Color3)
+		local board = box("ZoneSign", Vector3.new(width, 7, 0.6), Vector3.zero, P.charcoal)
+		board.CFrame = cf
+		sign(board, Enum.NormalId.Front, text, P.white)
+		local line = box("ZoneSignLine", Vector3.new(width * 0.6, 0.5, 0.7), Vector3.zero, color, Enum.Material.Neon)
+		line.CFrame = cf * CFrame.new(0, -3, -0.1)
+		for _, sx in { -1, 1 } do
+			box("ZoneSignCable", Vector3.new(0.15, h0 - cf.Position.Y - 3.5, 0.15), Vector3.zero, P.charcoal).CFrame = cf
+				* CFrame.new(sx * width * 0.4, (h0 - cf.Position.Y + 3.5) / 2, 0)
 		end
 	end
-	terminal("TROPHIES", "Trophies", case + Vector3.new(-8, 0, 0), mid, gold)
-	-- lounge corner: couches around a table, plants
-	for _, c in { { -40, -8, 0 }, { -40, 8, 180 } } do
-		local couch = CFrame.new(-40, 0, zc + c[2]) * CFrame.Angles(0, math.rad(c[3]), 0)
-		local seat =
-			box("Couch", Vector3.new(14, 2, 4), Vector3.zero, Color3.fromRGB(60, 80, 160), Enum.Material.Fabric)
-		seat.CFrame = couch * CFrame.new(0, 1, 0)
-		local back =
-			box("CouchBack", Vector3.new(14, 3.5, 1.2), Vector3.zero, Color3.fromRGB(50, 65, 140), Enum.Material.Fabric)
-		back.CFrame = couch * CFrame.new(0, 2.5, -2.2)
+	-- low planter wall separating a zone from the plaza, with openings
+	local function planterRow(from: Vector3, to: Vector3, gaps: { number })
+		-- separate white pots with a round bush every 12 studs (a light border, not a wall)
+		local dir = (to - from)
+		local len = dir.Magnitude
+		local step = 12
+		for k = 0, math.floor(len / step) - 1 do
+			local mid = (k + 0.5) * step
+			local open = false
+			for _, g in gaps do
+				if math.abs(mid - g) < 8 then
+					open = true
+				end
+			end
+			if not open then
+				local pos = from + dir.Unit * mid
+				box("ZonePlanter", Vector3.new(3.6, 1.8, 3.6), pos + Vector3.new(0, 0.9, 0), P.white)
+				local bush = box(
+					"ZoneBush",
+					Vector3.new(3.4, 3, 3.4),
+					pos + Vector3.new(0, 2.8, 0),
+					P.cyan:Lerp(P.white, 0.25),
+					Enum.Material.SmoothPlastic
+				)
+				bush.Shape = Enum.PartType.Ball
+				bush.CanCollide = false
+			end
+		end
 	end
-	box("Table", Vector3.new(8, 1.8, 5), Vector3.new(-40, 0.9, zc), Color3.fromRGB(30, 30, 38))
-	for _, p in { Vector3.new(-76, 0, z0 + 4), Vector3.new(-4, 0, z0 + 4), Vector3.new(-76, 0, z1 - 4) } do
-		box(
-			"Pot",
-			Vector3.new(2.4, 2.4, 2.4),
-			p + Vector3.new(0, 1.2, 0),
-			Color3.fromRGB(150, 90, 60),
-			Enum.Material.Slate
+	------------------------------------------------------------- Pilot Lounge (left back zone)
+	-- A busy pilots' hangout: bar with a bartender and stools, two seating areas with rugs, a big
+	-- TV wall, arcade cabinets, trophy case, vending and coffee machines, plants, pendant lamps.
+	-- (The crew sitting / standing here are built by the client: HangarLifeController.)
+	local lx0, lx1 = -w / 2, -lane
+	local lcx = (lx0 + lx1) / 2
+	decal(
+		"LoungeFloor",
+		Vector3.new(lx1 - lx0 - 2, 0.1, z1 - z0),
+		Vector3.new(lcx, 0.05, zc),
+		P.white:Lerp(P.cyan, 0.08)
+	)
+	planterRow(Vector3.new(lx1, 0, z0 + 3), Vector3.new(lx1, 0, z1 - 3), { 24, 70 })
+	planterRow(Vector3.new(lx1 - 3, 0, z0), Vector3.new(lx0 + 3, 0, z0), { 30, 90 })
+	zoneSign("PILOT LOUNGE", CFrame.lookAt(Vector3.new(lx1 - 1, 20, zc), Vector3.new(0, 20, zc)), 34, P.cyan)
+	zoneSign("PILOT LOUNGE", CFrame.lookAt(Vector3.new(lcx, 20, z0 + 1), Vector3.new(lcx, 20, 0)), 34, P.cyan)
+	-- bar along the back wall
+	local barZ = z1 - 12
+	local barX0, barX1 = lx0 + 30, lx0 + 78
+	box("Bar", Vector3.new(barX1 - barX0, 3.6, 3.4), Vector3.new((barX0 + barX1) / 2, 1.8, barZ), P.charcoal)
+	box("BarTop", Vector3.new(barX1 - barX0 + 0.6, 0.4, 4), Vector3.new((barX0 + barX1) / 2, 3.8, barZ), P.white)
+	decal(
+		"BarGlow",
+		Vector3.new(barX1 - barX0, 0.3, 0.3),
+		Vector3.new((barX0 + barX1) / 2, 3.2, barZ - 1.75),
+		P.cyan,
+		Enum.Material.Neon
+	)
+	box("BarShelf", Vector3.new(barX1 - barX0, 0.4, 2), Vector3.new((barX0 + barX1) / 2, 7, z1 - 1.2), P.charcoal)
+	box("BarShelf", Vector3.new(barX1 - barX0, 0.4, 2), Vector3.new((barX0 + barX1) / 2, 10, z1 - 1.2), P.charcoal)
+	local bottleColors = { P.cyan, P.orange, P.red, P.white }
+	for k = 0, 20 do
+		for _, y in { 7.9, 10.9 } do
+			local bottle = box(
+				"Bottle",
+				Vector3.new(1.4, 0.6, 0.6),
+				Vector3.zero,
+				bottleColors[(k + math.floor(y)) % 4 + 1],
+				Enum.Material.Glass
+			)
+			bottle.Shape = Enum.PartType.Cylinder
+			bottle.CFrame = CFrame.new(barX0 + 1.5 + k * ((barX1 - barX0 - 3) / 20), y, z1 - 1.2)
+				* CFrame.Angles(0, 0, math.rad(90))
+		end
+	end
+	local barSign = box("BarSign", Vector3.new(14, 4, 0.4), Vector3.new((barX0 + barX1) / 2, 15, z1 - 0.4), P.charcoal)
+	barSign.CFrame = CFrame.lookAt(barSign.Position, barSign.Position + Vector3.new(0, 0, -1))
+	sign(barSign, Enum.NormalId.Front, "ORBIT BAR", P.cyan)
+	for k = 0, 5 do
+		local sx = barX0 + 4 + k * ((barX1 - barX0 - 8) / 5)
+		local stoolPos = Vector3.new(sx, 0, barZ - 4.5)
+		box("StoolPole", Vector3.new(0.4, 2.6, 0.4), stoolPos + Vector3.new(0, 1.3, 0), P.charcoal)
+		local seat = box("Stool", Vector3.new(0.5, 2, 2), stoolPos + Vector3.new(0, 2.7, 0), P.red)
+		seat.Shape = Enum.PartType.Cylinder
+		seat.CFrame = CFrame.new(stoolPos + Vector3.new(0, 2.7, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	end
+	-- seating areas: three couches around a coffee table on a rug
+	-- couch around its cf (seat faces -Z): a shallow seat so seated crew's knees reach its front edge
+	local function couch(cf: CFrame, color: Color3)
+		local seat = box("Couch", Vector3.new(12, 1.8, 2.6), Vector3.zero, color, Enum.Material.SmoothPlastic)
+		seat.CFrame = cf * CFrame.new(0, 0.9, 0.8)
+		local back = box(
+			"CouchBack",
+			Vector3.new(12, 3.6, 1),
+			Vector3.zero,
+			color:Lerp(P.charcoal, 0.15),
+			Enum.Material.SmoothPlastic
 		)
+		back.CFrame = cf * CFrame.new(0, 2.4, 2.1)
+		for _, sx in { -1, 1 } do
+			local arm = box(
+				"CouchArm",
+				Vector3.new(1.2, 2.6, 3.4),
+				Vector3.zero,
+				color:Lerp(P.charcoal, 0.15),
+				Enum.Material.SmoothPlastic
+			)
+			arm.CFrame = cf * CFrame.new(sx * 6.6, 1.3, 0.9)
+		end
+	end
+	local function seating(center: Vector3, color: Color3)
+		local rug = decal("Rug", Vector3.new(0.1, 30, 30), center, color:Lerp(P.white, 0.6))
+		rug.Shape = Enum.PartType.Cylinder
+		rug.CFrame = CFrame.new(center + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		box("CoffeeTable", Vector3.new(8, 1.6, 5), center + Vector3.new(0, 0.8, 0), P.charcoal)
+		box("CoffeeTableTop", Vector3.new(8.4, 0.2, 5.4), center + Vector3.new(0, 1.7, 0), P.white, Enum.Material.Glass)
+		box("Mug", Vector3.new(0.6, 0.7, 0.6), center + Vector3.new(1.5, 2.15, 0.8), P.orange)
+		box("Mug", Vector3.new(0.6, 0.7, 0.6), center + Vector3.new(-2, 2.15, -1), P.white)
+		-- couches face the table from three sides (the open side faces the plaza)
+		couch(CFrame.new(center + Vector3.new(0, 0, 9)), color) -- back couch (seat faces -Z)
+		couch(CFrame.new(center + Vector3.new(-10, 0, 1)) * CFrame.Angles(0, math.rad(-90), 0), color)
+		couch(CFrame.new(center + Vector3.new(10, 0, 1)) * CFrame.Angles(0, math.rad(90), 0), color)
+	end
+	seating(Vector3.new(lcx - 30, 0, zc - 4), P.indigo:Lerp(P.white, 0.35))
+	seating(Vector3.new(lcx + 26, 0, zc + 10), P.red:Lerp(P.white, 0.25))
+	-- big TV wall on the side wall
+	local tv = box("LoungeTV", Vector3.new(0.6, 18, 32), Vector3.new(lx0 + 0.5, 11, zc - 4), P.charcoal)
+	tv:SetAttribute("Screen", "LoungeTV") -- the client draws the live race on it
+	box("LoungeTVFrame", Vector3.new(0.4, 18.8, 32.8), Vector3.new(lx0 + 0.3, 11, zc - 4), P.cyan, Enum.Material.Neon)
+	-- arcade cabinets near the front of the lounge
+	for k = 0, 2 do
+		local pos = Vector3.new(lx0 + 22 + k * 8, 0, z0 + 10)
+		local cf = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+		local cab = box("Arcade", Vector3.new(4, 7, 3.4), Vector3.zero, P.charcoal)
+		cab.CFrame = cf * CFrame.new(0, 3.5, 0)
+		local screen = box(
+			"ArcadeScreen",
+			Vector3.new(3.2, 2.6, 0.2),
+			Vector3.zero,
+			({ P.cyan, P.red, P.orange })[k + 1],
+			Enum.Material.Neon
+		)
+		screen.CFrame = cf * CFrame.new(0, 5, -1.75) * CFrame.Angles(math.rad(-12), 0, 0)
+		if k == 2 then
+			screen:SetAttribute("StyleReward", true)
+		end
+		local top = box("ArcadeTop", Vector3.new(4.2, 1.2, 3.6), Vector3.zero, P.white)
+		top.CFrame = cf * CFrame.new(0, 7.6, 0)
+		local panel = box("ArcadePanel", Vector3.new(3.6, 0.4, 1.4), Vector3.zero, P.white)
+		panel.CFrame = cf * CFrame.new(0, 3.4, -2.2) * CFrame.Angles(math.rad(15), 0, 0)
+	end
+	-- trophy case and machines along the back wall
+	local case = Vector3.new(lx1 - 18, 0, z1 - 4)
+	box("TrophyCase", Vector3.new(14, 10, 4), case + Vector3.new(0, 5, 0), P.white, Enum.Material.Glass).Transparency =
+		0.6
+	for _, y in { 3, 6, 9 } do
+		box("CaseShelf", Vector3.new(13.6, 0.3, 3.6), case + Vector3.new(0, y - 0.6, 0), P.charcoal)
+		for _, dx in { -4.5, 0, 4.5 } do
+			local cup =
+				box("Cup", Vector3.new(1.2, 1.6, 1.2), case + Vector3.new(dx, y + 0.3, 0), gold, Enum.Material.Metal)
+			cup:SetAttribute("StyleReward", true)
+		end
+	end
+	local vend = Vector3.new(lx1 - 34, 0, z1 - 3.5)
+	box("Vending", Vector3.new(6, 9, 4), vend + Vector3.new(0, 4.5, 0), P.red)
+	box("VendingGlass", Vector3.new(4, 5.5, 0.3), vend + Vector3.new(-0.5, 5.5, -2.1), P.white, Enum.Material.Glass)
+	local coffee = Vector3.new(lx1 - 44, 0, z1 - 3)
+	box("CoffeeMachine", Vector3.new(3, 5, 3), coffee + Vector3.new(0, 4.6, 0), P.charcoal)
+	box("CoffeeCounter", Vector3.new(6, 2.2, 3.6), coffee + Vector3.new(0, 1.1, 0), P.white)
+	-- pool table in the front half
+	local pool = Vector3.new(lcx - 6, 0, z0 + 26)
+	box("PoolTable", Vector3.new(14, 2.6, 8), pool + Vector3.new(0, 1.3, 0), P.charcoal)
+	box(
+		"PoolFelt",
+		Vector3.new(12.4, 0.2, 6.4),
+		pool + Vector3.new(0, 2.7, 0),
+		P.cyan:Lerp(P.indigo, 0.35),
+		Enum.Material.SmoothPlastic
+	)
+	for _, c in { { -3, 0, P.white }, { 2, 1, P.red }, { 2.6, -1.2, P.orange }, { 3.4, 0.3, P.cyan } } do
+		local ball =
+			box("PoolBall", Vector3.one * 0.6, pool + Vector3.new(c[1], 3.1, c[2]), c[3], Enum.Material.SmoothPlastic)
+		ball.Shape = Enum.PartType.Ball
+	end
+	-- snack table with two pilots standing and chatting (client)
+	local snack = Vector3.new(lcx + 30, 0, z0 + 22)
+	local snackTop = box("SnackTable", Vector3.new(0.4, 5, 5), snack + Vector3.new(0, 3.6, 0), P.white)
+	snackTop.Shape = Enum.PartType.Cylinder
+	snackTop.CFrame = CFrame.new(snack + Vector3.new(0, 3.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	box("SnackPole", Vector3.new(0.6, 3.6, 0.6), snack + Vector3.new(0, 1.8, 0), P.charcoal)
+	box("SnackPlate", Vector3.new(1.6, 0.2, 1.6), snack + Vector3.new(0.6, 3.9, 0.4), P.orange)
+	-- bean bags in front of the TV wall
+	for k = 0, 2 do
+		local bag = box(
+			"BeanBag",
+			Vector3.new(4, 2.4, 4),
+			Vector3.new(lx0 + 16, 1.2, zc - 14 + k * 9),
+			({ P.red, P.cyan, P.orange })[k + 1],
+			Enum.Material.SmoothPlastic
+		)
+		bag.Shape = Enum.PartType.Ball
+	end
+	-- plants and pendant lamps
+	for _, pos in { Vector3.new(lx0 + 4, 0, z0 + 4), Vector3.new(lx0 + 4, 0, z1 - 4), Vector3.new(lx1 - 6, 0, z1 - 12) } do
+		box("Pot", Vector3.new(3, 3, 3), pos + Vector3.new(0, 1.5, 0), P.charcoal)
 		local leaves = box(
-			"Plant",
-			Vector3.new(4, 4, 4),
-			p + Vector3.new(0, 4.4, 0),
-			Color3.fromRGB(60, 160, 70),
-			Enum.Material.Grass
+			"Leaves",
+			Vector3.new(5, 6, 5),
+			pos + Vector3.new(0, 6, 0),
+			P.cyan:Lerp(P.indigo, 0.5),
+			Enum.Material.SmoothPlastic
 		)
 		leaves.Shape = Enum.PartType.Ball
+	end
+	for _, pos in
+		{
+			Vector3.new(lcx - 30, 0, zc - 4),
+			Vector3.new(lcx + 26, 0, zc + 10),
+			Vector3.new((barX0 + barX1) / 2, 0, barZ),
+		}
+	do
+		box("PendantCable", Vector3.new(0.15, h0 - 16, 0.15), pos + Vector3.new(0, (h0 + 16) / 2, 0), P.charcoal)
+		local shade = box("Pendant", Vector3.new(4, 1.6, 4), pos + Vector3.new(0, 16, 0), P.white)
+		shade.Shape = Enum.PartType.Ball
+		local bulb =
+			box("PendantBulb", Vector3.new(2.4, 0.4, 2.4), pos + Vector3.new(0, 15.2, 0), P.white, Enum.Material.Neon)
+		local light = Instance.new("PointLight")
+		light.Range, light.Brightness, light.Color = 24, 1.2, Color3.fromRGB(255, 240, 220)
+		light.Parent = bulb
 	end
 
 	------------------------------------------------------------- Ship Shop (x > 0)
@@ -631,18 +654,17 @@ function LobbyService:_buildRooms(folder: Folder)
 	-- orange bay outlines and codes, landing pads under hanging work lamps, fuel domes with steam
 	-- vents behind a catwalk, a gantry crane and cables. The client parks the ships, puts info
 	-- stands at each bay and adds the mechanics, a droid and the clerk (HangarLifeController).
-	local P = Config.Palette
-	local sx0, sx1 = 2, w / 2 -- shop floor (x)
+	local sx0, sx1 = lane, w / 2 -- shop floor (x)
 	local scx = (sx0 + sx1) / 2
 	local aisle = H.shopAisleZ
-	box("ShopDeck", Vector3.new(sx1 - sx0, 0.1, rd), Vector3.new(scx, 0.05, zc), P.white:Lerp(P.charcoal, 0.2))
+	decal("ShopDeck", Vector3.new(sx1 - sx0, 0.1, rd), Vector3.new(scx, 0.05, zc), P.white:Lerp(P.charcoal, 0.2))
 	-- aisle: orange dashed centre line and cyan guide lights
 	for x = sx0 + 4, sx1 - 4, 8 do
-		box("AisleDash", Vector3.new(4, 0.12, 0.5), Vector3.new(x, 0.1, aisle), P.orange, Enum.Material.SmoothPlastic)
+		decal("AisleDash", Vector3.new(4, 0.12, 0.5), Vector3.new(x, 0.1, aisle), P.orange, Enum.Material.SmoothPlastic)
 	end
 	for x = sx0 + 8, sx1 - 8, 16 do
 		for _, dz in { -7, 7 } do
-			local guide = box(
+			local guide = decal(
 				"AisleLight",
 				Vector3.new(0.8, 0.14, 0.8),
 				Vector3.new(x, 0.1, aisle + dz),
@@ -657,14 +679,14 @@ function LobbyService:_buildRooms(folder: Folder)
 	for i, slot in H.showroom do
 		local bw, bd = 28, 30
 		for _, side in { -1, 1 } do
-			box(
+			decal(
 				"BayLine",
 				Vector3.new(0.5, 0.12, bd),
 				slot + Vector3.new(side * bw / 2, 0.1, 0),
 				P.orange,
 				Enum.Material.SmoothPlastic
 			)
-			box(
+			decal(
 				"BayLine",
 				Vector3.new(bw, 0.12, 0.5),
 				slot + Vector3.new(0, 0.1, side * bd / 2),
@@ -673,7 +695,7 @@ function LobbyService:_buildRooms(folder: Folder)
 			)
 		end
 		local codeZ = if slot.Z < aisle then slot.Z + bd / 2 - 3 else slot.Z - bd / 2 + 3
-		local code = box("BayCode", Vector3.new(6, 0.12, 3), Vector3.new(slot.X - bw / 2 + 5, 0.1, codeZ), P.charcoal)
+		local code = decal("BayCode", Vector3.new(6, 0.12, 3), Vector3.new(slot.X - bw / 2 + 5, 0.1, codeZ), P.charcoal)
 		local codeGui = Instance.new("SurfaceGui")
 		codeGui.Face = Enum.NormalId.Top
 		codeGui.CanvasSize = Vector2.new(120, 60)
@@ -695,7 +717,7 @@ function LobbyService:_buildRooms(folder: Folder)
 		rim.Shape = Enum.PartType.Cylinder
 		rim.CFrame = CFrame.new(slot + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		-- hanging lamp: cable, shade, glowing disc and a spotlight down on the ship
-		local lampY = rh - 9
+		local lampY = 24
 		box("LampCable", Vector3.new(0.15, rh - lampY, 0.15), slot + Vector3.new(0, (rh + lampY) / 2, 0), P.charcoal)
 		local shade = box(
 			"LampShade",
@@ -799,25 +821,31 @@ function LobbyService:_buildRooms(folder: Folder)
 		Enum.Material.Metal
 	)
 	-- cables hanging from the ceiling here and there
-	for _, c in { { 30, 170, 8 }, { 70, 190, 5 }, { 128, 175, 7 }, { 100, 214, 6 } } do
+	for _, c in { { 40, 120, 18 }, { 78, 156, 14 }, { 142, 160, 20 }, { 110, 200, 16 } } do
 		box("Cable", Vector3.new(0.15, c[3], 0.15), Vector3.new(c[1], rh - c[3] / 2, c[2]), P.charcoal)
 	end
 	-- the shop counter with its terminals (the clerk stands behind it)
 	local counter = H.shopCounter
-	box("Counter", Vector3.new(16, 3.6, 4), counter + Vector3.new(0, 1.8, 0), P.charcoal)
-	box(
-		"CounterTop",
-		Vector3.new(16.4, 0.4, 4.4),
-		counter + Vector3.new(0, 3.8, 0),
-		P.orange,
-		Enum.Material.SmoothPlastic
+	local ccf = CFrame.lookAt(counter, counter + H.shopCounterFacing) -- front faces the lane
+	box("Counter", Vector3.new(16, 3.6, 4), Vector3.zero, P.charcoal).CFrame = ccf * CFrame.new(0, 1.8, 0)
+	box("CounterTop", Vector3.new(16.4, 0.4, 4.4), Vector3.zero, P.orange, Enum.Material.SmoothPlastic).CFrame = ccf
+		* CFrame.new(0, 3.8, 0)
+	local edge = box("CounterEdge", Vector3.new(16.5, 0.2, 0.3), Vector3.zero, gold, Enum.Material.Neon)
+	edge.CFrame = ccf * CFrame.new(0, 3.5, -2.2)
+	edge:SetAttribute("StyleReward", true) -- a thin orange glow (a whole neon top is a glare)
+	for _, sx in { -5, 5 } do
+		local at = ccf * CFrame.new(sx, 0, -5)
+		terminal("SHIP SHOP", "Hangar", at.Position, (at * CFrame.new(0, 0, -30)).Position, gold)
+	end
+
+	planterRow(Vector3.new(sx0, 0, z0 + 3), Vector3.new(sx0, 0, z1 - 3), { 24, 46, 70 })
+	zoneSign("SHIP SHOP", CFrame.lookAt(Vector3.new(sx0 + 1, 20, zc + 10), Vector3.new(0, 20, zc + 10)), 30, P.orange)
+	zoneSign(
+		"SHIP SHOP",
+		CFrame.lookAt(Vector3.new((sx0 + sx1) / 2, 22, z0 + 1), Vector3.new((sx0 + sx1) / 2, 22, 0)),
+		30,
+		P.orange
 	)
-	box("CounterEdge", Vector3.new(16.5, 0.2, 0.3), counter + Vector3.new(0, 3.5, -2.2), gold, Enum.Material.Neon):SetAttribute(
-		"StyleReward",
-		true
-	) -- a thin orange glow (a whole neon top is a glare)
-	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(-5, 0, -5), counter + Vector3.new(-5, 0, -30), gold)
-	terminal("SHIP SHOP", "Hangar", counter + Vector3.new(5, 0, -5), counter + Vector3.new(5, 0, -30), gold)
 
 	-- THE PLAZA (concourse between the deck glass and the back wall): wide lanes, two hologram
 	-- centrepieces, kiosks along the side walls, lamp posts, planters and benches, staff walking
@@ -825,9 +853,10 @@ function LobbyService:_buildRooms(folder: Folder)
 	local hw = w / 2
 	local pz0, pz1 = H.glassZ + 2, d / 2 - 2 -- plaza depth
 	local pzc = (pz0 + pz1) / 2
+	local fzc = (pz0 + H.zoneZ) / 2 -- middle of the race zone (gate, pads, centrepieces, kiosks)
 	local CYAN, RED, ORANGE = Config.Palette.cyan, Config.Palette.red, Config.Palette.orange
 	-- floor: indigo panels with cyan lane lines (main lane spawn -> gate, cross lane pad to pad)
-	box(
+	decal(
 		"PlazaFloor",
 		Vector3.new(w - 4, 0.1, pz1 - pz0),
 		Vector3.new(0, 0.05, pzc),
@@ -835,11 +864,11 @@ function LobbyService:_buildRooms(folder: Folder)
 		Enum.Material.SmoothPlastic
 	)
 	for _, x in { -12, 12 } do
-		box("LaneLine", Vector3.new(0.6, 0.12, pz1 - pz0 - 6), Vector3.new(x, 0.08, pzc), CYAN, Enum.Material.Neon)
+		decal("LaneLine", Vector3.new(0.6, 0.12, pz1 - pz0 - 6), Vector3.new(x, 0.08, pzc), CYAN, Enum.Material.Neon)
 	end
 	for _, z in { H.pads[1].Z - 14, H.pads[1].Z + 14 } do
 		for _, sx in { -1, 1 } do
-			box(
+			decal(
 				"LaneLine",
 				Vector3.new(hw - 24, 0.12, 0.6),
 				Vector3.new(sx * (12 + (hw - 24) / 2), 0.08, z),
@@ -859,7 +888,7 @@ function LobbyService:_buildRooms(folder: Folder)
 		ring.CFrame = CFrame.new(pos + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		return ring
 	end
-	local planetPos = Vector3.new(-52, 0, pzc + 14)
+	local planetPos = Vector3.new(-54, 0, fzc + 6)
 	pedestal(planetPos, CYAN)
 	local planet =
 		box("HoloPlanet", Vector3.one * 13, planetPos + Vector3.new(0, 16, 0), CYAN, Enum.Material.ForceField)
@@ -901,7 +930,7 @@ function LobbyService:_buildRooms(folder: Folder)
 			radius = (26 + k * 6) / 2,
 		})
 	end
-	local crystalPos = Vector3.new(52, 0, pzc + 14)
+	local crystalPos = Vector3.new(54, 0, fzc + 6)
 	pedestal(crystalPos, ORANGE):SetAttribute("StyleReward", true)
 	local crystal = box(
 		"HoloCrystal",
@@ -952,10 +981,10 @@ function LobbyService:_buildRooms(folder: Folder)
 		terminal(title, opens, (back * CFrame.new(0, 0, -1)).Position, facing, color)
 	end
 	local leftX, rightX = -hw + 8, hw - 8
-	kiosk("TROPHIES", "Trophies", Vector3.new(leftX, 0, pzc - 22), Vector3.new(0, 0, pzc - 22), ORANGE)
-	kiosk("UPGRADES", "Upgrades", Vector3.new(leftX, 0, pzc + 22), Vector3.new(0, 0, pzc + 22), CYAN)
-	kiosk("HANGAR", "Hangar", Vector3.new(rightX, 0, pzc - 22), Vector3.new(0, 0, pzc - 22), RED)
-	kiosk("CUSTOMIZE", "Customize", Vector3.new(rightX, 0, pzc + 22), Vector3.new(0, 0, pzc + 22), CYAN)
+	kiosk("TROPHIES", "Trophies", Vector3.new(leftX, 0, fzc - 22), Vector3.new(0, 0, fzc - 22), ORANGE)
+	kiosk("UPGRADES", "Upgrades", Vector3.new(leftX, 0, fzc + 22), Vector3.new(0, 0, fzc + 22), CYAN)
+	kiosk("HANGAR", "Hangar", Vector3.new(rightX, 0, fzc - 22), Vector3.new(0, 0, fzc - 22), RED)
+	kiosk("CUSTOMIZE", "Customize", Vector3.new(rightX, 0, fzc + 22), Vector3.new(0, 0, fzc + 22), CYAN)
 	-- lamp posts along the main lane, planters and benches around the centrepieces
 	for z = pz0 + 10, pz1 - 6, 22 do
 		for _, sx in { -1, 1 } do

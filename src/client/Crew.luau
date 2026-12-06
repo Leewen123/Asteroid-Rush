@@ -47,8 +47,12 @@ function Crew.spawn(parent: Instance, opts)
 	local suit = opts.suit or P.charcoal
 	local bot = {
 		model = model,
-		legL = piece(model, Vector3.new(0.9, 2.4, 0.9), suit),
-		legR = piece(model, Vector3.new(0.9, 2.4, 0.9), suit),
+		thighL = piece(model, Vector3.new(0.9, 1.35, 0.9), suit),
+		thighR = piece(model, Vector3.new(0.9, 1.35, 0.9), suit),
+		shinL = piece(model, Vector3.new(0.85, 1.35, 0.85), suit),
+		shinR = piece(model, Vector3.new(0.85, 1.35, 0.85), suit),
+		bootL = piece(model, Vector3.new(0.9, 0.35, 1.2), P.charcoal),
+		bootR = piece(model, Vector3.new(0.9, 0.35, 1.2), P.charcoal),
 		armL = piece(model, Vector3.new(0.75, 2.2, 0.75), suit),
 		armR = piece(model, Vector3.new(0.75, 2.2, 0.75), suit),
 		handL = piece(model, Vector3.new(0.6, 0.6, 0.6), SKIN[1]),
@@ -64,6 +68,8 @@ function Crew.spawn(parent: Instance, opts)
 		tablet = if opts.tablet then piece(model, Vector3.new(1, 1.3, 0.15), P.white) else nil,
 		pos = opts.pos or Vector3.zero,
 		heading = opts.heading or 0,
+		homeHeading = opts.heading or 0, -- where it looks when nobody's around (watchers)
+		watch = opts.watch, -- radius: turns to look at the nearest player (or crew) within it
 		walking = false,
 		speed = opts.speed or 6,
 		phase = rng:NextNumber(0, 6),
@@ -111,32 +117,47 @@ function Crew.remove(bot)
 	bot.model:Destroy()
 end
 
--- Lay out the limbs for this frame
+-- Lay out the limbs for this frame. Legs have knees (thigh + shin + boot). Pose offsets:
+-- standing hip 2.7 above bot.pos; sitting: bot.pos is the seat surface under the hips.
+local LEG = 1.35
+local function leg(hip: CFrame, thigh: number, knee: number, partsThigh: BasePart, partsShin: BasePart, boot: BasePart)
+	local t = hip * CFrame.Angles(thigh, 0, 0)
+	partsThigh.CFrame = t * CFrame.new(0, -LEG / 2, 0)
+	local k = t * CFrame.new(0, -LEG, 0) * CFrame.Angles(knee, 0, 0)
+	partsShin.CFrame = k * CFrame.new(0, -LEG / 2, 0)
+	boot.CFrame = k * CFrame.new(0, -LEG - 0.1, -0.15) * CFrame.Angles(-(thigh + knee), 0, 0)
+end
+
 local function place(bot, t: number)
-	local walking = bot.walking and os.clock() >= bot.talkUntil
 	local talking = os.clock() < bot.talkUntil
+	local walking = bot.walking and not talking
 	local w = t * bot.speed * 1.4 + bot.phase
-	local swing = if walking then math.sin(w) * 0.6 else 0
-	local bob = if walking then math.abs(math.sin(w)) * 0.15 else 0
+	local swing = if walking then math.sin(w) * 0.55 else 0
+	local bob = if walking then math.abs(math.sin(w)) * 0.12 else 0
 	local root = CFrame.new(bot.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, bot.heading, 0)
-	local hip, chest = 2.4, 3.6
-	local legL = CFrame.Angles(swing, 0, 0)
-	local legR = CFrame.Angles(-swing, 0, 0)
+	local hipY = 2.7
+	-- thigh / knee angles per leg (knee bends backward: negative)
+	local tL, kL = swing, if walking then -math.max(0, math.sin(w + math.pi / 2)) * 0.7 else 0
+	local tR, kR = -swing, if walking then -math.max(0, math.sin(w - math.pi / 2)) * 0.7 else 0
 	local armL = CFrame.Angles(-swing * 0.8, 0, 0)
 	local armR = CFrame.Angles(swing * 0.8, 0, 0)
 	if bot.pose == "weld" then
-		-- kneeling, torch arm reaching forward and moving a little
-		root *= CFrame.new(0, -1.1, 0)
-		legL = CFrame.Angles(math.rad(80), 0, 0)
-		legR = CFrame.Angles(math.rad(-10), 0, 0)
+		-- kneeling on the right knee, torch arm reaching forward and moving a little
+		hipY = 1.55
+		tL, kL = math.rad(90), math.rad(-90)
+		tR, kR = 0, math.rad(-90)
 		armR = CFrame.Angles(math.rad(-75 + math.sin(t * 3) * 8), 0, 0)
 		armL = CFrame.Angles(math.rad(-30), 0, 0)
 	elseif bot.pose == "sit" then
-		root *= CFrame.new(0, -0.9, 0)
-		legL = CFrame.Angles(math.rad(85), 0, 0)
-		legR = CFrame.Angles(math.rad(85), 0, 0)
-		armL = CFrame.Angles(math.rad(-20), 0, 0)
-		armR = CFrame.Angles(math.rad(-20), 0, 0)
+		hipY = 0.45
+		tL, kL = math.rad(88), math.rad(-88)
+		tR, kR = math.rad(88), math.rad(-88)
+		armL = CFrame.Angles(math.rad(-25), 0, math.rad(8))
+		armR = CFrame.Angles(math.rad(-25), 0, math.rad(-8))
+	elseif bot.pose == "play" then
+		-- hands on the arcade controls, a little jiggle
+		armL = CFrame.Angles(math.rad(-60 + math.sin(t * 9) * 4), 0, 0)
+		armR = CFrame.Angles(math.rad(-60 + math.sin(t * 11 + 1) * 5), 0, 0)
 	elseif bot.pose == "inspect" or bot.tablet then
 		-- tablet held up in front
 		armL = if walking then armL else CFrame.Angles(math.rad(-55), 0, 0)
@@ -146,8 +167,9 @@ local function place(bot, t: number)
 		-- hand gestures while talking
 		armR = CFrame.Angles(math.rad(-50 + math.sin(t * 6 + bot.phase) * 25), 0, math.rad(-10))
 	end
-	bot.legL.CFrame = root * CFrame.new(-0.5, hip, 0) * legL * CFrame.new(0, -1.2, 0)
-	bot.legR.CFrame = root * CFrame.new(0.5, hip, 0) * legR * CFrame.new(0, -1.2, 0)
+	local chest = hipY + 1.3
+	leg(root * CFrame.new(-0.5, hipY, 0), tL, kL, bot.thighL, bot.shinL, bot.bootL)
+	leg(root * CFrame.new(0.5, hipY, 0), tR, kR, bot.thighR, bot.shinR, bot.bootR)
 	bot.body.CFrame = root * CFrame.new(0, chest, 0)
 	bot.vest.CFrame = root * CFrame.new(0, chest + 0.3, 0)
 	local shoulderL = root * CFrame.new(-1.4, chest + 1, 0) * armL
@@ -168,6 +190,43 @@ local function place(bot, t: number)
 	if bot.tablet then
 		bot.tablet.CFrame = shoulderR * CFrame.new(-0.5, -2.2, -0.4) * CFrame.Angles(math.rad(60), 0, 0)
 	end
+end
+
+-- Watchers (the clerk, the bartender...) turn to look at the nearest player within their radius,
+-- else at a crew member close by, else back to their usual heading. Smooth turns.
+local function watch(bot, dt: number)
+	if not bot.watch or bot.walking then
+		return
+	end
+	local target: Vector3? = nil
+	local best = bot.watch
+	for _, plr in Players:GetPlayers() do
+		local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if r then
+			local d = ((r.Position - bot.pos) * Vector3.new(1, 0, 1)).Magnitude
+			if d < best then
+				target, best = r.Position, d
+			end
+		end
+	end
+	if not target then
+		local closest = 14
+		for _, other in bots do
+			if other ~= bot then
+				local d = (other.pos - bot.pos).Magnitude
+				if d < closest then
+					target, closest = other.pos, d
+				end
+			end
+		end
+	end
+	local want = bot.homeHeading
+	if target then
+		local d = target - bot.pos
+		want = math.atan2(-d.X, -d.Z)
+	end
+	local diff = (want - bot.heading + math.pi) % (math.pi * 2) - math.pi
+	bot.heading += diff * math.min(1, dt * 5)
 end
 
 -- Speech bubble over the head: white rounded box, charcoal text, typed out with blips
@@ -348,6 +407,11 @@ function Crew.start()
 	RunService.Heartbeat:Connect(function(dt)
 		t += dt
 		acc += dt
+		for _, b in bots do
+			if not (b.face and os.clock() < b.talkUntil) then
+				watch(b, dt)
+			end
+		end
 		if acc > 0.4 then
 			acc = 0
 			social()

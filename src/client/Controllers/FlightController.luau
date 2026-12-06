@@ -1007,7 +1007,7 @@ function FlightController:Run(
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local fov = 70 -- eased toward the speed-based target
-	local lastWallFx = 0 -- tube wall bump feedback
+	local wasAtWall = false -- tube wall touch feedback
 	-- Permanent upgrades
 	local function up(id: string): number
 		return player:GetAttribute("Up_" .. id) or 0
@@ -2706,30 +2706,33 @@ function FlightController:Run(
 		vx += (tvx - vx) * math.clamp(dt * 10, 0, 1)
 		vy += (tvy - vy) * math.clamp(dt * 10, 0, 1)
 		-- no walls: the field is endless in every direction
-		x += vx * dt
-		y += vy * dt
 		-- races: the track is a tube around the circuit's line; its walls stop the ship softly
-		-- (a gentle bounce, never sticky: steering into the wall just bumps along it)
+		-- (a cushion, not a bounce: outward speed fades to zero over the last studs before the wall,
+		-- so steering into it just slows you to a stop: no flip of the bank, no jitter)
 		if circuit then
-			local hit = false
-			if math.abs(x) > R.tubeX then
-				local sgn = math.sign(x)
-				x, hit = sgn * R.tubeX, true
-				if vx * sgn > 0 then
-					vx = -sgn * 12
+			local function cushion(pos: number, vel: number, limit: number): (number, number, boolean)
+				local soft = limit - R.tubeCushion
+				local sgn = if pos >= 0 then 1 else -1
+				if math.abs(pos) > soft and vel * sgn > 0 then
+					vel *= 1 - math.clamp((math.abs(pos) - soft) / R.tubeCushion, 0, 1)
 				end
-			end
-			if math.abs(y) > R.tubeY then
-				local sgn = math.sign(y)
-				y, hit = sgn * R.tubeY, true
-				if vy * sgn > 0 then
-					vy = -sgn * 12
+				pos += vel * dt
+				if math.abs(pos) >= limit then
+					return math.sign(pos) * limit, if vel * math.sign(pos) > 0 then 0 else vel, true
 				end
+				return pos, vel, false
 			end
-			if hit and os.clock() - lastWallFx > 0.6 then
-				lastWallFx = os.clock()
-				Juice.pulse(Config.Palette.cyan, 0.25, 0.35)
+			local hitX, hitY
+			x, vx, hitX = cushion(x, vx, R.tubeX)
+			y, vy, hitY = cushion(y, vy, R.tubeY)
+			local atWall = hitX or hitY
+			if atWall and not wasAtWall then
+				Juice.pulse(Config.Palette.cyan, 0.18, 0.4) -- a light touch when you reach the wall
 			end
+			wasAtWall = atWall
+		else
+			x += vx * dt
+			y += vy * dt
 		end
 
 		-- Spawn ahead / clean up behind

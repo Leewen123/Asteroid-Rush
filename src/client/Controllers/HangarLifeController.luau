@@ -19,6 +19,9 @@ local H = Config.Hangar
 
 local HangarLifeController = {}
 
+local liveStandings = {} -- the simulated race's order (shared with the lounge TV)
+local liveCircuit = ""
+
 local NEWS = {
 	{ "NEBULA GAUNTLET REOPENS", "The asteroid storm is over: pilots are back on the 7 km run" },
 	{ "VIPER IS THIS WEEK'S BEST SELLER", "Ship Shop can't keep it on the showroom floor" },
@@ -80,116 +83,217 @@ local function simulatedRace(folder: Folder)
 		Enum.NormalId.Front,
 		Vector2.new(920, 400)
 	)
-	-- 2D broadcast (3D viewports don't render on world screens): a side-scrolling view of the
-	-- race, stars and asteroids streaming past, each racer's ship icon with its name
+	-- 2D "onboard camera" broadcast (3D viewports don't render on world screens): the same view
+	-- as real gameplay. Chase cam behind one racer flying down the indigo asteroid tube: rocks
+	-- rushing at the camera, cyan tube corner brackets that bend through turns, checkpoint arches,
+	-- rivals ahead with name tags, speed streaks, and a broadcast HUD (LIVE, lap, positions).
+	local P = Config.Palette
 	local W, Hh = 920, 400
 	local view = Instance.new("Frame")
 	view.Size = UDim2.fromScale(1, 1)
-	view.BackgroundColor3 = Color3.fromRGB(4, 4, 14)
+	view.BackgroundColor3 = Color3.new(1, 1, 1)
 	view.ClipsDescendants = true
 	view.Parent = gui
+	local sky = Instance.new("UIGradient")
+	sky.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 22, 70)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(52, 50, 140)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 58)),
+	})
+	sky.Rotation = 90
+	sky.Parent = view
 	local rng = Random.new()
-	local function dot(size: number, color: Color3, transparency: number?): Frame
+	local function box2(size: Vector2, color: Color3, z: number, round: boolean?): Frame
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.Size = UDim2.fromOffset(size, size)
+		f.Size = UDim2.fromOffset(size.X, size.Y)
 		f.BackgroundColor3 = color
-		f.BackgroundTransparency = transparency or 0
 		f.BorderSizePixel = 0
+		f.ZIndex = z
 		f.Parent = view
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0.5, 0)
-		c.Parent = f
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = f
+		end
 		return f
 	end
-	local stars = {}
-	for _ = 1, 60 do
-		table.insert(stars, {
-			f = dot(rng:NextNumber(2, 4), Color3.new(1, 1, 1), 0.3),
-			x = rng:NextNumber(0, W),
-			y = rng:NextNumber(60, Hh),
-			v = rng:NextNumber(40, 120),
-		})
+	for _ = 1, 50 do
+		local st = box2(Vector2.new(2, 2), P.white, 1, true)
+		st.Position = UDim2.fromOffset(rng:NextNumber(0, W), rng:NextNumber(0, Hh))
+		st.BackgroundTransparency = rng:NextNumber(0.1, 0.6)
 	end
+	-- projection: tube space (x right, y up, z ahead) -> screen; the vanishing point and the far
+	-- end of the tube sway with the track's turns
+	local FAR, FOCAL = 600, 330
+	local cx, cy = W / 2, Hh * 0.46
+	local curve = 0 -- current turn (-1..1)
+	local function project(x: number, y: number, z: number): (number, number, number)
+		local k = FOCAL / math.max(z, 1)
+		local bend = curve * (z / FAR) ^ 2 * W * 0.55
+		return cx + x * k + bend, cy - y * k, k
+	end
+	-- rocks
+	local ROCK_COLORS = { Color3.fromRGB(112, 112, 168), Color3.fromRGB(128, 116, 186), Color3.fromRGB(88, 88, 112) }
 	local rocks = {}
-	for _ = 1, 14 do
-		local size = rng:NextNumber(24, 64)
-		table.insert(rocks, {
-			f = dot(size, Color3.fromRGB(110, 100, 92)),
-			x = rng:NextNumber(0, W),
-			y = rng:NextNumber(80, Hh - 20),
-			v = rng:NextNumber(220, 320),
-		})
+	for _ = 1, 26 do
+		local f = box2(Vector2.new(10, 10), ROCK_COLORS[rng:NextInteger(1, 3)], 3)
+		local shade = Instance.new("UIGradient")
+		shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 222))
+		shade.Rotation = 45
+		shade.Parent = f
+		table.insert(rocks, { f = f, x = 0, y = 0, z = rng:NextNumber(20, FAR), r = 6, spin = rng:NextNumber(-90, 90) })
 	end
-	local banner = text(gui, {
-		Size = UDim2.new(1, -20, 0, 50),
-		Position = UDim2.fromOffset(10, 8),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(255, 220, 100),
-		TextStrokeTransparency = 0.3,
-		ZIndex = 3,
-	})
-	local live = text(gui, {
-		Size = UDim2.fromOffset(120, 36),
-		Position = UDim2.new(1, -130, 0, 12),
-		Text = "● LIVE",
-		Font = Enum.Font.LuckiestGuy,
-		TextColor3 = Color3.fromRGB(255, 70, 70),
-		ZIndex = 3,
-	})
-	-- racers: a ship icon (body + wings + engine glow) and a name tag
+	local function resetRock(rock)
+		rock.x, rock.y = rng:NextNumber(-90, 90), rng:NextNumber(-55, 55)
+		rock.r = rng:NextNumber(3, 9)
+		rock.z = FAR
+	end
+	for _, rock in rocks do
+		resetRock(rock)
+		rock.z = rng:NextNumber(20, FAR)
+	end
+	-- tube corner brackets every 60 units; every 5th is a full checkpoint arch
+	local TX, TY = 80, 50
+	local brackets = {}
+	for k = 0, 9 do
+		local pieces = {}
+		for _ = 1, 8 do
+			table.insert(pieces, box2(Vector2.new(4, 4), P.cyan, 2))
+		end
+		table.insert(brackets, { pieces = pieces, z = k * 60 + 20, n = k })
+	end
+	-- speed streaks
+	local streaks = {}
+	for _ = 1, 16 do
+		local f = box2(Vector2.new(60, 2), P.white, 4)
+		table.insert(streaks, { f = f, a = rng:NextNumber(0, math.pi * 2), r = rng:NextNumber(0.2, 1) })
+	end
+	-- racers (simulated) and their sprites seen from behind
 	local names = table.clone(Config.Race.botNames)
 	local racers = {}
+	local function shipSprite(color: Color3, glow: Color3, z: number): Frame
+		local root = Instance.new("Frame")
+		root.AnchorPoint = Vector2.new(0.5, 0.5)
+		root.Size = UDim2.fromOffset(120, 50)
+		root.BackgroundTransparency = 1
+		root.ZIndex = z
+		root.Parent = view
+		local scale = Instance.new("UIScale")
+		scale.Parent = root
+		local function bit(sz: Vector2, pos: Vector2, c: Color3, round: boolean?)
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.Size = UDim2.fromOffset(sz.X, sz.Y)
+			f.Position = UDim2.fromOffset(pos.X, pos.Y)
+			f.BackgroundColor3 = c
+			f.BorderSizePixel = 0
+			f.ZIndex = z
+			f.Parent = root
+			if round then
+				local cr = Instance.new("UICorner")
+				cr.CornerRadius = UDim.new(0.5, 0)
+				cr.Parent = f
+			end
+			return f
+		end
+		bit(Vector2.new(116, 6), Vector2.new(60, 30), color) -- wings
+		bit(Vector2.new(30, 20), Vector2.new(60, 26), color) -- hull
+		bit(Vector2.new(6, 18), Vector2.new(60, 12), P.charcoal) -- fin
+		bit(Vector2.new(14, 6), Vector2.new(60, 20), P.cyan) -- canopy
+		bit(Vector2.new(12, 12), Vector2.new(52, 34), glow, true) -- engines
+		bit(Vector2.new(12, 12), Vector2.new(68, 34), glow, true)
+		return root
+	end
 	for i = 1, 6 do
 		local def = Config.Ships[rng:NextInteger(1, #Config.Ships)]
 		local paint = Config.Paints[rng:NextInteger(2, #Config.Paints)]
-		local icon = Instance.new("Frame")
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Size = UDim2.fromOffset(64, 30)
-		icon.BackgroundTransparency = 1
-		icon.ZIndex = 2
-		icon.Parent = view
-		local hull = Instance.new("Frame")
-		hull.Size = UDim2.fromOffset(48, 12)
-		hull.Position = UDim2.fromOffset(10, 9)
-		hull.BackgroundColor3 = paint.color or def.color
-		hull.BorderSizePixel = 0
-		hull.ZIndex = 2
-		hull.Parent = icon
-		local wing = hull:Clone()
-		wing.Size = UDim2.fromOffset(16, 30)
-		wing.Position = UDim2.fromOffset(22, 0)
-		wing.Parent = icon
-		local glow = hull:Clone()
-		glow.Size = UDim2.fromOffset(10, 8)
-		glow.Position = UDim2.fromOffset(2, 11)
-		glow.BackgroundColor3 = paint.glow or def.glow
-		glow.Parent = icon
-		local tag = text(icon, {
-			Size = UDim2.fromOffset(160, 22),
-			Position = UDim2.fromOffset(-48, -24),
-			TextColor3 = Color3.new(1, 1, 1),
-			TextStrokeTransparency = 0.2,
-			ZIndex = 2,
-		})
+		local color, glow = paint.color or def.color, P.cyan
 		local name = table.remove(names, rng:NextInteger(1, #names)) :: string
+		local sprite = shipSprite(color, glow, 5)
+		local tag = text(view, {
+			Size = UDim2.fromOffset(160, 22),
+			TextColor3 = P.white,
+			TextStrokeTransparency = 0.2,
+			ZIndex = 6,
+		})
+		tag.AnchorPoint = Vector2.new(0.5, 1)
 		tag.Text = name
 		racers[i] = {
 			name = name,
-			icon = icon,
+			color = color,
+			sprite = sprite,
 			tag = tag,
-			glow = glow,
 			z = i * -6,
 			speed = rng:NextNumber(48, 58),
+			x = rng:NextNumber(-40, 40),
+			y = rng:NextNumber(-20, 20),
 			phase = rng:NextNumber(0, 6.28),
-			lane = 90 + (i - 1) * 50,
 			downUntil = 0,
 		}
 	end
+	-- the featured racer's own ship, big at the bottom of the screen (chase cam)
+	local hero = shipSprite(P.white, P.cyan, 8)
+	hero.Position = UDim2.fromOffset(cx, Hh * 0.8)
+	hero:FindFirstChildOfClass("UIScale").Scale = 2.2
+	-- HUD
+	local live = text(gui, {
+		Size = UDim2.fromOffset(110, 30),
+		Position = UDim2.fromOffset(14, 10),
+		Text = "● LIVE",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = P.red,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 9,
+	})
+	local banner = text(gui, {
+		Size = UDim2.new(1, -360, 0, 30),
+		Position = UDim2.fromOffset(150, 10),
+		Font = Enum.Font.GothamBlack,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = P.white,
+		ZIndex = 9,
+	})
+	local lapLabel = text(gui, {
+		Size = UDim2.fromOffset(240, 40),
+		Position = UDim2.new(0.5, -120, 0, 44),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = P.white,
+		TextStrokeTransparency = 0.3,
+		ZIndex = 9,
+	})
+	local onboard = text(gui, {
+		Size = UDim2.new(1, -28, 0, 28),
+		Position = UDim2.new(0, 14, 1, -38),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = P.white,
+		TextStrokeTransparency = 0.3,
+		ZIndex = 9,
+	})
+	local top3 = {}
+	for i = 1, 3 do
+		top3[i] = text(gui, {
+			Size = UDim2.fromOffset(200, 26),
+			Position = UDim2.new(1, -214, 0, 44 + (i - 1) * 28),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = if i == 1 then P.orange else P.white,
+			TextStrokeTransparency = 0.3,
+			ZIndex = 9,
+		})
+	end
+	local flash = box2(Vector2.new(W, Hh), P.white, 10)
+	flash.Position = UDim2.fromOffset(W / 2, Hh / 2)
+	flash.BackgroundTransparency = 1
 	local circuit = Config.Circuits[rng:NextInteger(1, #Config.Circuits)]
+	local laps = circuit.laps or 1
+	local featured = racers[1]
+	local nextSwitch = os.clock() + 10
 	local last = os.clock()
 	local standings = {}
 	local crashText, crashUntil = "", 0
+	local travelled = 0
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		local dt = math.min(now - last, 0.1)
@@ -197,27 +301,18 @@ local function simulatedRace(folder: Folder)
 			return -- 30 fps is plenty for a screen
 		end
 		last = now
-		for _, st in stars do
-			st.x -= st.v * dt
-			if st.x < 0 then
-				st.x, st.y = W, rng:NextNumber(60, Hh)
-			end
-			st.f.Position = UDim2.fromOffset(st.x, st.y)
-		end
-		for _, rock in rocks do
-			rock.x -= rock.v * dt
-			if rock.x < -40 then
-				rock.x, rock.y = W + 40, rng:NextNumber(80, Hh - 20)
-			end
-			rock.f.Position = UDim2.fromOffset(rock.x, rock.y)
-		end
+		-- simulate the race
 		table.clear(standings)
 		for _, r in racers do
 			if now >= r.downUntil then
 				r.z += r.speed * dt
-				if rng:NextNumber() < dt * 0.04 then
+				if rng:NextNumber() < dt * 0.03 then
 					r.downUntil = now + 3
 					crashText, crashUntil = `{r.name} CRASHED!`, now + 3
+					if r == featured then
+						flash.BackgroundColor3 = P.red
+						flash.BackgroundTransparency = 0.4
+					end
 				end
 			end
 			table.insert(standings, r)
@@ -225,32 +320,109 @@ local function simulatedRace(folder: Folder)
 		table.sort(standings, function(a, b)
 			return a.z > b.z
 		end)
-		local lead = standings[1].z
-		for i, r in standings do
-			local down = now < r.downUntil
-			-- the leader flies near the right of the screen, the others trail behind
-			local x = W * 0.78 - (lead - r.z) * 6
-			local y = r.lane + math.sin(now * 1.4 + r.phase) * 14
-			r.icon.Position = UDim2.fromOffset(math.max(x, 40), y)
-			r.icon.Rotation = if down then (now * 400) % 360 else math.sin(now * 1.4 + r.phase) * 8
-			r.tag.Text = `{i}. {r.name}{if down then "  CRASH" else ""}`
-			r.tag.TextColor3 = if down
-				then Color3.fromRGB(255, 90, 80)
-				elseif i == 1 then Color3.fromRGB(255, 215, 80)
-				else Color3.new(1, 1, 1)
-			r.glow.BackgroundTransparency = if down then 1 elseif math.floor(now * 10) % 2 == 0 then 0 else 0.4
+		liveStandings, liveCircuit = standings, circuit.name
+		if now > nextSwitch or now < featured.downUntil then
+			-- cut to another pilot (never one that's down)
+			for _ = 1, 6 do
+				local pick = standings[rng:NextInteger(1, math.min(4, #standings))]
+				if now >= pick.downUntil then
+					featured = pick
+					break
+				end
+			end
+			nextSwitch = now + rng:NextNumber(8, 12)
+		end
+		flash.BackgroundTransparency = math.min(1, flash.BackgroundTransparency + dt * 2)
+		-- the world rushes past the featured ship
+		local speed = 260
+		travelled += speed * dt
+		curve = math.sin(travelled / 900) * 0.8
+		for _, rock in rocks do
+			rock.z -= speed * dt
+			if rock.z < 8 then
+				resetRock(rock)
+			end
+			local sx, sy, k = project(rock.x, rock.y, rock.z)
+			local size = rock.r * 2 * k
+			rock.f.Position = UDim2.fromOffset(sx, sy)
+			rock.f.Size = UDim2.fromOffset(size, size * 0.85)
+			rock.f.Rotation = rock.spin + rock.z * 0.2
+			rock.f.ZIndex = if rock.z < 60 then 7 else 3
+			rock.f.BackgroundTransparency = math.clamp((rock.z - FAR * 0.7) / (FAR * 0.3), 0, 1)
+		end
+		for _, br in brackets do
+			br.z -= speed * dt
+			if br.z < 10 then
+				br.z += 600
+				br.n += 10
+			end
+			local arch = br.n % 5 == 0
+			local fade = math.clamp((br.z - FAR * 0.75) / (FAR * 0.25), 0, 1)
+			local corners = { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
+			for ci, c in corners do
+				local sx, sy, k = project(c[1] * TX, c[2] * TY, br.z)
+				local long = (if arch then TX else 14) * k
+				local tall = (if arch then TY else 14) * k
+				local thick = math.max(2, (if arch then 2.2 else 1.2) * k)
+				local hBar, vBar = br.pieces[ci * 2 - 1], br.pieces[ci * 2]
+				hBar.Size = UDim2.fromOffset(long, thick)
+				hBar.Position = UDim2.fromOffset(sx - c[1] * long / 2, sy)
+				vBar.Size = UDim2.fromOffset(thick, tall)
+				vBar.Position = UDim2.fromOffset(sx, sy + c[2] * tall / 2)
+				hBar.BackgroundTransparency, vBar.BackgroundTransparency = fade, fade
+			end
+		end
+		for _, st in streaks do
+			st.r += dt * 1.6
+			if st.r > 1.2 then
+				st.a, st.r = rng:NextNumber(0, math.pi * 2), 0.25
+			end
+			local d = Vector2.new(math.cos(st.a), math.sin(st.a))
+			st.f.Position = UDim2.fromOffset(cx + d.X * st.r * W * 0.55, cy + d.Y * st.r * Hh * 0.7)
+			st.f.Size = UDim2.fromOffset(30 + st.r * 90, 2)
+			st.f.Rotation = math.deg(st.a)
+			st.f.BackgroundTransparency = 0.3 + st.r * 0.5
+		end
+		-- rivals ahead of the featured pilot, hidden when behind (or too far)
+		for _, r in racers do
+			local ahead = (r.z - featured.z) * 9
+			local visible = r ~= featured and ahead > 70 and ahead < FAR * 0.85
+			r.sprite.Visible, r.tag.Visible = visible, visible
+			if visible then
+				local wx = r.x + math.sin(now * 0.9 + r.phase) * 20
+				local sx, sy, k = project(wx, r.y, ahead)
+				r.sprite.Position = UDim2.fromOffset(sx, sy)
+				r.sprite:FindFirstChildOfClass("UIScale").Scale = math.clamp(k * 0.25, 0.08, 0.9)
+				r.sprite.Rotation = math.sin(now * 0.9 + r.phase) * 12
+				r.tag.Position = UDim2.fromOffset(sx, sy - 14 * math.clamp(k * 0.25, 0.3, 1.6))
+				r.tag.Text = if now < r.downUntil then `{r.name}  CRASH` else r.name
+			end
+		end
+		-- the hero ship banks with the turns and its own weaving
+		hero.Rotation = -curve * 14 + math.sin(now * 1.3) * 5
+		hero.Position = UDim2.fromOffset(cx + math.sin(now * 0.7) * 40 - curve * 30, Hh * 0.8)
+		-- HUD
+		local place = table.find(standings, featured) or 1
+		local lapLen = circuit.length * 0.2 / laps
+		local lap = math.clamp(math.floor(math.max(0, standings[1].z) / lapLen) + 1, 1, laps)
+		lapLabel.Text = if lap == laps then "FINAL LAP" else `LAP {lap}/{laps}`
+		onboard.Text = `ON BOARD  ·  {featured.name}  ·  P{place}`
+		for i = 1, 3 do
+			local r = standings[i]
+			top3[i].Text = if r then `{i}  {r.name}` else ""
 		end
 		if now < crashUntil then
 			banner.Text = crashText
-			banner.TextColor3 = Color3.fromRGB(255, 90, 80)
+			banner.TextColor3 = P.red
 		else
-			banner.Text = `{string.upper(circuit.name)}  ·  {standings[1].name} LEADS`
-			banner.TextColor3 = Color3.fromRGB(255, 220, 100)
+			banner.Text = string.upper(circuit.name)
+			banner.TextColor3 = P.white
 		end
 		live.TextTransparency = if math.floor(now * 2) % 2 == 0 then 0 else 0.5
 		-- a new race once the leader is far enough
-		if lead > circuit.length * 0.2 then
+		if standings[1].z > circuit.length * 0.2 then
 			circuit = Config.Circuits[rng:NextInteger(1, #Config.Circuits)]
+			laps = circuit.laps or 1
 			for i, r in racers do
 				r.z = i * -6
 				r.speed = rng:NextNumber(48, 58)
@@ -261,7 +433,7 @@ local function simulatedRace(folder: Folder)
 	local board = screenPart(
 		folder,
 		Vector3.new(30, 16, 0.4),
-		CFrame.new(H.size.X / 2 - 1, 16, 80) * CFrame.Angles(0, math.pi / 2, 0),
+		CFrame.new(H.size.X / 2 - 1, 26, 68) * CFrame.Angles(0, math.pi / 2, 0),
 		Enum.NormalId.Front,
 		Vector2.new(600, 320)
 	)
@@ -298,7 +470,7 @@ local function newsScreen(folder: Folder)
 	local gui = screenPart(
 		folder,
 		Vector3.new(30, 16, 0.4),
-		CFrame.new(-H.size.X / 2 + 1, 16, 80) * CFrame.Angles(0, -math.pi / 2, 0),
+		CFrame.new(-H.size.X / 2 + 1, 26, 68) * CFrame.Angles(0, -math.pi / 2, 0),
 		Enum.NormalId.Front,
 		Vector2.new(600, 320)
 	)
@@ -381,7 +553,7 @@ local function catwalkCrowd(folder: Folder)
 	local fans = {}
 	local d = H.size.Z
 	for x = -66, 66, 3.6 do
-		for row, z in { d / 2 - 6, d / 2 - 2.5 } do
+		for row, z in { d / 2 - 4.6, d / 2 - 1.9 } do -- (behind the railing at d/2 - 8: cheering fans bob)
 			if rng:NextNumber() < 0.75 then
 				local base = CFrame.new(x + rng:NextNumber(-0.5, 0.5), 22 + (row - 1) * 0.6, z)
 					* CFrame.Angles(0, math.pi / 2, 0) -- facing the bay (-Z)
@@ -449,14 +621,18 @@ end
 local function staffBots(folder: Folder)
 	local rng = Random.new(42)
 	local P = Config.Palette
-	local z0, z1 = H.glassZ + 8, H.size.Z / 2 - 10
-	local zc = (H.glassZ + 2 + H.size.Z / 2 - 2) / 2
+	local z0, z1 = H.glassZ + 8, H.zoneZ - 6 -- the race zone (plus the main lane, below)
+	local fzc = (H.glassZ + 2 + H.zoneZ) / 2
 	local blockers = {
 		{ Vector3.new(0, 0, H.menuSquare.Z), 16 },
-		{ Vector3.new(-52, 0, zc + 14), 24 },
-		{ Vector3.new(52, 0, zc + 14), 24 },
+		{ Vector3.new(-54, 0, fzc + 6), 24 },
+		{ Vector3.new(54, 0, fzc + 6), 24 },
 	}
 	local function free(pos: Vector3): boolean
+		-- the back zone is the lounge and the shop: plaza staff only use the main lane there
+		if pos.Z > H.zoneZ - 4 and math.abs(pos.X) > H.laneHalf - 4 then
+			return false
+		end
 		for _, blocker in blockers do
 			if (Vector3.new(pos.X, 0, pos.Z) - blocker[1]).Magnitude < blocker[2] then
 				return false
@@ -466,7 +642,13 @@ local function staffBots(folder: Folder)
 	end
 	local function randomSpot(): Vector3
 		for _ = 1, 30 do
-			local pos = Vector3.new(rng:NextNumber(-H.size.X / 2 + 16, H.size.X / 2 - 16), 0, rng:NextNumber(z0, z1))
+			local pos = if rng:NextNumber() < 0.25
+				then Vector3.new(
+					rng:NextNumber(-H.laneHalf + 6, H.laneHalf - 6),
+					0,
+					rng:NextNumber(z1, H.size.Z / 2 - 14)
+				)
+				else Vector3.new(rng:NextNumber(-H.size.X / 2 + 16, H.size.X / 2 - 16), 0, rng:NextNumber(z0, z1))
 			if free(pos) then
 				return pos
 			end
@@ -535,12 +717,15 @@ local function shopCrew(folder: Folder)
 	local slots = H.showroom
 	local aisle = H.shopAisleZ
 	local counter = H.shopCounter
+	local facing = H.shopCounterFacing
+	-- the clerk stands behind the counter and watches whoever comes close
 	Crew.spawn(folder, {
-		pos = counter + Vector3.new(0, 0, 4),
-		heading = 0, -- faces the door (-Z)
+		pos = counter - facing * 4,
+		heading = math.atan2(-facing.X, -facing.Z),
 		vest = P.orange,
 		cap = P.orange,
 		chatty = false,
+		watch = 26,
 		lines = {
 			"Welcome to the Ship Shop! Take a look around.",
 			"Every ship here is race-ready. Check the stands.",
@@ -557,10 +742,10 @@ local function shopCrew(folder: Folder)
 	side(slots[6], 8, -4, math.pi / 2, { pose = "inspect", tablet = true })
 	side(slots[4], 0, -12, math.pi, { tablet = true })
 	-- a mechanic walking up and down the aisle
-	local walker = Crew.spawn(folder, { pos = Vector3.new(20, 0, aisle), vest = P.cyan })
-	local ends = { Vector3.new(14, 0, aisle - 3), Vector3.new(150, 0, aisle - 3) }
+	local walker = Crew.spawn(folder, { pos = Vector3.new(50, 0, aisle - 3), vest = P.cyan })
+	local ends = { Vector3.new(46, 0, aisle - 3), Vector3.new(172, 0, aisle - 3) }
 	local goal, pause = 2, 0
-	-- service droid: barrel body, dome head with a cyan eye, rolls along the aisle and beeps
+	-- service droid: barrel body, dome head with a cyan eye, rolls along the aisle
 	local droid = Instance.new("Model")
 	droid.Name = "Droid"
 	local function dpart(size: Vector3, color: Color3, shape: Enum.PartType?, material: Enum.Material?)
@@ -575,9 +760,8 @@ local function shopCrew(folder: Folder)
 	local head = dpart(Vector3.new(2.3, 2.3, 2.3), P.white:Lerp(P.indigo, 0.2), Enum.PartType.Ball)
 	local eye = dpart(Vector3.new(0.5, 0.5, 0.3), P.cyan, nil, Enum.Material.Neon)
 	droid.Parent = folder
-	local droidX, droidDir = 60, 1
+	local droidX, droidDir = 100, 1
 	RunService.Heartbeat:Connect(function(dt)
-		-- walker
 		if os.clock() >= walker.talkUntil then
 			if pause > 0 then
 				pause -= dt
@@ -595,9 +779,8 @@ local function shopCrew(folder: Folder)
 		else
 			walker.walking = false
 		end
-		-- droid
 		droidX += droidDir * 4 * dt
-		if droidX > 140 or droidX < 30 then
+		if droidX > 170 or droidX < 50 then
 			droidDir = -droidDir
 		end
 		local t = os.clock()
@@ -608,26 +791,183 @@ local function shopCrew(folder: Folder)
 		head.CFrame = root * CFrame.new(0, 3, 0) * CFrame.Angles(0, math.sin(t * 1.3) * 0.8, 0)
 		eye.CFrame = head.CFrame * CFrame.new(0, 0.3, -1.05)
 	end)
-	-- Pilot Lounge: two pilots on the couches, facing each other across the table
-	local zc = H.size.Z / 2 + 2 + H.roomDepth / 2
-	local a = Crew.spawn(folder, {
-		pos = Vector3.new(-42, 0.4, zc - 8),
-		heading = math.pi,
-		pose = "sit",
-		suit = P.indigo,
-		vest = P.red,
-		cap = P.red,
+
+	-- Pilot Lounge (matches LobbyService's lounge layout): pilots on the couches of both seating
+	-- areas, two at the bar, the bartender, an arcade player and one watching the TV wall
+	local lx0, lx1 = -H.size.X / 2, -H.laneHalf
+	local lcx = (lx0 + lx1) / 2
+	local zc = (H.zoneZ + H.size.Z / 2) / 2
+	local pilotLines = {
+		{ "Grab a seat, pilot. Races are better with snacks.", "Ever tried the corkscrew on Nebula? Wild." },
+		{ "I crashed on lap two. Again.", "Tip: hold the boost on the straights." },
+		{ "The figure-8 crossing still scares me.", "Stay low on Comet, the high pass is crowded." },
+	}
+	local suits = { P.indigo, P.charcoal, P.indigo:Lerp(P.white, 0.3) }
+	local vests = { P.red, P.white, P.cyan, P.orange }
+	local n = 0
+	local function pilot(pos: Vector3, heading: number, pose: string, extra)
+		n += 1
+		local opts = extra or {}
+		opts.pos, opts.heading, opts.pose = pos, heading, pose
+		opts.suit = opts.suit or suits[n % #suits + 1]
+		opts.vest = opts.vest or vests[n % #vests + 1]
+		opts.cap = opts.cap or vests[(n + 1) % #vests + 1]
+		opts.lines = opts.lines or pilotLines[n % #pilotLines + 1]
+		return Crew.spawn(folder, opts)
+	end
+	-- seating areas: back couch seat (faces -Z) and side couches (face the table)
+	for _, center in { Vector3.new(lcx - 30, 0, zc - 4), Vector3.new(lcx + 26, 0, zc + 10) } do
+		-- (hips 0.9 behind each couch's centre line, on the 1.8-high seat)
+		pilot(center + Vector3.new(-2.5, 1.8, 9.9), 0, "sit")
+		pilot(center + Vector3.new(-10.9, 1.8, 1), -math.pi / 2, "sit")
+		pilot(center + Vector3.new(10.9, 1.8, 2.5), math.pi / 2, "sit")
+	end
+	-- bar: two on stools facing the bar (+Z), the bartender behind it watching the room
+	local barX0, barX1 = lx0 + 30, lx0 + 78
+	local barZ = H.size.Z / 2 - 12
+	for _, k in { 1, 3 } do
+		local sx = barX0 + 4 + k * ((barX1 - barX0 - 8) / 5)
+		pilot(Vector3.new(sx, 2.95, barZ - 4.5), math.pi, "sit")
+	end
+	pilot(Vector3.new((barX0 + barX1) / 2, 0, barZ + 3.5), 0, "stand", {
+		suit = P.white,
+		vest = P.cyan,
+		cap = P.white,
+		watch = 30,
+		chatty = false,
+		lines = { "What'll it be? Plasma soda's on the house.", "Big race tonight. Good luck out there!" },
 	})
-	local b = Crew.spawn(folder, {
-		pos = Vector3.new(-38, 0.4, zc + 8),
-		heading = 0,
-		pose = "sit",
-		suit = P.indigo,
-		vest = P.white,
-		cap = P.charcoal,
+	-- pool players, two pilots chatting at the snack table
+	local pool = Vector3.new(lcx - 6, 0, H.zoneZ + 26)
+	pilot(pool + Vector3.new(-9.5, 0, 0), -math.pi / 2, "stand", { tablet = false })
+	pilot(pool + Vector3.new(9.5, 0, 1.5), math.pi / 2, "stand")
+	local snack = Vector3.new(lcx + 30, 0, H.zoneZ + 22)
+	pilot(snack + Vector3.new(-3.5, 0, 0), -math.pi / 2, "stand")
+	pilot(snack + Vector3.new(3.5, 0, 0.5), math.pi / 2, "stand")
+	-- the TV wall shows the live race standings (from the big screen's simulation)
+	local tvPart = Instance.new("Part")
+	tvPart.Anchored, tvPart.CanCollide, tvPart.CanQuery = true, false, false
+	tvPart.Size = Vector3.new(31, 17, 0.2)
+	tvPart.CFrame = CFrame.new(lx0 + 1, 11, zc - 4) * CFrame.Angles(0, -math.pi / 2, 0) -- front faces +X (the room)
+	tvPart.Transparency = 1
+	tvPart.Parent = folder
+	local tv = Instance.new("SurfaceGui")
+	tv.Face = Enum.NormalId.Front
+	tv.CanvasSize = Vector2.new(620, 340)
+	tv.LightInfluence = 0
+	tv.Parent = tvPart
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = P.indigo
+	bg.Parent = tv
+	local tvHead = text(bg, {
+		Size = UDim2.new(1, -24, 0, 50),
+		Position = UDim2.fromOffset(12, 8),
+		Font = Enum.Font.GothamBlack,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = P.white,
 	})
-	a.lines = { "Grab a seat, pilot. Races are better with snacks.", "Ever tried the corkscrew on Nebula? Wild." }
-	b.lines = { "I crashed on lap two. Again.", "Tip: hold the boost on the straights." }
+	local tvRows = {}
+	for i = 1, 6 do
+		tvRows[i] = text(bg, {
+			Size = UDim2.new(1, -40, 0, 38),
+			Position = UDim2.fromOffset(20, 66 + (i - 1) * 44),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = if i == 1 then P.orange else P.white,
+		})
+	end
+	task.spawn(function()
+		while tvPart.Parent do
+			tvHead.Text = `GALAXIA SPORTS  ·  {string.upper(liveCircuit)}  ● LIVE`
+			for i = 1, 6 do
+				local r = liveStandings[i]
+				tvRows[i].Text = if r
+					then `{i}.  {r.name}{if os.clock() < r.downUntil then "   CRASHED" else ""}`
+					else ""
+			end
+			task.wait(0.5)
+		end
+	end)
+	-- arcade player and a TV watcher
+	pilot(Vector3.new(lx0 + 30, 0, H.zoneZ + 14.5), 0, "play", { chatty = false })
+	pilot(Vector3.new(lx0 + 14, 0, zc - 4), math.pi / 2, "stand")
+end
+
+------------------------------------------------------------------ guide arrows
+-- Leads new players to the glowing menu square: chevrons along the main lane light up in a wave
+-- rolling toward the square, and a ground arrow in front of you points at it (pulsing) while you
+-- are in the hub and more than a few steps away.
+local function chevron(parent: Instance, size: number, color: Color3): { BasePart }
+	local bars = {}
+	for _, side in { -1, 1 } do
+		local bar = part(parent, Vector3.new(size * 0.28, 0.12, size), CFrame.new(), color, Enum.Material.Neon)
+		bar:SetAttribute("Side", side)
+		table.insert(bars, bar)
+	end
+	return bars
+end
+
+local function placeChevron(bars: { BasePart }, cf: CFrame, size: number)
+	-- a "V" pointing along cf's look direction
+	for _, bar in bars do
+		local side = bar:GetAttribute("Side") :: number
+		bar.CFrame = cf * CFrame.new(side * size * 0.3, 0, size * 0.28) * CFrame.Angles(0, side * math.rad(40), 0) -- tip forward
+	end
+end
+
+local function guideArrows(folder: Folder)
+	local P = Config.Palette
+	local square = H.menuSquare
+	local laneChevrons = {}
+	local fromZ, toZ = H.spawn.Z - 8, square.Z + 9
+	local count = math.floor((fromZ - toZ) / 6)
+	for k = 0, count do
+		local z = fromZ - k * 6
+		local bars = chevron(folder, 3, P.red)
+		placeChevron(bars, CFrame.lookAt(Vector3.new(square.X, 0.1, z), Vector3.new(square.X, 0.1, z - 1)), 3)
+		table.insert(laneChevrons, { bars = bars, k = k })
+	end
+	-- the arrow that follows you: three chevrons in a row, lit one after the other
+	local follow = {}
+	for k = 1, 3 do
+		follow[k] = chevron(folder, 3.4, P.cyan)
+	end
+	local player = game:GetService("Players").LocalPlayer
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+		-- lane wave: each chevron brightens as the wave passes, toward the square
+		for _, c in laneChevrons do
+			local wave = (math.sin(t * 5 - c.k * 0.7) + 1) / 2
+			for _, bar in c.bars do
+				bar.Transparency = 0.65 - wave * 0.6
+			end
+		end
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local inHub = root ~= nil
+			and not workspace:FindFirstChild("Run")
+			and not root.Anchored
+			and root.Position.Z > H.glassZ
+			and root.Position.Y < 20
+		local toSquare = if root then (square - root.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+		local show = inHub and toSquare.Magnitude > 14
+		for k, bars in follow do
+			if not show or not root then
+				for _, bar in bars do
+					bar.Transparency = 1
+				end
+				continue
+			end
+			local dir = toSquare.Unit
+			local base = Vector3.new(root.Position.X, root.Position.Y - 2.9, root.Position.Z) + dir * (4 + k * 2.4)
+			placeChevron(bars, CFrame.lookAt(base, base + dir), 3.4)
+			local lit = (math.floor(t * 6) % 4) == k
+			for _, bar in bars do
+				bar.Transparency = if lit then 0.05 else 0.55
+			end
+		end
+	end)
 end
 
 function HangarLifeController:Start()
@@ -641,6 +981,7 @@ function HangarLifeController:Start()
 	drones(folder)
 	staffBots(folder)
 	shopCrew(folder)
+	guideArrows(folder)
 	Crew.start()
 	-- crew greet you about your last race
 	FlightController.RaceOver.Event:Connect(function(data)
