@@ -73,8 +73,18 @@ function Atmosphere.lobby()
 		atmo:Destroy() -- (an Atmosphere disables Lighting.Fog*; the races need fog)
 	end
 	Lighting.FogStart, Lighting.FogEnd = 100000, 100000
-	-- indoors: more ambient so the deck isn't black between the ceiling lights
-	Lighting.Ambient = Color3.fromRGB(70, 70, 120)
+	-- the hub is bright and white: strong neutral ambient, a touch of exposure, white rim light
+	Lighting.Ambient = Color3.fromRGB(118, 120, 132)
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 142, 158)
+	Lighting.ColorShift_Top = P.white
+	Lighting.Brightness = 2
+	Lighting.ExposureCompensation = -0.15
+	-- white walls must not bloom: only neon crosses the threshold here
+	local bloom = effect("BloomEffect", "Bloom")
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 24, 2.4
+	local grade = effect("ColorCorrectionEffect", "Grade")
+	grade.Saturation, grade.Contrast = 0.1, 0.08
+	grade.TintColor = Color3.fromRGB(250, 250, 255)
 end
 
 -- A race: asteroids fade into the sky's horizon indigo at the view distance

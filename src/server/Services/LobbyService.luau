@@ -12,8 +12,10 @@ local H = Config.Hangar
 
 local LobbyService = {}
 
-local METAL = Color3.fromRGB(58, 62, 78)
-local DARK = Color3.fromRGB(32, 35, 46)
+-- the hub is light (white aesthetic, easy to read): white walls, light grey trim; charcoal only for
+-- accents (kiosks, pedestals, signs)
+local METAL = Color3.fromRGB(240, 242, 247)
+local DARK = Color3.fromRGB(214, 217, 224)
 local NEON = Color3.fromRGB(60, 180, 255)
 
 local function part(props): Part
@@ -43,7 +45,7 @@ function LobbyService:_build(folder: Folder)
 		})
 	end
 	-- floor, ceiling, side and back walls
-	box("Deck", Vector3.new(w, 2, d), Vector3.new(0, -1, 0), Color3.fromRGB(45, 50, 65))
+	box("Deck", Vector3.new(w, 2, d), Vector3.new(0, -1, 0), Color3.fromRGB(226, 229, 236))
 	box("Ceiling", Vector3.new(w, 2, d), Vector3.new(0, h + 1, 0), DARK, Enum.Material.Metal)
 	box("WallLeft", Vector3.new(2, h, d), Vector3.new(-w / 2 - 1, h / 2, 0), METAL, Enum.Material.Metal)
 	box("WallRight", Vector3.new(2, h, d), Vector3.new(w / 2 + 1, h / 2, 0), METAL, Enum.Material.Metal)
@@ -408,7 +410,7 @@ function LobbyService:_buildRooms(folder: Folder)
 		"RoomFloor",
 		Vector3.new(w, 2, rd),
 		Vector3.new(0, -1, zc),
-		Color3.fromRGB(45, 50, 65),
+		Color3.fromRGB(226, 229, 236),
 		Enum.Material.DiamondPlate
 	)
 	box("RoomCeiling", Vector3.new(w, 2, rd), Vector3.new(0, rh + 1, zc), DARK)
@@ -633,7 +635,7 @@ function LobbyService:_buildRooms(folder: Folder)
 	local sx0, sx1 = 2, w / 2 -- shop floor (x)
 	local scx = (sx0 + sx1) / 2
 	local aisle = H.shopAisleZ
-	box("ShopDeck", Vector3.new(sx1 - sx0, 0.1, rd), Vector3.new(scx, 0.05, zc), P.charcoal:Lerp(P.indigo, 0.25))
+	box("ShopDeck", Vector3.new(sx1 - sx0, 0.1, rd), Vector3.new(scx, 0.05, zc), P.white:Lerp(P.charcoal, 0.2))
 	-- aisle: orange dashed centre line and cyan guide lights
 	for x = sx0 + 4, sx1 - 4, 8 do
 		box("AisleDash", Vector3.new(4, 0.12, 0.5), Vector3.new(x, 0.1, aisle), P.orange, Enum.Material.SmoothPlastic)
@@ -829,7 +831,7 @@ function LobbyService:_buildRooms(folder: Folder)
 		"PlazaFloor",
 		Vector3.new(w - 4, 0.1, pz1 - pz0),
 		Vector3.new(0, 0.05, pzc),
-		Config.Palette.indigo,
+		Config.Palette.white,
 		Enum.Material.SmoothPlastic
 	)
 	for _, x in { -12, 12 } do

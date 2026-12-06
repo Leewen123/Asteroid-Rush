@@ -21,6 +21,10 @@ for _, c in { P.indigo, P.red, P.cyan, P.orange, P.charcoal, P.white } do
 		table.insert(SURFACE, c:Lerp(P.charcoal, 0.4))
 	end
 end
+-- light greys for the white hub
+for _, k in { 0.08, 0.16, 0.26 } do
+	table.insert(SURFACE, P.white:Lerp(P.charcoal, k))
+end
 -- indigo-greys for structures and rocks
 for _, t in { 0.15, 0.3, 0.5, 0.7 } do
 	table.insert(SURFACE, P.indigo:Lerp(Color3.fromRGB(150, 150, 190), t))

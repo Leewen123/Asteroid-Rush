@@ -24,11 +24,13 @@ Only tints and shades of these six are allowed. Asteroids are indigo-grey shades
 green, no purple, no pink, no yellow.
 
 ## Lighting (Roblox settings)
-- **Lobby (mothership):** `Technology = Future` (neon light casts on the deck), `GlobalShadows = true`,
-  `Brightness = 2.2`, `ClockTime = 14` (skyboxes go black at night), `Ambient = #2E2E5C`,
-  `OutdoorAmbient = #4A4A8C`, `ColorShift_Top = cyan 40% + white 60%` (cool rim from above),
-  `ColorShift_Bottom = #26266E`, `EnvironmentDiffuseScale = 0.4`, `EnvironmentSpecularScale = 0.6`,
-  `ExposureCompensation = 0.1`.
+- **Lobby (mothership): a light, white hub** so everything reads clearly. White walls and floor,
+  light grey trim, charcoal only for accents (kiosks, pedestals, signs, crew suits); cyan/red/orange
+  neon for guidance. `Ambient = #767884`, `OutdoorAmbient = #8C8E9E`, `Brightness = 2`,
+  `ExposureCompensation = -0.15`, `ColorShift_Top = white`; Bloom `Threshold 2.4` (white walls must
+  not bloom, only neon). `Technology = Future`, `GlobalShadows = true`, `ClockTime = 14`.
+- **Races** keep the deep indigo space look (`Ambient = #2E2E5C`, `OutdoorAmbient = #4A4A8C`,
+  Bloom `Threshold 1.4`).
 - **Skybox:** stylized deep-indigo starfield (flat colour with sparse stars, no photographic Milky
   Way). The photo galaxies stay as unlockable cosmetic skies, tinted toward indigo by colour
   correction so they don't break the style.

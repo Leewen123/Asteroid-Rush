@@ -283,3 +283,7 @@
 - Finish line: the big checker wall is replaced by a start/finish gate. Two charcoal pylons with red strips, a crossbeam banner (LAP n/N, FINISH), a thin matte checker band, floodlights and a faint cyan energy curtain.
 - `src/client/Crew.luau`: crew with arms, hands, faces and talking mouths; poses (walk, stand, weld with sparks, sit, inspect with tablet); speech bubbles (typewriter + gibberish blips); idle crew chat in pairs; crew near the player turn and greet them (last race result, ship, trophies). Plaza staff use it.
 - Ship Shop reworked from the hangar references: dark metal deck, orange bay outlines and codes, landing pads with cyan rims under hanging work lamps (spotlights), fuel domes with steam vents behind a catwalk, gantry crane, cables, ambient panels. Ships parked bigger (x2.4) with info stands (name, stats, price/OWNED). Crew: clerk (own lines), welder, inspector, aisle mechanic, service droid. Lounge: two pilots chatting on the couches. Rooms now 100 deep, 34 high.
+
+## Light hub
+- The lobby is now a white hub: walls, floor, ceiling, room floors white / light grey (LobbyService METAL/DARK, deck, plaza floor, shop deck); charcoal stays for accents. Style has three light-grey tints.
+- Atmosphere.lobby: neutral bright ambient, exposure -0.15, bloom threshold 2.4 so white walls don't bloom. Races keep the indigo look (Atmosphere.race resets everything).
