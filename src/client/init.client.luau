@@ -32,3 +32,8 @@ do
 	local controller = require(Controllers:WaitForChild(name))
 	task.spawn(controller.Start, controller)
 end
+
+-- lets the loading screen (ReplicatedFirst) lift once the controllers have built their UI
+task.delay(0.5, function()
+	game:GetService("Players").LocalPlayer:SetAttribute("ClientReady", true)
+end)

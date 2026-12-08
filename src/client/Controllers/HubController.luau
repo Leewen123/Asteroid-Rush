@@ -267,11 +267,13 @@ function HubController:Start()
 		Position = UDim2.new(1, -16, 0, -12),
 		BackgroundColor3 = P.red,
 		ZIndex = 3,
+		Visible = false, -- until the server's first gift update
 		Parent = giftButton,
 	})
 	corner(badge, 14)
 	stroke(badge, P.white, 2)
 	local badgeText = text(badge, {
+		Text = "",
 		Size = UDim2.fromScale(0.75, 0.75),
 		Position = UDim2.fromScale(0.125, 0.125),
 		TextColor3 = P.white,

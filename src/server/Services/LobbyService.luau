@@ -279,18 +279,6 @@ function LobbyService:_build(folder: Folder)
 		sub.Text = "step on the pad"
 		sub.Parent = gui
 	end
-	-- hologram ring turning above the pad
-	local holo = {}
-	for i = 1, 16 do
-		holo[i] = box("HoloRing", Vector3.new(0.6, 0.3, 1.6), sq, NEON, Enum.Material.Neon)
-		holo[i].Transparency = 0.3
-	end
-	-- (animated on each client every frame: HangarLifeController; server updates looked ~12 fps)
-	for i, piece in holo do
-		piece:SetAttribute("HoloRing", i)
-		piece:SetAttribute("HoloCount", #holo)
-		piece:SetAttribute("HoloCenter", sq)
-	end
 	-- light posts and rope barriers around the pad
 	local posts = {}
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do

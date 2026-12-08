@@ -353,3 +353,9 @@
 - Top-left level card: rounded charcoal card, orange round badge with the level number, 10 rounded XP segments and the XP text.
 - New-ship arrival cutscene camera moved onto the deck by the glass (it was inside the RACE gate's flags).
 - Studio-only DEV / GOD buttons moved to the bottom right (they sat under the Roblox top bar and couldn't be clicked).
+
+## Loading screen; RACE pad ring removed
+- ReplicatedFirst loading screen (src/first/Loading.client.luau): indigo gradient, drifting stars, letter-spaced logo, orange progress bar, status line and rotating tips. Removes the default Roblox screen and lifts only once the place is loaded, the Lobby exists, its assets are preloaded (PreloadAsync), the character has spawned and the client controllers have started (ClientReady attribute); 1.6 s minimum, 25 s safety timeout, 0.6 s fade.
+- The dashed cyan hologram ring over the RACE pad removed (server parts and client animation).
+- FREE GIFTS badge starts hidden (it showed the placeholder "Label" until the first server update).
+- Tested: loading screen shows and fades into a fully built lobby; no HoloRing parts left; badge shows 1.

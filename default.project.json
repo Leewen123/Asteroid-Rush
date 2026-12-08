@@ -2,6 +2,11 @@
   "name": "my-game-2",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedFirst": {
+      "Loading": {
+        "$path": "src/first/Loading.client.luau"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

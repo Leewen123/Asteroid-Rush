@@ -1027,15 +1027,13 @@ local function guideArrows(folder: Folder)
 end
 
 ------------------------------------------------------------------ lobby animations
--- The server places the holograms (the ring over the menu square, the planet's orbits and moons,
+-- The server places the holograms (the planet's orbits and moons,
 -- the floating crystal) and tags them; they turn here, every rendered frame, so they're smooth
 -- (moving them on the server replicated at a low, uneven rate).
 local function lobbyAnimations()
-	local holo, spins = {}, {}
+	local spins = {}
 	local function track(d: Instance)
-		if d:GetAttribute("HoloRing") then
-			table.insert(holo, d)
-		elseif d:GetAttribute("Spin") then
+		if d:GetAttribute("Spin") then
 			table.insert(spins, d)
 		end
 	end
@@ -1046,16 +1044,6 @@ local function lobbyAnimations()
 	lobby.DescendantAdded:Connect(track)
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
-		for _, piece in holo do
-			if piece.Parent then
-				local i, n = piece:GetAttribute("HoloRing") :: number, piece:GetAttribute("HoloCount") :: number
-				local center = piece:GetAttribute("HoloCenter") :: Vector3
-				local a = i / n * math.pi * 2 + t * 0.8
-				piece.CFrame = CFrame.new(
-					center + Vector3.new(math.cos(a) * 6, 7 + math.sin(t * 2) * 0.4, math.sin(a) * 6)
-				) * CFrame.Angles(0, -a, 0)
-			end
-		end
 		for _, obj in spins do
 			if obj.Parent then
 				local kind = obj:GetAttribute("Spin")
