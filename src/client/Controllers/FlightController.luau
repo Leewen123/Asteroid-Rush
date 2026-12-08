@@ -441,8 +441,9 @@ function FlightController.buildShip(def, parent: Instance): Model
 		p.Parent = model
 		return p
 	end
-	local glass = Color3.fromRGB(40, 90, 150)
-	local dark = def.color:Lerp(Color3.fromRGB(20, 22, 30), 0.75)
+	-- reference look: cyan canopy glass, charcoal trim and frame lines (ART_DIRECTION.md)
+	local glass = Config.Palette.cyan:Lerp(Config.Palette.charcoal, 0.25)
+	local dark = Config.Palette.charcoal
 	local accent = def.glow
 	local body, engine
 	-- a pointed nose: top wedge slopes down, bottom wedge slopes up, meeting at mid-height
@@ -622,6 +623,19 @@ function FlightController.buildShip(def, parent: Instance): Model
 		fin("Fin", 1.3, 1.8, 0, 1.05, 1.7)
 		engine = nacelle("Engine", 0.95, 1.4, 0, 0, 3.2)
 		details(1.5, 0.9, 5)
+	end
+	-- a white racing stripe down the top of the hull (charcoal on white or pale hulls)
+	if body then
+		local offset = body:GetAttribute("Offset") :: CFrame
+		local stripeColor = if def.color.R + def.color.G + def.color.B > 2.4
+			then Config.Palette.charcoal
+			else Config.Palette.white
+		add(
+			"RacingStripe",
+			Vector3.new(body.Size.X * 0.24, 0.05, body.Size.Z * 0.92),
+			offset * CFrame.new(0, body.Size.Y / 2 + 0.03, 0),
+			stripeColor
+		)
 	end
 	-- a glossy finish on the hull (paint jobs set their own finish below)
 	for _, p in model:GetChildren() do
@@ -1180,35 +1194,52 @@ function FlightController:Run(
 				Parent = folder,
 			})
 			rock:SetAttribute("StyleKeep", true) -- (already a palette tint; keep the per-rock shade)
+			-- Low-poly shapes (ART_DIRECTION.md: flat-shaded, faceted, no round balls): a block with a
+			-- second block rotated through it reads as a cut gem; slabs; and faceted clusters
 			local lumps = nil
-			if kind < 0.35 then
-				rock.Shape = Enum.PartType.Ball
-				rock.Size = Vector3.one * d
-			elseif kind < 0.65 then
+			local function facet(size: Vector3, offset: CFrame, tone: number)
+				local lump = part({
+					Name = "Rock",
+					Size = size,
+					Color = color:Lerp(
+						if shade > 0 then Config.Palette.white else Config.Palette.charcoal,
+						math.abs(shade)
+					),
+					Material = Enum.Material.SmoothPlastic,
+					Parent = folder,
+				})
+				lump:SetAttribute("StyleKeep", true)
+				lumps = lumps or {}
+				table.insert(lumps, { part = lump, offset = offset })
+			end
+			if kind < 0.45 then
+				-- faceted boulder: a cube and a second cube turned 45 degrees on two axes
+				rock.Size = Vector3.one * d * 0.74
+				facet(
+					Vector3.new(d * 0.7, d * 0.62, d * 0.7),
+					CFrame.Angles(math.rad(45), math.rad(45), 0),
+					cellRng:NextNumber(-0.12, 0.12)
+				)
+			elseif kind < 0.7 then
 				rock.Size = Vector3.new(
 					d * cellRng:NextNumber(0.7, 1),
 					d * cellRng:NextNumber(0.6, 0.95),
 					d * cellRng:NextNumber(0.7, 1)
 				)
-			elseif kind < 0.8 then
-				rock.Shape = Enum.PartType.Cylinder
-				rock.Size = Vector3.new(d * 0.45, d, d)
+			elseif kind < 0.82 then
+				-- flat slab with a bevelled turn
+				rock.Size = Vector3.new(d, d * 0.4, d * 0.8)
+				facet(Vector3.new(d * 0.8, d * 0.38, d * 0.8), CFrame.Angles(0, math.rad(45), 0), -0.1)
 			else
-				rock.Shape = Enum.PartType.Ball
-				rock.Size = Vector3.one * d * 0.8
-				lumps = {}
-				for _ = 1, 2 do
-					local offset = CFrame.new(cellRng:NextUnitVector() * d * 0.3)
-					local lump = part({
-						Name = "Rock",
-						Shape = Enum.PartType.Ball,
-						Size = Vector3.one * d * cellRng:NextNumber(0.45, 0.6),
-						Color = color:Lerp(Config.Palette.charcoal, 0.12),
-						Material = Enum.Material.SmoothPlastic,
-						Parent = folder,
-					})
-					lump:SetAttribute("StyleKeep", true)
-					table.insert(lumps, { part = lump, offset = offset })
+				-- faceted cluster: a turned cube with two smaller turned cubes stuck to it
+				rock.Size = Vector3.one * d * 0.6
+				for k = 1, 2 do
+					facet(
+						Vector3.one * d * cellRng:NextNumber(0.38, 0.5),
+						CFrame.new(cellRng:NextUnitVector() * d * 0.3)
+							* CFrame.Angles(cellRng:NextNumber(0, 6), cellRng:NextNumber(0, 6), 0),
+						if k == 1 then 0.1 else -0.12
+					)
 				end
 			end
 			local entry = {

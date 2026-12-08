@@ -311,3 +311,7 @@
 - Twice per lap (Config.Run.splits at 30% and 68% of a lap, 340/320 studs) a solid divider splits the tube: SAFE lane on the left (70% of the rocks removed), BOOST lane on the right (50% more rocks and a weaving chain of orange boost rings every 48 studs, each giving the ring speed burst). Same spots every lap.
 - Signs over both lanes 90 studs before the fork, "ROUTE SPLIT AHEAD" popup, a lane popup once you're in. The divider (charcoal pylons, cyan face on the SAFE side, orange on BOOST, red tip) widens over 50 studs, gently easing you to the side you were on; it's solid (cushion like the tube walls). Rocks never spawn in its band.
 - Tested in Studio: flying straight with no input, the ship eased from x = 0 to 11.2 between 600 and 666 m and stayed in its lane. Server untouched (distance-based).
+
+## Phase 4 (part 1): hero ship colours, faceted asteroids
+- Ships on the palette: Scout = racing red hero (reference ship), Dart white, Blaze orange, Viper cyan, Specter pale, Phantom charcoal with red glow, Titan deep red, Nova indigo. Charcoal trim, cyan canopy glass, a racing stripe down every hull (white, or charcoal on pale hulls).
+- Asteroids are low-poly: faceted boulders (a cube and a second cube turned through it), bevelled slabs, faceted clusters. No round balls left.

@@ -28,8 +28,8 @@ Config.Ships = {
 		accel = 40,
 		handling = 48,
 		shields = 0,
-		color = Color3.fromRGB(200, 205, 215),
-		glow = Color3.fromRGB(80, 170, 255),
+		color = Color3.fromRGB(255, 42, 42), -- the hero ship: racing red (ART_DIRECTION.md)
+		glow = Color3.fromRGB(63, 224, 240),
 	},
 	{
 		id = "Dart",
@@ -40,8 +40,8 @@ Config.Ships = {
 		accel = 45,
 		handling = 56,
 		shields = 0,
-		color = Color3.fromRGB(230, 70, 60),
-		glow = Color3.fromRGB(255, 150, 60),
+		color = Color3.fromRGB(244, 246, 250),
+		glow = Color3.fromRGB(63, 224, 240),
 	},
 	{
 		id = "Blaze",
@@ -53,8 +53,8 @@ Config.Ships = {
 		accel = 48,
 		handling = 60,
 		shields = 0,
-		color = Color3.fromRGB(255, 130, 30),
-		glow = Color3.fromRGB(255, 230, 80),
+		color = Color3.fromRGB(255, 165, 31),
+		glow = Color3.fromRGB(255, 120, 20),
 	},
 	{
 		id = "Viper",
@@ -65,8 +65,8 @@ Config.Ships = {
 		accel = 50,
 		handling = 64,
 		shields = 1,
-		color = Color3.fromRGB(60, 200, 110),
-		glow = Color3.fromRGB(120, 255, 150),
+		color = Color3.fromRGB(63, 224, 240),
+		glow = Color3.fromRGB(244, 246, 250),
 	},
 	{
 		id = "Specter",
@@ -90,8 +90,8 @@ Config.Ships = {
 		accel = 55,
 		handling = 74,
 		shields = 1,
-		color = Color3.fromRGB(40, 40, 55),
-		glow = Color3.fromRGB(190, 80, 255),
+		color = Color3.fromRGB(30, 31, 38),
+		glow = Color3.fromRGB(255, 42, 42),
 	},
 	{
 		id = "Titan",
@@ -103,8 +103,8 @@ Config.Ships = {
 		accel = 56,
 		handling = 80,
 		shields = 3,
-		color = Color3.fromRGB(130, 30, 40),
-		glow = Color3.fromRGB(255, 80, 60),
+		color = Color3.fromRGB(160, 28, 36),
+		glow = Color3.fromRGB(255, 165, 31),
 	},
 	{
 		id = "Nova",
@@ -115,8 +115,8 @@ Config.Ships = {
 		accel = 60,
 		handling = 88,
 		shields = 2,
-		color = Color3.fromRGB(245, 200, 60),
-		glow = Color3.fromRGB(255, 240, 150),
+		color = Color3.fromRGB(80, 78, 170),
+		glow = Color3.fromRGB(255, 165, 31),
 	},
 }
 
