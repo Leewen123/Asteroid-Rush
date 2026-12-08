@@ -40,7 +40,7 @@ local function surfaceText(p: BasePart, face: Enum.NormalId, text: string, color
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = font or Enum.Font.LuckiestGuy
+	label.Font = font or Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = text
@@ -74,7 +74,7 @@ local function nameTag(p: BasePart, text: string, color: Color3)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.1
@@ -140,7 +140,7 @@ function RaceShow.podium(
 			-- three-quarter view: each ship turned toward the middle, the winner slightly to one side
 			local yaw = math.pi + ({ -0.6, 0.7, -0.7 })[place]
 			ship:PivotTo(CFrame.new(pos) * CFrame.Angles(0, yaw, 0))
-			nameTag(ship.PrimaryPart :: BasePart, (string.gsub(r.name, "🤖 ", "")), color)
+			nameTag(ship.PrimaryPart :: BasePart, (string.gsub(r.name, " ", "")), color)
 			table.insert(ships, { model = ship, pos = pos, yaw = yaw, spin = (place - 2) * 0.4 })
 		end
 	end
@@ -268,7 +268,7 @@ end
 local function label(parent: Instance, props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.FredokaOne
+	l.Font = Enum.Font.GothamBold
 	l.TextColor3 = Color3.fromRGB(210, 245, 255)
 	l.TextWrapped = true
 	l.TextXAlignment = Enum.TextXAlignment.Left
@@ -287,7 +287,7 @@ function RaceShow.headlines(
 	local s = data.standings
 	local first, second = s[1], s[2]
 	local clean = function(name: string): string
-		return (string.gsub(name or "?", "🤖 ", ""))
+		return (string.gsub(name or "?", " ", ""))
 	end
 	local main
 	if data.teams and data.teams[1] then
@@ -363,7 +363,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		Size = UDim2.new(1, -40, 0, 70),
 		Position = UDim2.fromOffset(20, 10),
 		Text = "GALAXIA NEWS",
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Color3.fromRGB(150, 240, 255),
@@ -387,7 +387,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		Size = UDim2.fromOffset(580, 70),
 		Position = UDim2.fromOffset(20, 116),
 		Text = h.main,
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
 		TextColor3 = Color3.fromRGB(255, 225, 120),
 	})
@@ -422,7 +422,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		Size = UDim2.fromOffset(360, 50),
 		Position = UDim2.fromOffset(620, 116),
 		Text = h.crash,
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
 		TextColor3 = Color3.fromRGB(255, 140, 110),
 	})
@@ -473,7 +473,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		Size = UDim2.fromOffset(360, 30),
 		Position = UDim2.fromOffset(620, 350),
 		Text = "PILOT OF THE DAY",
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
 		TextColor3 = Color3.fromRGB(150, 240, 255),
 	})
@@ -491,7 +491,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 		Size = UDim2.fromOffset(180, 120),
 		Position = UDim2.fromOffset(800, 386),
 		Text = if pilot
-			then `{(string.gsub(pilot.name, "🤖 ", ""))} finishes {ordinal[data.place] or (data.place .. "th")}. "{if data.place
+			then `{(string.gsub(pilot.name, " ", ""))} finishes {ordinal[data.place] or (data.place .. "th")}. "{if data.place
 					== 1
 				then "What a race!"
 				elseif data.finished then "I'll be back."
@@ -503,12 +503,12 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 	local ticker = {}
 	for i = 1, math.min(5, #data.standings) do
 		local r = data.standings[i]
-		table.insert(ticker, `{ordinal[i] or (i .. "th")} {(string.gsub(r.name, "🤖 ", ""))}`)
+		table.insert(ticker, `{ordinal[i] or (i .. "th")} {(string.gsub(r.name, " ", ""))}`)
 	end
 	label(page, {
 		Size = UDim2.new(1, -40, 0, 26),
 		Position = UDim2.new(0, 20, 1, -96),
-		Text = table.concat(ticker, "   ·   "),
+		Text = table.concat(ticker, " ·   "),
 		TextSize = 20,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Color3.fromRGB(255, 225, 120),
@@ -517,7 +517,7 @@ function RaceShow.news(data, log, podium: Model?, buildShip: (any, Instance) -> 
 	continue.Size = UDim2.fromOffset(260, 56)
 	continue.Position = UDim2.new(0.5, -130, 1, -66)
 	continue.BackgroundColor3 = Color3.fromRGB(60, 200, 240)
-	continue.Font = Enum.Font.LuckiestGuy
+	continue.Font = Enum.Font.GothamBlack
 	continue.TextSize = 30
 	continue.TextColor3 = Color3.new(1, 1, 1)
 	continue.Text = "CONTINUE"

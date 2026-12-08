@@ -63,7 +63,7 @@ end
 local function text(parent: Instance, props): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.FredokaOne
+	l.Font = Enum.Font.GothamBold
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextScaled = true
 	for k, v in props do
@@ -442,7 +442,7 @@ local function simulatedRace(folder: Folder)
 		Size = UDim2.new(1, -20, 0, 50),
 		Position = UDim2.fromOffset(10, 6),
 		Text = "LIVE STANDINGS",
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(120, 230, 255),
 	})
 	local rows = {}
@@ -458,7 +458,7 @@ local function simulatedRace(folder: Folder)
 		while board.Parent do
 			for i, r in standings do
 				if rows[i] then
-					rows[i].Text = `{i}.  {r.name}{if os.clock() < r.downUntil then "   (crashed)" else ""}`
+					rows[i].Text = `{i}.  {r.name}{if os.clock() < r.downUntil then " (crashed)" else ""}`
 				end
 			end
 			task.wait(0.5)
@@ -483,13 +483,13 @@ local function newsScreen(folder: Folder)
 		Size = UDim2.new(1, -20, 0, 54),
 		Position = UDim2.fromOffset(10, 6),
 		Text = "GALAXIA NEWS",
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(150, 240, 255),
 	})
 	local headline = text(bg, {
 		Size = UDim2.new(1, -30, 0, 110),
 		Position = UDim2.fromOffset(15, 70),
-		Font = Enum.Font.LuckiestGuy,
+		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(255, 225, 120),
 		TextWrapped = true,
 	})
@@ -517,7 +517,7 @@ local function newsScreen(folder: Folder)
 		for _, story in stories do
 			table.insert(bits, story[1])
 		end
-		ticker.Text = table.concat(bits, "   ·   ")
+		ticker.Text = table.concat(bits, " ·   ")
 	end
 	rebuildTicker()
 	-- your last race becomes the top story
@@ -939,9 +939,7 @@ local function shopCrew(folder: Folder)
 			tvHead.Text = `GALAXIA SPORTS  ·  {string.upper(liveCircuit)}  ● LIVE`
 			for i = 1, 6 do
 				local r = liveStandings[i]
-				tvRows[i].Text = if r
-					then `{i}.  {r.name}{if os.clock() < r.downUntil then "   CRASHED" else ""}`
-					else ""
+				tvRows[i].Text = if r then `{i}.  {r.name}{if os.clock() < r.downUntil then " CRASHED" else ""}` else ""
 			end
 			task.wait(0.5)
 		end
@@ -1028,6 +1026,58 @@ local function guideArrows(folder: Folder)
 	end)
 end
 
+------------------------------------------------------------------ lobby animations
+-- The server places the holograms (the ring over the menu square, the planet's orbits and moons,
+-- the floating crystal) and tags them; they turn here, every rendered frame, so they're smooth
+-- (moving them on the server replicated at a low, uneven rate).
+local function lobbyAnimations()
+	local holo, spins = {}, {}
+	local function track(d: Instance)
+		if d:GetAttribute("HoloRing") then
+			table.insert(holo, d)
+		elseif d:GetAttribute("Spin") then
+			table.insert(spins, d)
+		end
+	end
+	local lobby = workspace:WaitForChild("Lobby")
+	for _, d in lobby:GetDescendants() do
+		track(d)
+	end
+	lobby.DescendantAdded:Connect(track)
+	RunService.RenderStepped:Connect(function()
+		local t = os.clock()
+		for _, piece in holo do
+			if piece.Parent then
+				local i, n = piece:GetAttribute("HoloRing") :: number, piece:GetAttribute("HoloCount") :: number
+				local center = piece:GetAttribute("HoloCenter") :: Vector3
+				local a = i / n * math.pi * 2 + t * 0.8
+				piece.CFrame = CFrame.new(
+					center + Vector3.new(math.cos(a) * 6, 7 + math.sin(t * 2) * 0.4, math.sin(a) * 6)
+				) * CFrame.Angles(0, -a, 0)
+			end
+		end
+		for _, obj in spins do
+			if obj.Parent then
+				local kind = obj:GetAttribute("Spin")
+				local center = obj:GetAttribute("SpinCenter") :: Vector3
+				local tilt, speed = obj:GetAttribute("SpinTilt") :: number, obj:GetAttribute("SpinSpeed") :: number
+				if kind == "moon" then
+					local a = t * speed
+					local r = obj:GetAttribute("SpinRadius") :: number
+					(obj :: BasePart).Position = center
+						+ CFrame.Angles(tilt, 0, 0):VectorToWorldSpace(Vector3.new(math.cos(a), 0, math.sin(a)) * r)
+				elseif kind == "bob" then
+					(obj :: BasePart).CFrame = CFrame.new(center + Vector3.new(0, math.sin(t * 1.5) * 1.2, 0))
+						* CFrame.Angles(0, t * speed, tilt)
+						* CFrame.Angles(tilt, 0, 0)
+				elseif obj:IsA("Model") then
+					obj:PivotTo(CFrame.new(center) * CFrame.Angles(tilt, t * speed, 0))
+				end
+			end
+		end
+	end)
+end
+
 function HangarLifeController:Start()
 	workspace:WaitForChild("Lobby")
 	local folder = Instance.new("Folder")
@@ -1040,6 +1090,7 @@ function HangarLifeController:Start()
 	staffBots(folder)
 	shopCrew(folder)
 	guideArrows(folder)
+	task.spawn(lobbyAnimations)
 	Crew.start()
 	-- crew greet you about your last race
 	FlightController.RaceOver.Event:Connect(function(data)

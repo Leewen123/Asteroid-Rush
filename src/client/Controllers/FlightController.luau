@@ -224,7 +224,7 @@ local function buildStation(
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.LuckiestGuy
+	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(255, 210, 80)
 	label.Text = title
@@ -272,11 +272,11 @@ local function buildStation(
 				local nameLabel = Instance.new("TextLabel")
 				nameLabel.Size = UDim2.fromScale(1, 1)
 				nameLabel.BackgroundTransparency = 1
-				nameLabel.Font = Enum.Font.LuckiestGuy
+				nameLabel.Font = Enum.Font.GothamBlack
 				nameLabel.TextScaled = true
 				nameLabel.TextColor3 = Color3.new(1, 1, 1)
 				nameLabel.TextStrokeTransparency = 0.2
-				nameLabel.Text = (string.gsub(name, "🤖 ", ""))
+				nameLabel.Text = (string.gsub(name, " ", ""))
 				nameLabel.Parent = flagGui
 			end
 			fan.extra = { { part = pole, offset = poleOffset } }
@@ -325,7 +325,7 @@ local function buildStation(
 	local jumboText = Instance.new("TextLabel")
 	jumboText.Size = UDim2.fromScale(1, 1)
 	jumboText.BackgroundTransparency = 1
-	jumboText.Font = Enum.Font.LuckiestGuy
+	jumboText.Font = Enum.Font.GothamBlack
 	jumboText.TextScaled = true
 	jumboText.TextColor3 = Color3.fromRGB(120, 230, 255)
 	jumboText.Text = title
@@ -357,11 +357,11 @@ local function buildStation(
 					local l = Instance.new("TextLabel")
 					l.Size = UDim2.fromScale(1, 1)
 					l.BackgroundTransparency = 1
-					l.Font = Enum.Font.LuckiestGuy
+					l.Font = Enum.Font.GothamBlack
 					l.TextScaled = true
 					l.TextColor3 = Color3.new(1, 1, 1)
 					l.TextStrokeTransparency = 0.2
-					l.Text = (string.gsub(flagName, "🤖 ", ""))
+					l.Text = (string.gsub(flagName, " ", ""))
 					l.Parent = g
 				end
 			end
@@ -863,7 +863,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 				local label = Instance.new("TextLabel")
 				label.Size = UDim2.fromScale(1, 1)
 				label.BackgroundTransparency = 1
-				label.Font = Enum.Font.LuckiestGuy
+				label.Font = Enum.Font.GothamBlack
 				label.TextScaled = true
 				label.TextColor3 = brand.color
 				label.TextStrokeTransparency = 0.3
@@ -2138,7 +2138,7 @@ function FlightController:Run(
 							local text = Instance.new("TextLabel")
 							text.Size = UDim2.fromScale(1, 1)
 							text.BackgroundTransparency = 1
-							text.Font = Enum.Font.FredokaOne
+							text.Font = Enum.Font.GothamBold
 							text.TextScaled = true
 							local teams = opts and opts.teams
 							text.TextColor3 = if teams
@@ -2212,7 +2212,7 @@ function FlightController:Run(
 			local plan = stationPlan[i]
 			if z > plan.z - 900 then
 				table.remove(stationPlan, i)
-				local title = if plan.finish then "🏁 FINISH 🏁" else (circuit :: any).name:upper()
+				local title = if plan.finish then " FINISH " else (circuit :: any).name:upper()
 				local model, fans, screen, jumbo, floaters = buildStation(title, runSeed + i, racerNames)
 				-- off to the side of the field, stands turned toward the track
 				local cf = F(plan.side * (R.tubeX + 60), -10, plan.z)
@@ -2348,7 +2348,7 @@ function FlightController:Run(
 		for _, st in stations do
 			if math.abs(st.z - crashZ) < 450 then
 				st.shockUntil = os.clock() + 3
-				st.crashName = name and string.upper((string.gsub(name, "🤖 ", ""))) or nil
+				st.crashName = name and string.upper((string.gsub(name, " ", ""))) or nil
 				st.crashAt = where or (W(x, y, crashZ))
 				nearby = true
 			end
@@ -2768,7 +2768,7 @@ function FlightController:Run(
 			b.Size = UDim2.fromOffset(w, 48)
 			b.Position = UDim2.fromOffset(left, 8)
 			b.BackgroundColor3 = Color3.fromRGB(40, 46, 80)
-			b.Font = Enum.Font.LuckiestGuy
+			b.Font = Enum.Font.GothamBlack
 			b.TextSize = 24
 			b.TextColor3 = Color3.new(1, 1, 1)
 			b.Text = text
@@ -2783,7 +2783,7 @@ function FlightController:Run(
 		nameLabel.Size = UDim2.fromOffset(300, 48)
 		nameLabel.Position = UDim2.fromOffset(220, 8)
 		nameLabel.BackgroundTransparency = 1
-		nameLabel.Font = Enum.Font.FredokaOne
+		nameLabel.Font = Enum.Font.GothamBold
 		nameLabel.TextScaled = true
 		nameLabel.TextColor3 = Color3.fromRGB(255, 225, 120)
 		nameLabel.Parent = bar
@@ -2820,7 +2820,7 @@ function FlightController:Run(
 		hint.Size = UDim2.new(1, 0, 0, 30)
 		hint.Position = UDim2.fromOffset(0, -36)
 		hint.BackgroundTransparency = 1
-		hint.Font = Enum.Font.FredokaOne
+		hint.Font = Enum.Font.GothamBold
 		hint.TextSize = 24
 		hint.TextColor3 = Color3.fromRGB(200, 210, 230)
 		hint.TextStrokeTransparency = 0.4
@@ -2955,7 +2955,7 @@ function FlightController:Run(
 	local function crossLine()
 		running = false
 		RunService:UnbindFromRenderStep("Flight")
-		FlightController.Popup:Fire("🏁 FINISH!", Color3.fromRGB(255, 220, 90))
+		FlightController.Popup:Fire("FINISH!", Color3.fromRGB(255, 220, 90))
 		sfx.roar.TimePosition = 0
 		sfx.roar:Play()
 		raceTime = os.clock() - started -- the moment we crossed (the fly-through below doesn't count)
@@ -3117,8 +3117,8 @@ function FlightController:Run(
 				local label = Instance.new("TextLabel")
 				label.Size = UDim2.fromScale(1, 1)
 				label.BackgroundTransparency = 1
-				label.Text = "🏁 YOUR BEST"
-				label.Font = Enum.Font.LuckiestGuy
+				label.Text = "YOUR BEST"
+				label.Font = Enum.Font.GothamBlack
 				label.TextScaled = true
 				label.TextColor3 = Color3.fromRGB(255, 215, 60)
 				label.TextStrokeTransparency = 0
@@ -3133,7 +3133,7 @@ function FlightController:Run(
 				if recordLine then
 					recordLine:Destroy()
 				end
-				FlightController.Popup:Fire("🏆 NEW RECORD!", Color3.fromRGB(255, 215, 60))
+				FlightController.Popup:Fire("★ NEW RECORD!", Color3.fromRGB(255, 215, 60))
 				sfx.powerup:Play()
 			end
 		end
@@ -3502,7 +3502,7 @@ function FlightController:Run(
 						table.insert(list, `{Config.Powerups[id].icon} {math.ceil(untilAt - now)}s`)
 					end
 				end
-				return table.concat(list, "  ")
+				return table.concat(list, "")
 			end)(),
 		})
 	end

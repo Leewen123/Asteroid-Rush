@@ -1,49 +1,87 @@
--- Tiny helpers for building UI in code
+-- UI building helpers. Look (ART_DIRECTION.md "UI"): clean Gotham type, dark charcoal panels and
+-- Arsenal-style buttons (accent bar, white uppercase text, light sheen), a strict palette
+-- (charcoal / red call to action / orange rewards / cyan highlights / white), short snappy motion.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local Ui = {}
 
--- Look of popular Roblox games: chunky bubbly fonts, thick dark outlines, glossy gradient
--- buttons that bounce, panels with a gradient and a bright border.
+local P = Config.Palette
+
 Ui.Fonts = {
-	title = Enum.Font.LuckiestGuy, -- titles and big numbers
-	body = Enum.Font.FredokaOne, -- everything else
+	title = Enum.Font.GothamBlack, -- titles, buttons and big numbers
+	body = Enum.Font.GothamBold, -- everything else
 }
 
--- Thick outline around text (UIStroke on the text)
+-- Thin outline around text that sits over the 3D world (UIStroke on the text)
 function Ui.outline(instance: GuiObject, thickness: number?, color: Color3?)
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-	stroke.Thickness = thickness or 2
-	stroke.Color = color or Color3.fromRGB(15, 12, 30)
+	stroke.Thickness = thickness or 1.5
+	stroke.Color = color or P.charcoal
+	stroke.Transparency = 0.15
 	stroke.Parent = instance
 	return stroke
 end
 
--- Gradient background + bright border for a panel frame
+-- Panel look: charcoal, a faint top-to-bottom shade and a thin light border (the colour passed
+-- in tints the border; it's an accent, not a frame)
 function Ui.stylePanel(frame: GuiObject, border: Color3?)
+	if frame:IsA("Frame") or frame:IsA("ScrollingFrame") then
+		frame.BackgroundColor3 = P.charcoal
+		frame.BackgroundTransparency = math.min(frame.BackgroundTransparency, 0.06)
+	end
 	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 190))
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 202, 215))
 	gradient.Rotation = 90
 	gradient.Parent = frame
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 4
-	stroke.Color = border or Color3.fromRGB(90, 170, 255)
+	stroke.Thickness = 1.5
+	stroke.Color = if border then border:Lerp(P.white, 0.4) else P.white
+	stroke.Transparency = 0.7
 	stroke.Parent = frame
 end
 
 Ui.Colors = {
-	panel = Color3.fromRGB(12, 14, 26),
-	panelLight = Color3.fromRGB(30, 34, 56),
-	text = Color3.fromRGB(240, 242, 255),
-	muted = Color3.fromRGB(150, 155, 185),
-	accent = Color3.fromRGB(70, 170, 255),
-	gold = Color3.fromRGB(255, 205, 90),
-	good = Color3.fromRGB(90, 220, 130),
-	danger = Color3.fromRGB(255, 80, 80),
+	panel = P.charcoal,
+	panelLight = P.charcoal:Lerp(P.indigo, 0.45),
+	text = P.white,
+	muted = P.white:Lerp(P.indigo, 0.45),
+	accent = P.cyan:Lerp(P.indigo, 0.35), -- (secondary buttons: map to charcoal)
+	gold = P.orange,
+	good = P.cyan,
+	danger = P.red,
 }
+
+-- Map any colour a screen asks for onto a button role (the old rainbow buttons):
+-- green "go" -> red call to action, yellow / gold -> orange (rewards), red stays red, pale ->
+-- white, everything else (blue, purple, pink, greys) -> charcoal.
+function Ui.role(color: Color3?): Color3
+	if not color then
+		return P.charcoal
+	end
+	local h, sat, v = color:ToHSV()
+	if v > 0.85 and sat < 0.15 then
+		return P.white
+	end
+	if sat < 0.3 or v < 0.35 then
+		return P.charcoal
+	end
+	if h >= 0.2 and h < 0.45 or color == P.cyan then
+		return P.red -- the old green "go" (and Colors.good): the call to action
+	end
+	if h >= 0.07 and h < 0.2 then
+		return P.orange
+	end
+	if h < 0.05 or h > 0.93 then
+		return P.red
+	end
+	return P.charcoal
+end
 
 function Ui.new(className: string, props, children)
 	local instance = Instance.new(className)
@@ -62,7 +100,7 @@ function Ui.new(className: string, props, children)
 end
 
 function Ui.corner(radius: number?)
-	return Ui.new("UICorner", { CornerRadius = UDim.new(0, radius or 10) })
+	return Ui.new("UICorner", { CornerRadius = UDim.new(0, radius or 8) })
 end
 
 function Ui.label(props)
@@ -76,35 +114,50 @@ function Ui.label(props)
 		defaults[k] = v
 	end
 	local label = Ui.new("TextLabel", defaults)
-	-- outlined text, thicker for big text
-	Ui.outline(label, if (defaults.TextSize :: number) >= 30 then 3 else 1.5)
+	Ui.outline(label, if (defaults.TextSize :: number) >= 30 then 2 else 1)
 	return label
 end
 
+-- Arsenal-style button: a solid role colour, an accent bar on the left, white uppercase text,
+-- a light sheen; grows a little on hover (the bar turns red), squishes on press.
 function Ui.button(props, onClick)
+	local roleColor = Ui.role(props.BackgroundColor3)
 	local defaults = {
-		BackgroundColor3 = Ui.Colors.accent,
 		Font = Ui.Fonts.title,
-		TextColor3 = Color3.new(1, 1, 1),
+		TextColor3 = if roleColor == P.white or roleColor == P.orange then P.charcoal else P.white,
 		TextSize = 22,
 		AutoButtonColor = false,
 	}
 	for k, v in props do
 		defaults[k] = v
 	end
-	local button = Ui.new("TextButton", defaults, { Ui.corner(14) })
-	-- glossy: light top, darker bottom (multiplies the background colour)
+	defaults.BackgroundColor3 = roleColor
+	defaults.BackgroundTransparency = if roleColor == P.charcoal then 0.08 else 0
+	if typeof(defaults.Text) == "string" then
+		defaults.Text = string.upper(defaults.Text)
+	end
+	local button = Ui.new("TextButton", defaults, { Ui.corner(6) })
 	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(175, 175, 175))
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215))
 	gradient.Rotation = 90
 	gradient.Parent = button
-	-- dark border + outlined text
 	local border = Instance.new("UIStroke")
 	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	border.Thickness = 3
-	border.Color = Color3.fromRGB(15, 12, 30)
+	border.Thickness = 1.2
+	border.Color = P.white
+	border.Transparency = 0.8
 	border.Parent = button
-	Ui.outline(button, 2)
+	-- accent bar on the left edge
+	local barColor = if roleColor == P.charcoal then P.cyan else P.white
+	local bar = Ui.new("Frame", {
+		Name = "AccentBar",
+		Size = UDim2.new(0, 4, 1, -10),
+		Position = UDim2.fromOffset(5, 5),
+		BackgroundColor3 = barColor,
+		BackgroundTransparency = if roleColor == P.charcoal then 0 else 0.4,
+		BorderSizePixel = 0,
+		Parent = button,
+	}, { Ui.corner(2) })
 	-- grow from the centre when it bounces (UIScale grows from the AnchorPoint): re-anchor at the
 	-- centre while keeping the same on-screen spot
 	if button.AnchorPoint == Vector2.zero then
@@ -112,7 +165,6 @@ function Ui.button(props, onClick)
 		button.AnchorPoint = Vector2.new(0.5, 0.5)
 		button.Position += UDim2.new(size.X.Scale / 2, size.X.Offset / 2, size.Y.Scale / 2, size.Y.Offset / 2)
 	end
-	-- bounce on hover, squish on click
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 	local function to(value: number, time: number)
@@ -120,17 +172,26 @@ function Ui.button(props, onClick)
 			:Create(scale, TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = value })
 			:Play()
 	end
+	local function hover(on: boolean)
+		TweenService:Create(bar, TweenInfo.new(0.15), {
+			Size = UDim2.new(0, if on then 7 else 4, 1, -10),
+			BackgroundColor3 = if on and roleColor == P.charcoal then P.red else barColor,
+		}):Play()
+		TweenService:Create(border, TweenInfo.new(0.15), { Transparency = if on then 0.45 else 0.8 }):Play()
+	end
 	button.MouseEnter:Connect(function()
-		to(1.07, 0.18)
+		to(1.04, 0.15)
+		hover(true)
 	end)
 	button.MouseLeave:Connect(function()
-		to(1, 0.18)
+		to(1, 0.15)
+		hover(false)
 	end)
 	button.MouseButton1Down:Connect(function()
-		to(0.93, 0.08)
+		to(0.94, 0.08)
 	end)
 	button.MouseButton1Up:Connect(function()
-		to(1.07, 0.15)
+		to(1.04, 0.12)
 	end)
 	button.Activated:Connect(onClick)
 	return button

@@ -40,11 +40,30 @@ function UiController:Start()
 		Ui.new("Frame", { Name = "MenuGate", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	local menu =
 		Ui.new("Frame", { Name = "Menu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = menuGate })
+	-- backdrop: the world darkens toward the bottom and the sides so the menu reads cleanly
+	local backdrop = Ui.new("Frame", {
+		Name = "Backdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Config.Palette.charcoal,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+		Parent = menu,
+	})
+	Ui.new("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.45, 0.7),
+			NumberSequenceKeypoint.new(1, 0.15),
+		}),
+		Parent = backdrop,
+	})
 	local squareHint = Ui.label({
 		Name = "SquareHint",
 		Size = UDim2.new(1, 0, 0, 40),
 		Position = UDim2.new(0, 0, 1, -60),
-		Text = "🟦 Step on the glowing square for the menu",
+		Text = "Step on the glowing square for the menu",
 		TextSize = 28,
 		TextColor3 = C.text,
 		TextStrokeTransparency = 0.3,
@@ -57,7 +76,8 @@ function UiController:Start()
 	task.spawn(function()
 		local lobby = workspace:WaitForChild("Lobby")
 		local function track(d: Instance)
-			if d:IsA("BillboardGui") then
+			-- floating signs, and the RACE gate's panel (it sits right behind the menu's logo)
+			if d:IsA("BillboardGui") or (d:IsA("SurfaceGui") and d.Parent and d.Parent.Name == "RacePanel") then
 				table.insert(signs, d)
 				d.Enabled = not signsHidden
 			end
@@ -87,11 +107,20 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 90),
 		Position = UDim2.fromScale(0, 0.12),
-		Text = Config.GameName,
-		TextSize = 80,
+		-- letter-spaced logo (Arsenal style) with a thin cyan underline
+		Text = (string.upper(Config.GameName):gsub(".", "%0 ")),
+		TextSize = 64,
 		Font = Ui.Fonts.title,
-		TextColor3 = C.gold,
-		TextStrokeTransparency = 0.3,
+		TextColor3 = C.text,
+		TextStrokeTransparency = 1,
+		Parent = menu,
+	})
+	Ui.new("Frame", {
+		Size = UDim2.fromOffset(260, 3),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.12, 88),
+		BackgroundColor3 = Config.Palette.cyan,
+		BorderSizePixel = 0,
 		Parent = menu,
 	})
 	local stats = Ui.label({
@@ -118,7 +147,7 @@ function UiController:Start()
 		Name = "Train",
 		Size = UDim2.fromOffset(180, 60),
 		Position = UDim2.new(0.5, 176, 0.55, 12),
-		Text = "🤖 TRAIN",
+		Text = "TRAIN",
 		TextSize = 26,
 		BackgroundColor3 = Color3.fromRGB(80, 120, 200),
 		Parent = menu,
@@ -135,7 +164,7 @@ function UiController:Start()
 		Name = "HangarButton",
 		Size = UDim2.fromOffset(320, 66),
 		Position = UDim2.new(0.5, -160, 0.55, 98),
-		Text = "🚀 HANGAR",
+		Text = "HANGAR",
 		BackgroundColor3 = C.panelLight,
 		Parent = menu,
 	}, function()
@@ -145,7 +174,7 @@ function UiController:Start()
 		Name = "UpgradesButton",
 		Size = UDim2.fromOffset(320, 66),
 		Position = UDim2.new(0.5, -160, 0.55, 176),
-		Text = "⬆ UPGRADES",
+		Text = "UPGRADES",
 		BackgroundColor3 = C.panelLight,
 		Parent = menu,
 	}, function()
@@ -173,7 +202,7 @@ function UiController:Start()
 	})
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 24),
-		Text = "📋 DAILY MISSIONS",
+		Text = "DAILY MISSIONS",
 		TextColor3 = C.gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 0,
@@ -200,8 +229,8 @@ function UiController:Start()
 			line.Visible = m ~= nil
 			if m then
 				line.Text = if m.done
-					then `✅ {m.text}`
-					else `▫️ {m.text}\n     {Format.number(m.progress)}/{Format.number(m.target)} · {Format.credits(
+					then ` {m.text}`
+					else `▫ {m.text}\n     {Format.number(m.progress)}/{Format.number(m.target)} · {Format.credits(
 						m.reward
 					)}`
 				line.TextColor3 = if m.done then C.good else C.text
@@ -265,7 +294,7 @@ function UiController:Start()
 			Parent = menu,
 		}, function()
 			if (player:GetAttribute("Trophies") or 0) < circuit.trophies then
-				UiController:Toast(`🔒 {circuit.name} unlocks at {circuit.trophies} 🏆`, C.danger)
+				UiController:Toast(` {circuit.name} unlocks at {circuit.trophies} ★`, C.danger)
 				return
 			end
 			selectedCircuit = circuit.id
@@ -312,7 +341,7 @@ function UiController:Start()
 	})
 	local function refreshLevel()
 		local xp, nextXp = player:GetAttribute("XP") or 0, player:GetAttribute("XPNext") or 100
-		levelBadge.Text = `⭐ LEVEL {player:GetAttribute("Level") or 1}`
+		levelBadge.Text = `▶ LEVEL {player:GetAttribute("Level") or 1}`
 		xpFill.Size = UDim2.fromScale(math.clamp(xp / nextXp, 0, 1), 1)
 		xpText.Text = `{Format.number(xp)} / {Format.number(nextXp)} XP`
 	end
@@ -326,9 +355,12 @@ function UiController:Start()
 		for id, button in circuitButtons do
 			local c = Config.circuit(id)
 			local locked = trophies < c.trophies
-			button.Text = if locked then `🔒 {c.name}\n{c.trophies} 🏆 to unlock` else `{c.icon} {c.name}`
+			button.Text = if locked then ` {c.name}\n{c.trophies} ★ to unlock` else `{c.icon} {c.name}`
 			button.TextSize = if locked then 18 else 22
-			button.BackgroundColor3 = if id == selectedCircuit then c.color elseif locked then C.panel else C.panelLight
+			button.BackgroundColor3 = if id == selectedCircuit
+				then Config.Palette.red
+				elseif locked then C.panel
+				else C.panelLight
 			button.TextColor3 = if locked then C.muted else Color3.new(1, 1, 1)
 		end
 		local circuit = Config.circuit(selectedCircuit)
@@ -337,7 +369,7 @@ function UiController:Start()
 			then string.format("%.1f s", best)
 			else "—"}   ·   win {Format.credits(circuit.credits)}`
 		stats.Text =
-			`{Format.credits(player:GetAttribute("Credits") or 0)}     🏆 {Format.number(trophies)} trophies     🚀 {player:GetAttribute(
+			`{Format.credits(player:GetAttribute("Credits") or 0)}     ★ {Format.number(trophies)} trophies      {player:GetAttribute(
 				"Ship"
 			) or "Scout"}`
 	end
@@ -368,7 +400,7 @@ function UiController:Start()
 	}, { Ui.corner(14) })
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 50),
-		Text = "🚀 HANGAR",
+		Text = "HANGAR",
 		TextSize = 38,
 		TextColor3 = C.gold,
 		Parent = hangar,
@@ -509,7 +541,7 @@ function UiController:Start()
 	}, { Ui.corner(14) })
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 50),
-		Text = "⬆ UPGRADES",
+		Text = "UPGRADES",
 		TextSize = 38,
 		TextColor3 = C.gold,
 		Parent = upgrades,
@@ -593,7 +625,7 @@ function UiController:Start()
 		})
 		Ui.label({
 			Size = UDim2.new(1, 0, 0, 26),
-			Text = "🎨 ENGINE TRAILS",
+			Text = "ENGINE TRAILS",
 			TextColor3 = C.gold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = trailRow,
@@ -626,7 +658,7 @@ function UiController:Start()
 				Text = if equipped
 					then `{def.name}\n✓`
 					elseif has then def.name
-					elseif def.pass then `{def.name}\n🛒 PASS`
+					elseif def.pass then `{def.name}\n PASS`
 					else `{def.name}\n◆{Format.number(def.price)}`,
 				Parent = buttons,
 			}, function()
@@ -700,7 +732,7 @@ function UiController:Start()
 			Size = UDim2.fromOffset(40, 40),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(from.X / k, (from.Y + inset.Y) / k),
-			Text = "💎",
+			Text = "",
 			TextSize = 34,
 			Parent = hud,
 		})
@@ -758,17 +790,15 @@ function UiController:Start()
 		local ordinal = { "1st", "2nd", "3rd" }
 		distanceLabel.Text = if state.race
 			then `{ordinal[state.race.place] or (state.race.place .. "th")} / {state.race.total}   ·   LAP {state.race.lap}/{state.race.laps}   ·   {state.race.lapTime}`
-			elseif
-				state.toBest
-			then `{Format.number(state.distance)} m   ·   🏁 {Format.number(state.toBest)} to best`
+			elseif state.toBest then `{Format.number(state.distance)} m   ·    {Format.number(state.toBest)} to best`
 			else `{Format.number(state.distance)} m`
-		local extra = (if state.boosting then "   🔥 BOOST" else "")
-			.. (if state.powerups ~= "" then "   " .. state.powerups else "")
+		local extra = (if state.boosting then "  BOOST" else "")
+			.. (if state.powerups ~= "" then " " .. state.powerups else "")
 		local lapInfo = if state.race
-			then `   ·   best lap {state.race.bestLap or "-"}   ·   {Format.number(math.max(0, state.race.toGo))} m to go`
+			then ` ·   best lap {state.race.bestLap or "-"}   ·   {Format.number(math.max(0, state.race.toGo))} m to go`
 			else ""
 		infoLabel.Text =
-			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   💎 {state.crystals}   ·   🛡 {state.shields}{lapInfo}{extra}`
+			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·    {state.crystals}   ·    {state.shields}{lapInfo}{extra}`
 	end)
 	FlightController.Popup.Event:Connect(function(text, color)
 		popupCount += 1
@@ -856,7 +886,7 @@ function UiController:Start()
 		Name = "Title",
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.fromOffset(0, 10),
-		Text = "💥 CRASHED",
+		Text = "CRASHED",
 		TextSize = 42,
 		TextColor3 = C.danger,
 		Parent = results,
@@ -907,21 +937,21 @@ function UiController:Start()
 					result.earned
 				)}   ·   +{result.xp} XP\n\n⏳ Waiting for the other racers...`
 			for _, name in result.achievements or {} do
-				resultText.Text ..= `\n🏆 {name}`
+				resultText.Text ..= `\n★ {name}`
 			end
 		elseif ok then
 			resultText.Text =
-				`{result.mode}{if result.newBest then "  ·  🏆 NEW BEST!" else ""}\nDistance  {Format.number(
+				`{result.mode}{if result.newBest then "·  ★ NEW BEST!" else ""}\nDistance  {Format.number(
 					result.distance
 				)} m\nBest  {Format.number(result.best)} m\nBest combo  x{run.bestCombo}\nCrystals  {run.crystals}\n\nEarned  {Format.credits(
 					result.earned
 				)}   ·   +{result.xp} XP`
 			for _, name in result.achievements or {} do
-				resultText.Text ..= `\n🏆 {name}`
+				resultText.Text ..= `\n★ {name}`
 			end
 			if #result.levelsGained > 0 then
-				resultText.Text ..= `\n⭐ LEVEL UP! Level {result.level}`
-				UiController:Toast(`⭐ LEVEL {result.level}!`, C.gold)
+				resultText.Text ..= `\n▶ LEVEL UP! Level {result.level}`
+				UiController:Toast(`▶ LEVEL {result.level}!`, C.gold)
 			end
 		else
 			resultText.Text = tostring(result)
@@ -1108,14 +1138,14 @@ function UiController:Start()
 				lines,
 				if data.training
 					then "\nTraining: no trophies at stake. Press RACE for the real thing!"
-					else `\n+{data.trophies} 🏆{if data.credits > 0
-						then "   ·   +" .. Format.credits(data.credits)
+					else `\n+{data.trophies} ★{if data.credits > 0
+						then " ·   +" .. Format.credits(data.credits)
 						else ""}`
 			)
 			resultText.Text = resultText.Text:gsub("\n\n⏳ Waiting for the other racers%.%.%.", "")
 				.. table.concat(lines, "\n")
 			if data.place == 1 and data.finished then
-				UiController:Toast("🥇 YOU WON THE RACE!", C.gold)
+				UiController:Toast(" YOU WON THE RACE!", C.gold)
 			end
 		end
 	end)
@@ -1243,7 +1273,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 56),
 		Position = UDim2.fromOffset(0, 8),
-		Text = "🛒 STORE",
+		Text = "STORE",
 		TextSize = 44,
 		Font = Ui.Fonts.title,
 		TextColor3 = C.good,
@@ -1326,7 +1356,7 @@ function UiController:Start()
 			local live = pass.id ~= 0
 			storeRow(
 				i,
-				`⭐ {pass.name}`,
+				`▶ {pass.name}`,
 				pass.desc,
 				if owned then "OWNED" elseif live then "R$ BUY" else "Coming soon",
 				if owned then C.panel elseif live then C.good else C.panel,
@@ -1357,7 +1387,7 @@ function UiController:Start()
 		Name = "StoreButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 70),
-		Text = "🛒 STORE",
+		Text = "STORE",
 		TextSize = 26,
 		BackgroundColor3 = C.good,
 		Parent = menu,
@@ -1385,7 +1415,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 56),
 		Position = UDim2.fromOffset(0, 8),
-		Text = "🏆 ACHIEVEMENTS",
+		Text = "★ ACHIEVEMENTS",
 		TextSize = 44,
 		Font = Ui.Fonts.title,
 		TextColor3 = C.gold,
@@ -1434,7 +1464,7 @@ function UiController:Start()
 			Ui.label({
 				Size = UDim2.new(1, -20, 0, 30),
 				Position = UDim2.fromOffset(12, 4),
-				Text = (if a.done then "✅ " else "🏆 ") .. a.name,
+				Text = (if a.done then " " else "★ ") .. a.name,
 				TextSize = 24,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = if a.done then C.good else C.text,
@@ -1470,7 +1500,7 @@ function UiController:Start()
 		Name = "AchievementsButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 140),
-		Text = "🏆 TROPHIES",
+		Text = "★ TROPHIES",
 		TextSize = 24,
 		BackgroundColor3 = C.gold,
 		Parent = menu,
@@ -1498,7 +1528,7 @@ function UiController:Start()
 	Ui.label({
 		Size = UDim2.new(1, 0, 0, 56),
 		Position = UDim2.fromOffset(0, 8),
-		Text = "🌌 GALAXIES",
+		Text = "GALAXIES",
 		TextSize = 44,
 		Font = Ui.Fonts.title,
 		TextColor3 = Color3.fromRGB(200, 160, 255),
@@ -1570,7 +1600,7 @@ function UiController:Start()
 			Ui.label({
 				Size = UDim2.new(1, -10, 0, 50),
 				Position = UDim2.fromOffset(5, 306),
-				Text = if def.pass then "◆ or 🛒 game pass" else "",
+				Text = if def.pass then "◆ or  game pass" else "",
 				TextSize = 18,
 				TextColor3 = C.muted,
 				ZIndex = 12,
@@ -1600,7 +1630,7 @@ function UiController:Start()
 		Name = "GalaxyButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 210),
-		Text = "🌌 GALAXY",
+		Text = "GALAXY",
 		TextSize = 24,
 		BackgroundColor3 = Color3.fromRGB(140, 80, 230),
 		Parent = menu,
@@ -1613,7 +1643,7 @@ function UiController:Start()
 		renderGalaxies()
 	end
 	local function refreshGalaxyButton()
-		galaxyButton.Text = "🌌 " .. Config.galaxy(player:GetAttribute("Galaxy")).name:upper()
+		galaxyButton.Text = "" .. Config.galaxy(player:GetAttribute("Galaxy")).name:upper()
 	end
 	player:GetAttributeChangedSignal("Galaxy"):Connect(refreshGalaxyButton)
 	refreshGalaxyButton()
@@ -2001,7 +2031,7 @@ function UiController:Start()
 		Ui.label({
 			Size = UDim2.new(1, 0, 0, 50),
 			Position = UDim2.fromOffset(0, 8),
-			Text = "🎁 DAILY REWARD",
+			Text = "DAILY REWARD",
 			TextSize = 44,
 			Font = Ui.Fonts.title,
 			TextColor3 = C.gold,
@@ -2035,7 +2065,7 @@ function UiController:Start()
 			Ui.label({
 				Size = UDim2.new(1, 0, 0, 30),
 				Position = UDim2.fromOffset(0, 8),
-				Text = if day == 7 then "DAY 7⭐" else `DAY {day}`,
+				Text = if day == 7 then "DAY 7▶" else `DAY {day}`,
 				TextSize = 24,
 				ZIndex = 22,
 				Parent = tile,

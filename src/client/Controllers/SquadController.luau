@@ -50,7 +50,7 @@ function SquadController:Start()
 	local title = Ui.label({
 		Size = UDim2.new(1, 0, 0, 44),
 		Position = UDim2.fromOffset(0, 6),
-		Text = "🚀 SQUAD",
+		Text = "SQUAD",
 		TextSize = 32,
 		Font = Ui.Fonts.title,
 		TextColor3 = Color3.fromRGB(255, 190, 90),
@@ -157,17 +157,17 @@ function SquadController:Start()
 		state.leader = mine:GetAttribute("Leader") == player.Name
 		local members = string.split(mine:GetAttribute("Members"), ",")
 		local max = mine:GetAttribute("Max")
-		title.Text = `🚀 SQUAD · {mine.Name:upper()}`
+		title.Text = `SQUAD · {mine.Name:upper()}`
 		membersLabel.Text = `{#members}/{max}: {table.concat(members, ", ")}`
 			.. if state.leader then "\nYou lead: tap a setting to change it" else "\nThe leader picks the settings"
 		local arrow = ""
-		galaxyButton.Text = `🌌 {Config.galaxy(mine:GetAttribute("Galaxy")).name}{arrow}`
+		galaxyButton.Text = `{Config.galaxy(mine:GetAttribute("Galaxy")).name}{arrow}`
 		local circuit = Config.circuit(mine:GetAttribute("Circuit"))
 		modeButton.Text = `{circuit.icon} {circuit.name}{arrow}`
-		maxButton.Text = `👥 {max} {if max == 1 then "player" else "players"} max{arrow}`
+		maxButton.Text = `{max} {if max == 1 then "player" else "players"} max{arrow}`
 		friendsButton.Text = if mine:GetAttribute("FriendsOnly")
-			then `🔒 Friends only{arrow}`
-			else `🌍 Open to everyone{arrow}`
+			then ` Friends only{arrow}`
+			else ` Open to everyone{arrow}`
 		local launchAt = mine:GetAttribute("LaunchAt") or 0
 		if launchAt > 0 then
 			launchButton.Text = `LAUNCHING IN {math.max(0, launchAt - os.time())}...`
@@ -207,7 +207,7 @@ function SquadController:Start()
 				C.gold
 			)
 		elseif kind == "Result" then
-			UiController:Toast(`💥 {data.name} crashed at {data.text} m`, C.gold)
+			UiController:Toast(` {data.name} crashed at {data.text} m`, C.gold)
 		end
 	end)
 end

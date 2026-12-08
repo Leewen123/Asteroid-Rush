@@ -75,7 +75,7 @@ function PadService:_publish(pad: Pad)
 	f:SetAttribute("Galaxy", pad.galaxy)
 	f:SetAttribute("Circuit", pad.circuit)
 	f:SetAttribute("LaunchAt", pad.launchAt)
-	local lock = if pad.friendsOnly then "  🔒 Friends" else ""
+	local lock = if pad.friendsOnly then " Friends" else ""
 	pad.label.Text = if leader
 		then `PAD {pad.index}  ·  {#pad.members}/{pad.max}{lock}\n{Config.circuit(pad.circuit).name}  ·  {Config.galaxy(
 			pad.galaxy
@@ -186,7 +186,7 @@ function PadService:Request(player: Player, action: string, arg: any): (boolean,
 	if action == "PadSettings" and typeof(arg) == "table" then
 		if typeof(arg.galaxy) == "string" then
 			if not self:_ownsGalaxy(player, arg.galaxy) then
-				return false, "Unlock that galaxy first (🌌 GALAXY)."
+				return false, "Unlock that galaxy first ( GALAXY)."
 			end
 			pad.galaxy = arg.galaxy
 		end
@@ -194,7 +194,7 @@ function PadService:Request(player: Player, action: string, arg: any): (boolean,
 			local circuit = Config.circuit(arg.circuit)
 			local profile = self.services.DataService:Get(player)
 			if profile.trophies < circuit.trophies then
-				return false, `🔒 {circuit.name} needs {circuit.trophies} 🏆`
+				return false, ` {circuit.name} needs {circuit.trophies} ★`
 			end
 			pad.circuit = circuit.id
 		end
@@ -246,7 +246,7 @@ function PadService:Start()
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.GothamBold
 		label.TextScaled = true
 		label.TextColor3 = Color3.fromRGB(255, 200, 90)
 		label.TextStrokeTransparency = 0.2

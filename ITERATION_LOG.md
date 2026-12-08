@@ -321,3 +321,9 @@
 - Your lean when the fork starts picks the route (up/right = BOOST, down/left = SAFE); you then ride that route's tube (walls, cushion and edge grid follow it), and the ship and chase camera pitch / yaw along the route's climb or dive. Tube markers and checkpoints are drawn around both tubes; rival ghosts take one route each (by name). Signs "SAFE (low)" / "BOOST (high)" before the fork.
 - Tested: holding W into the first fork took the BOOST route; the ship's offset from the main line went (0, 45) -> (55, 140) between 530 and 710 m.
 - Edge barrier: replaced the thick yellow panel by a faint grid of thin lines lying on the wall next to the ship (fades in over the last 18 studs).
+
+## Phase 6 (part 1): UI overhaul, smooth holograms
+- `Ui.luau` restyled globally: Gotham fonts (LuckiestGuy/FredokaOne removed everywhere, world signs too), charcoal panels with a thin light border, Arsenal-style buttons (accent bar, uppercase, sheen, red bar on hover). Old rainbow colours map to roles: green "go" / Colors.good -> red call to action, yellow -> orange (rewards), everything else -> charcoal.
+- About 100 emoji removed from the UI; power-ups, upgrades and circuits have short text/glyph tags; trophies use a plain star.
+- Menu: letter-spaced white logo with a cyan underline, dark gradient backdrop, the RACE gate's panel hidden while the menu is open, selected circuit in red.
+- Holograms (ring over the menu square, planet orbits/moons, floating crystal) were animated on the server at 20 Hz and replicated at ~12 fps: now the server only tags them and every client animates them each rendered frame (tested: moves on 119 of 120 frames).

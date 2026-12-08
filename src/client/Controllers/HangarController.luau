@@ -485,7 +485,7 @@ local function presenter(parent: Instance): (Model, TextLabel)
 		speech.Size = UDim2.new(1, -20, 1, -12)
 		speech.Position = UDim2.fromOffset(10, 6)
 		speech.BackgroundTransparency = 1
-		speech.Font = Enum.Font.FredokaOne
+		speech.Font = Enum.Font.GothamBold
 		speech.TextScaled = true
 		speech.TextColor3 = Color3.fromRGB(25, 25, 40)
 		speech.Text = ""
@@ -526,7 +526,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 1)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.LuckiestGuy
+	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = circuit.color
 	title.Text = `{circuit.icon} {circuit.name:upper()}  ·  {#data.racers} PILOTS`
@@ -551,12 +551,12 @@ function HangarController:RaceIntro(data, seconds: number)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
+		label.Font = Enum.Font.GothamBold
 		label.TextScaled = true
 		local mine = r.name == player.DisplayName
 		label.TextColor3 = if mine then Color3.fromRGB(255, 215, 80) else Color3.new(1, 1, 1)
 		label.TextStrokeTransparency = 0.2
-		label.Text = if mine then `⭐ {r.name}` else r.name
+		label.Text = if mine then `▶ {r.name}` else r.name
 		label.TextTransparency = 1
 		label.TextStrokeTransparency = 1
 		label.Parent = tag
@@ -584,7 +584,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	big.Size = UDim2.new(1, 0, 0, 160)
 	big.Position = UDim2.fromScale(0, 0.3)
 	big.BackgroundTransparency = 1
-	big.Font = Enum.Font.LuckiestGuy
+	big.Font = Enum.Font.GothamBlack
 	big.TextSize = 140
 	big.TextColor3 = Color3.fromRGB(255, 220, 80)
 	big.TextStrokeTransparency = 0
@@ -594,7 +594,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	hint.Size = UDim2.new(1, 0, 0, 30)
 	hint.Position = UDim2.new(0, 0, 1, -60)
 	hint.BackgroundTransparency = 1
-	hint.Font = Enum.Font.FredokaOne
+	hint.Font = Enum.Font.GothamBold
 	hint.TextSize = 26
 	hint.TextColor3 = Color3.fromRGB(200, 200, 220)
 	hint.TextStrokeTransparency = 0.4
@@ -647,7 +647,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	local voteConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, info)
 		if kind == "Votes" then
 			hint.Text = `Skip votes: {info.votes}/{info.total}  (more than half skips)`
-				.. (if voted then "" else "   ·   SPACE to vote")
+				.. (if voted then "" else " ·   SPACE to vote")
 		elseif kind == "Skip" then
 			skip = true
 			endAt = math.min(endAt, os.clock() + info.startIn - 2.7)

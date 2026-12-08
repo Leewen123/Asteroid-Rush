@@ -45,8 +45,8 @@ function LeaderboardService:_build()
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0, 60)
 	title.BackgroundTransparency = 1
-	title.Text = "🏆 TOP PILOTS"
-	title.Font = Enum.Font.LuckiestGuy
+	title.Text = "★ TOP PILOTS"
+	title.Font = Enum.Font.GothamBlack
 	title.TextSize = 48
 	title.TextColor3 = Color3.fromRGB(255, 205, 90)
 	title.Parent = gui
@@ -55,7 +55,7 @@ function LeaderboardService:_build()
 		row.Size = UDim2.new(1, -40, 0, 30)
 		row.Position = UDim2.fromOffset(20, 60 + (i - 1) * 31)
 		row.BackgroundTransparency = 1
-		row.Font = Enum.Font.FredokaOne
+		row.Font = Enum.Font.GothamBold
 		row.TextSize = 26
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.TextColor3 = if i == 1
@@ -70,7 +70,7 @@ function LeaderboardService:_build()
 	footer.Size = UDim2.new(1, 0, 0, 20)
 	footer.Position = UDim2.new(0, 0, 1, -22)
 	footer.BackgroundTransparency = 1
-	footer.Font = Enum.Font.FredokaOne
+	footer.Font = Enum.Font.GothamBold
 	footer.TextSize = 16
 	footer.TextColor3 = Color3.fromRGB(120, 125, 150)
 	footer.Parent = gui

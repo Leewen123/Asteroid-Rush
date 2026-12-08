@@ -135,7 +135,7 @@ Config.Modes = {
 	{
 		id = "Zen",
 		name = "ZEN",
-		icon = "🌙",
+		icon = "◐",
 		-- calm: slow, sparse, no comets / lasers / black holes / giants, difficulty never climbs past
 		-- biome 1, soft music
 		speed = 0.5,
@@ -148,7 +148,7 @@ Config.Modes = {
 	{
 		id = "Classic",
 		name = "CLASSIC",
-		icon = "🚀",
+		icon = "▲",
 		speed = 1,
 		accel = 1,
 		rocks = 1,
@@ -158,7 +158,7 @@ Config.Modes = {
 	{
 		id = "Hardcore",
 		name = "HARDCORE",
-		icon = "💀",
+		icon = "✕",
 		speed = 1.35,
 		accel = 1.6,
 		rocks = 1.25,
@@ -485,7 +485,7 @@ Config.Circuits = {
 		shape = "Oval", -- Track.Shapes
 		laps = 2,
 		name = "Rookie Belt",
-		icon = "🟢",
+		icon = "●",
 		length = 4000,
 		from = 0,
 		to = 0.8,
@@ -498,7 +498,7 @@ Config.Circuits = {
 		shape = "Eight", -- Track.Shapes
 		laps = 2, -- (long laps: a figure-8 needs room for wide turns)
 		name = "Comet Alley",
-		icon = "🔵",
+		icon = "●",
 		length = 8500,
 		from = 0.5,
 		to = 1.7,
@@ -511,7 +511,7 @@ Config.Circuits = {
 		shape = "Corkscrew", -- Track.Shapes
 		laps = 3,
 		name = "Nebula Gauntlet",
-		icon = "🟣",
+		icon = "●",
 		length = 7000,
 		from = 1.2,
 		to = 2.6,
@@ -524,7 +524,7 @@ Config.Circuits = {
 		shape = "Hairpin", -- Track.Shapes
 		laps = 2,
 		name = "Inferno Rush",
-		icon = "🔴",
+		icon = "●",
 		length = 5500,
 		from = 2,
 		to = 3.6,
@@ -673,13 +673,13 @@ Config.PaintFinishes = {
 	matte = { material = Enum.Material.SmoothPlastic, reflectance = 0 },
 }
 Config.Decors = {
-	{ id = "None", name = "None", icon = "✖", price = 0 },
-	{ id = "Stripes", name = "Racing Stripes", icon = "🏁", price = 1000 },
-	{ id = "Antennas", name = "Antennas", icon = "📡", price = 1500 },
-	{ id = "Spoiler", name = "Spoiler", icon = "🪽", price = 2000 },
-	{ id = "WingLights", name = "Wing Lights", icon = "💡", price = 2500 },
-	{ id = "Flames", name = "Engine Flames", icon = "🔥", price = 6000 },
-	{ id = "Halo", name = "Halo", icon = "😇", price = 8000 },
+	{ id = "None", name = "None", icon = "", price = 0 },
+	{ id = "Stripes", name = "Racing Stripes", icon = "▤", price = 1000 },
+	{ id = "Antennas", name = "Antennas", icon = "⌁", price = 1500 },
+	{ id = "Spoiler", name = "Spoiler", icon = "◢", price = 2000 },
+	{ id = "WingLights", name = "Wing Lights", icon = "✦", price = 2500 },
+	{ id = "Flames", name = "Engine Flames", icon = "▲", price = 6000 },
+	{ id = "Halo", name = "Halo", icon = "○", price = 8000 },
 	-- sponsor decals (invented brands, see Shared/Ads)
 	{ id = "Decal_NovaCola", name = "Nova Cola decal", icon = "", price = 1200 },
 	{ id = "Decal_Hyperion", name = "Hyperion decal", icon = "", price = 1200 },
@@ -830,18 +830,18 @@ Config.Run = {
 
 -- Power-ups (picked up in flight, last Config.Run.powerupSeconds)
 Config.Powerups = {
-	Magnet = { icon = "🧲", color = Config.Palette.red, text = "MAGNET" },
-	Bubble = { icon = "🫧", color = Config.Palette.cyan, text = "BUBBLE SHIELD" },
-	Double = { icon = "✖2", color = Config.Palette.orange, text = "DOUBLE CREDITS" },
-	Phase = { icon = "👻", color = Config.Palette.white, text = "PHASE: fly through rocks" },
+	Magnet = { icon = "MAG", color = Config.Palette.red, text = "MAGNET" },
+	Bubble = { icon = "SHIELD", color = Config.Palette.cyan, text = "BUBBLE SHIELD" },
+	Double = { icon = "x2", color = Config.Palette.orange, text = "DOUBLE CREDITS" },
+	Phase = { icon = "PHASE", color = Config.Palette.white, text = "PHASE: fly through rocks" },
 }
 
 -- Permanent upgrades (credits). price = base * (level + 1) for the next level.
 Config.Upgrades = {
-	{ id = "Duration", name = "Power-up Duration", icon = "⏱", max = 5, base = 600, desc = "+1s per level" },
-	{ id = "Magnet", name = "Magnet Range", icon = "🧲", max = 5, base = 500, desc = "+8 studs per level" },
-	{ id = "Shield", name = "Extra Shield", icon = "🛡", max = 2, base = 4000, desc = "+1 shield per run" },
-	{ id = "HeadStart", name = "Head Start", icon = "🚀", max = 3, base = 2500, desc = "start 400 m further" },
+	{ id = "Duration", name = "Power-up Duration", icon = "◷", max = 5, base = 600, desc = "+1s per level" },
+	{ id = "Magnet", name = "Magnet Range", icon = "◎", max = 5, base = 500, desc = "+8 studs per level" },
+	{ id = "Shield", name = "Extra Shield", icon = "⛉", max = 2, base = 4000, desc = "+1 shield per run" },
+	{ id = "HeadStart", name = "Head Start", icon = "▲", max = 3, base = 2500, desc = "start 400 m further" },
 }
 Config.HeadStartPerLevel = 400
 

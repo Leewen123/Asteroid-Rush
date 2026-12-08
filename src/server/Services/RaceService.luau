@@ -1,6 +1,6 @@
 -- Races on the 4 circuits (Config.Circuits). Racers fly the same seeded asteroid field to the
 -- finish line. A crash costs a respawn cooldown (Mario Kart style), then you fly on from where you
--- crashed. Bots fill the empty seats (shown with a 🤖).
+-- crashed. Bots fill the empty seats (shown with a ).
 --
 -- Two kinds of race:
 --   free-for-all  public queue (RACE) and training (TRAIN, bots only, no rewards)
@@ -96,7 +96,7 @@ local function newBot(race: Race, rng: Random, names: { string }, team: number?)
 	end
 	table.sort(points)
 	return {
-		name = "🤖 " .. name,
+		name = " " .. name,
 		ship = ships[rng:NextInteger(1, #ships)],
 		paint = Config.Paints[rng:NextInteger(1, #Config.Paints)].id,
 		decor = Config.Decors[rng:NextInteger(1, #Config.Decors)].id,
@@ -431,7 +431,7 @@ function RaceService:Request(player: Player, action: string, arg: any): (boolean
 		local profile = self.services.DataService:Get(player)
 		local devUnlock = RunService:IsStudio() and player:GetAttribute("DevUnlock") -- (Studio test switch)
 		if profile.trophies < circuit.trophies and not devUnlock then
-			return false, `🔒 {circuit.name} needs {circuit.trophies} 🏆`
+			return false, ` {circuit.name} needs {circuit.trophies} ★`
 		end
 		if raceOf[player] then
 			return false, "Already racing."

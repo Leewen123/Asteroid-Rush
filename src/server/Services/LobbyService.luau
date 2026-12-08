@@ -264,16 +264,16 @@ function LobbyService:_build(folder: Folder)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 0.72)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.LuckiestGuy
+		label.Font = Enum.Font.GothamBlack
 		label.TextScaled = true
 		label.TextColor3 = gold
-		label.Text = "🏁 RACE"
+		label.Text = "RACE"
 		label.Parent = gui
 		local sub = Instance.new("TextLabel")
 		sub.Size = UDim2.fromScale(1, 0.28)
 		sub.Position = UDim2.fromScale(0, 0.72)
 		sub.BackgroundTransparency = 1
-		sub.Font = Enum.Font.FredokaOne
+		sub.Font = Enum.Font.GothamBold
 		sub.TextScaled = true
 		sub.TextColor3 = Color3.fromRGB(150, 230, 255)
 		sub.Text = "step on the pad"
@@ -285,17 +285,12 @@ function LobbyService:_build(folder: Folder)
 		holo[i] = box("HoloRing", Vector3.new(0.6, 0.3, 1.6), sq, NEON, Enum.Material.Neon)
 		holo[i].Transparency = 0.3
 	end
-	task.spawn(function()
-		local t = 0
-		while holo[1].Parent do
-			t += task.wait(1 / 20)
-			for i, piece in holo do
-				local a = i / #holo * math.pi * 2 + t * 0.8
-				piece.CFrame = CFrame.new(sq + Vector3.new(math.cos(a) * 6, 7 + math.sin(t * 2) * 0.4, math.sin(a) * 6))
-					* CFrame.Angles(0, -a, 0)
-			end
-		end
-	end)
+	-- (animated on each client every frame: HangarLifeController; server updates looked ~12 fps)
+	for i, piece in holo do
+		piece:SetAttribute("HoloRing", i)
+		piece:SetAttribute("HoloCount", #holo)
+		piece:SetAttribute("HoloCenter", sq)
+	end
 	-- light posts and rope barriers around the pad
 	local posts = {}
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -914,26 +909,15 @@ function LobbyService:_buildRooms(folder: Folder)
 	)
 	terminal("STORE", "Store", crystalPos + Vector3.new(0, 0, -15), crystalPos, ORANGE)
 	terminal("GALAXIES", "Galaxies", planetPos + Vector3.new(0, 0, -15), planetPos, CYAN)
-	task.spawn(function()
-		local t = 0
-		while planet.Parent do
-			t += task.wait(1 / 20)
-			for _, s in spinning do
-				if s.radius then
-					local a = t * s.speed
-					s.part.Position = s.center
-						+ CFrame.Angles(s.tilt, 0, 0)
-							:VectorToWorldSpace(Vector3.new(math.cos(a), 0, math.sin(a)) * s.radius)
-				elseif s.bob then
-					s.part.CFrame = CFrame.new(s.center + Vector3.new(0, math.sin(t * 1.5) * 1.2, 0))
-						* CFrame.Angles(0, t * s.speed, s.tilt)
-						* CFrame.Angles(s.tilt, 0, 0)
-				else
-					s.model:PivotTo(CFrame.new(s.center) * CFrame.Angles(s.tilt, t * s.speed, 0))
-				end
-			end
-		end
-	end)
+	-- (animated on each client every frame: HangarLifeController reads these attributes)
+	for _, spin in spinning do
+		local target = spin.model or spin.part
+		target:SetAttribute("Spin", if spin.radius then "moon" elseif spin.bob then "bob" else "orbit")
+		target:SetAttribute("SpinCenter", spin.center)
+		target:SetAttribute("SpinTilt", spin.tilt)
+		target:SetAttribute("SpinSpeed", spin.speed)
+		target:SetAttribute("SpinRadius", spin.radius or 0)
+	end
 	-- kiosks along the side walls, each under a big lit sign
 	local function kiosk(title: string, opens: string, pos: Vector3, facing: Vector3, color: Color3)
 		local back = CFrame.lookAt(pos, Vector3.new(facing.X, pos.Y, facing.Z))

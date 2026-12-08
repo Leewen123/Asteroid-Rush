@@ -40,7 +40,7 @@ function Ads.billboard(part: BasePart, face: Enum.NormalId, brand): Frame
 	title.Size = UDim2.new(1, -30, 0.62, 0)
 	title.Position = UDim2.fromOffset(15, 8)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.LuckiestGuy
+	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextStrokeColor3 = brand.color
@@ -51,7 +51,7 @@ function Ads.billboard(part: BasePart, face: Enum.NormalId, brand): Frame
 	tag.Size = UDim2.new(1, -30, 0.28, 0)
 	tag.Position = UDim2.fromScale(0, 0.66)
 	tag.BackgroundTransparency = 1
-	tag.Font = Enum.Font.FredokaOne
+	tag.Font = Enum.Font.GothamBold
 	tag.TextScaled = true
 	tag.TextColor3 = brand.color
 	tag.Text = brand.tagline
