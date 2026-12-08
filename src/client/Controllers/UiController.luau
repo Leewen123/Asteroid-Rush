@@ -245,7 +245,7 @@ function UiController:Start()
 		Ui.button({
 			Name = "Dev",
 			Size = UDim2.fromOffset(120, 36),
-			Position = UDim2.new(1, -136, 0, 16),
+			Position = UDim2.new(1, -136, 1, -150), -- (Studio only; clear of the Roblox top bar)
 			Text = "DEV +50k",
 			TextSize = 22,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
@@ -258,7 +258,7 @@ function UiController:Start()
 		godButton = Ui.button({
 			Name = "DevGod",
 			Size = UDim2.fromOffset(120, 36),
-			Position = UDim2.new(1, -136, 0, 370),
+			Position = UDim2.new(1, -136, 1, -104),
 			Text = "GOD: OFF",
 			TextSize = 20,
 			BackgroundColor3 = Color3.fromRGB(120, 60, 200),
@@ -308,41 +308,77 @@ function UiController:Start()
 		TextColor3 = C.muted,
 		Parent = menu,
 	})
-	local levelBadge = Ui.label({
+	-- level card (Arsenal-style): round orange badge with the level, a segmented XP bar
+	local Pal = Config.Palette
+	local levelCard = Ui.new("Frame", {
 		Name = "Level",
-		Size = UDim2.fromOffset(220, 34),
-		Position = UDim2.fromOffset(20, 16),
-		Text = "",
-		TextSize = 36,
-		Font = Ui.Fonts.title,
-		TextColor3 = C.gold,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.fromOffset(270, 74),
+		Position = UDim2.fromOffset(18, 14),
+		BackgroundColor3 = Pal.charcoal,
+		BackgroundTransparency = 0.08,
 		Parent = menu,
+	}, { Ui.corner(14), Ui.new("UIStroke", { Thickness = 2.5, Color = Pal.white, Transparency = 0.7 }) })
+	local badge = Ui.new("Frame", {
+		Size = UDim2.fromOffset(58, 58),
+		Position = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = Pal.orange,
+		Parent = levelCard,
+	}, {
+		Ui.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+		Ui.new("UIStroke", { Thickness = 3, Color = Pal.orange:Lerp(Color3.new(0, 0, 0), 0.45) }),
 	})
-	local xpBar = Ui.new("Frame", {
-		Size = UDim2.fromOffset(220, 14),
-		Position = UDim2.fromOffset(20, 54),
-		BackgroundColor3 = C.panel,
-		Parent = menu,
-	}, { Ui.corner(7), Ui.new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(15, 12, 30) }) })
-	local xpFill = Ui.new("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.gold,
-		Parent = xpBar,
-	}, { Ui.corner(7) })
-	local xpText = Ui.label({
-		Size = UDim2.fromOffset(220, 18),
-		Position = UDim2.fromOffset(20, 72),
-		Text = "",
-		TextSize = 20,
-		TextColor3 = C.muted,
+	local levelBadge = Ui.new("TextLabel", {
+		Size = UDim2.fromScale(0.8, 0.7),
+		Position = UDim2.fromScale(0.1, 0.15),
+		BackgroundTransparency = 1,
+		Font = Ui.Fonts.title,
+		TextScaled = true,
+		TextColor3 = Pal.white,
+		Text = "1",
+		Parent = badge,
+	})
+	Ui.outline(levelBadge, 2, Pal.orange:Lerp(Color3.new(0, 0, 0), 0.55))
+	Ui.new("TextLabel", {
+		Size = UDim2.fromOffset(120, 20),
+		Position = UDim2.fromOffset(76, 8),
+		BackgroundTransparency = 1,
+		Font = Ui.Fonts.title,
+		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = menu,
+		TextColor3 = Pal.white,
+		Text = "LEVEL",
+		Parent = levelCard,
+	})
+	local SEGMENTS = 10
+	local segments = {}
+	for k = 1, SEGMENTS do
+		segments[k] = Ui.new("Frame", {
+			Size = UDim2.fromOffset(15, 12),
+			Position = UDim2.fromOffset(76 + (k - 1) * 18, 32),
+			BackgroundColor3 = Pal.white,
+			BackgroundTransparency = 0.85,
+			Parent = levelCard,
+		}, { Ui.new("UICorner", { CornerRadius = UDim.new(0, 4) }) })
+	end
+	local xpText = Ui.new("TextLabel", {
+		Size = UDim2.fromOffset(180, 16),
+		Position = UDim2.fromOffset(76, 50),
+		BackgroundTransparency = 1,
+		Font = Ui.Fonts.body,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Pal.white:Lerp(Pal.indigo, 0.35),
+		Text = "",
+		Parent = levelCard,
 	})
 	local function refreshLevel()
 		local xp, nextXp = player:GetAttribute("XP") or 0, player:GetAttribute("XPNext") or 100
-		levelBadge.Text = `▶ LEVEL {player:GetAttribute("Level") or 1}`
-		xpFill.Size = UDim2.fromScale(math.clamp(xp / nextXp, 0, 1), 1)
+		levelBadge.Text = tostring(player:GetAttribute("Level") or 1)
+		local filled = math.floor(math.clamp(xp / nextXp, 0, 1) * SEGMENTS + 0.0001)
+		for k, seg in segments do
+			seg.BackgroundColor3 = if k <= filled then Pal.orange else Pal.white
+			seg.BackgroundTransparency = if k <= filled then 0 else 0.85
+		end
 		xpText.Text = `{Format.number(xp)} / {Format.number(nextXp)} XP`
 	end
 	for _, attribute in { "Level", "XP", "XPNext" } do

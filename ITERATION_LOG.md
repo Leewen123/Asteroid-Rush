@@ -348,3 +348,8 @@
 - Gifts are now one per day (UTC): Day 1..9 (200 to 6,000 credits), then it loops; claimed by hand with CLAIM, saved in the profile (profile.daily); missing a day restarts the streak at Day 1. Replaces the old automatic daily login reward (GameService._daily and Config.DailyRewards removed).
 - Cards: DAY n, amount, CLAIMED / CLAIM! / "in 13h 06m" (readable countdown to tomorrow) / LOCKED; only today's card claims; badge 1 when today's gift is ready. Studio switch DevGifts (server attribute) makes today's gift claimable again.
 - Tested: Day 1 claimed (credits 0 -> 200 with the coin animation), Day 2 counting down, badge cleared.
+
+## Level card; arrival camera; dev buttons
+- Top-left level card: rounded charcoal card, orange round badge with the level number, 10 rounded XP segments and the XP text.
+- New-ship arrival cutscene camera moved onto the deck by the glass (it was inside the RACE gate's flags).
+- Studio-only DEV / GOD buttons moved to the bottom right (they sat under the Roblox top bar and couldn't be clicked).

@@ -339,7 +339,7 @@ function HangarController:Arrive(shipId: string)
 	local crew: { Model } = {}
 	local car: Model? = nil
 	withCamera(function(camera)
-		local eye = H.displayPad + Vector3.new(-40, 22, 50)
+		local eye = H.displayPad + Vector3.new(-46, 16, 18) -- (on the deck, by the glass: the lobby is behind it)
 		-- fly in, turning toward the platform
 		play(2.4, function(t)
 			local e = easeInOut(t)
