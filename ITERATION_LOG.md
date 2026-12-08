@@ -359,3 +359,8 @@
 - The dashed cyan hologram ring over the RACE pad removed (server parts and client animation).
 - FREE GIFTS badge starts hidden (it showed the placeholder "Label" until the first server update).
 - Tested: loading screen shows and fades into a fully built lobby; no HoloRing parts left; badge shows 1.
+
+## No coin / XP display during races
+- Hub pills (credits, trophies) and FREE GIFTS now hide from the pre-race intro / launch cutscene on (client attribute InRace, set when a race starts, cleared back in the lobby); before, they only hid once the race world existed.
+- In-race HUD: the top-right coin wallet and the credits in the stats line removed; pickups still play the coin sound. Earnings show in the results.
+- Tested: training race intro and race show no coin counters; after the Galaxia News, InRace clears and the hub returns with the results (+2,315 credits, +467 XP).

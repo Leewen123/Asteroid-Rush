@@ -741,57 +741,15 @@ function UiController:Start()
 		TextStrokeTransparency = 0.3,
 		Parent = hud,
 	})
-	-- Wallet (top-right during a run): crystals fly into it
-	local wallet = Ui.label({
-		Name = "Wallet",
-		Size = UDim2.fromOffset(220, 50),
-		Position = UDim2.new(1, -240, 0, 20),
-		Text = "◆ 0",
-		TextSize = 40,
-		Font = Ui.Fonts.title,
-		TextColor3 = C.gold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = hud,
-	})
-	local walletScale = Instance.new("UIScale")
-	walletScale.Parent = wallet
+	-- no coin / XP counters during a race (they show in the results); a pickup only plays the coin sound
 	local coinSound = Instance.new("Sound")
 	coinSound.SoundId = Config.Sounds.coinBag
 	coinSound.Volume = 0.5
 	coinSound.Parent = gui
-	local walletCredits = 0
-	FlightController.Pickup.Event:Connect(function(from: Vector2, credits: number)
-		local inset = game:GetService("GuiService"):GetGuiInset()
-		local scale = gui:FindFirstChildOfClass("UIScale")
-		local k = if scale then scale.Scale else 1
-		local gem = Ui.label({
-			Size = UDim2.fromOffset(40, 40),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(from.X / k, (from.Y + inset.Y) / k),
-			Text = "",
-			TextSize = 34,
-			Parent = hud,
-		})
-		local target = wallet.AbsolutePosition + wallet.AbsoluteSize / 2
-		local tween = TweenService:Create(
-			gem,
-			TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Position = UDim2.fromOffset((target.X + 60) / k, (target.Y + inset.Y) / k), TextSize = 20 }
-		)
-		tween.Completed:Connect(function()
-			gem:Destroy()
-			walletCredits += credits
-			wallet.Text = `◆ {Format.number(walletCredits)}`
-			coinSound:Play()
-			walletScale.Scale = 1.3
-			TweenService:Create(walletScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		end)
-		tween:Play()
+	FlightController.Pickup.Event:Connect(function()
+		coinSound:Play()
 	end)
-	UiController.ResetWallet = function()
-		walletCredits = 0
-		wallet.Text = "◆ 0"
-	end
+	UiController.ResetWallet = function() end
 
 	local infoLabel = Ui.label({
 		Size = UDim2.new(1, 0, 0, 26),
@@ -834,7 +792,7 @@ function UiController:Start()
 			then ` ·   best lap {state.race.bestLap or "-"}   ·   {Format.number(math.max(0, state.race.toGo))} m to go`
 			else ""
 		infoLabel.Text =
-			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   {state.crystals} crystals   ·   {state.shields} shields{lapInfo}{extra}`
+			`{math.floor(state.speed)} km/s   ·   {state.crystals} crystals   ·   {state.shields} shields{lapInfo}{extra}`
 	end)
 	FlightController.Popup.Event:Connect(function(text, color)
 		popupCount += 1
@@ -963,6 +921,7 @@ function UiController:Start()
 		hud.Visible = false
 		if not run.race then
 			UiController.Music(false) -- races keep their music while you spectate
+			player:SetAttribute("InRace", false)
 		end
 		local ok, result = Remotes.Request:InvokeServer("EndRun", run)
 		resultTitle.Text = if ok and result.finished then "FINISHED!" else "DIDN'T FINISH"
@@ -1003,6 +962,7 @@ function UiController:Start()
 		RaceShow.news(data, log, podium, FlightController.buildShip, racerDef)
 		RaceShow.fade(function()
 			FlightController.CleanupRace()
+			player:SetAttribute("InRace", false)
 			hud.Visible = false
 			UiController.Music(false)
 			results.Visible = true
@@ -1088,6 +1048,7 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = false
 		UiController.Music(true)
+		player:SetAttribute("InRace", true) -- (client only) hides the hub pills from the intro on
 		-- the pre-race show fills the time until everyone launches (minus the launch cutscene)
 		if race.startIn and race.racers then
 			-- show, countdown and the whole grid launching together (ends when the race starts)

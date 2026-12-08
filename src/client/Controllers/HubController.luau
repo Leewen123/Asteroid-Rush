@@ -415,7 +415,8 @@ function HubController:Start()
 
 	-- countdowns, card states, the badge; the HUD hides during races
 	RunService.Heartbeat:Connect(function()
-		local inRun = workspace:FindFirstChild("Run") ~= nil
+		-- in a race from the intro / launch cutscene until back in the lobby (UiController sets InRace)
+		local inRun = workspace:FindFirstChild("Run") ~= nil or player:GetAttribute("InRace") == true
 		-- hidden in races and while the menu is open (it shows the same numbers)
 		local main = player.PlayerGui:FindFirstChild("AsteroidRush")
 		local gate = main and main:FindFirstChild("MenuGate")
