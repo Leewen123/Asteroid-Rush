@@ -1022,6 +1022,10 @@ function FlightController:Run(
 
 	local fov = 70 -- eased toward the speed-based target
 	local wasAtWall = false -- tube wall touch feedback
+	-- route forks: the route you took (0 = main line) and its tube's current centre offset
+	local routeKey: string? = nil
+	local routeSide = 0
+	local routeCx, routeCy = 0, 0
 	-- Permanent upgrades
 	local function up(id: string): number
 		return player:GetAttribute("Up_" .. id) or 0
@@ -1036,9 +1040,14 @@ function FlightController:Run(
 	local function W(a: number, b: number, c: number): Vector3
 		return F(a, b, c).Position
 	end
-	-- Route splits (races, Config.Run.splits): where a stretch of the track is split in two lanes by a
-	-- divider. Returns nil outside a split; else its start/end (absolute track distance), the
-	-- divider's current half width (it widens over splitRamp studs) and how far into it sz is.
+	-- Route forks (races, Config.Run.splits): where the track divides into two separate routes.
+	-- splitAt returns nil outside a fork; else its key, start/end (absolute track distance), how
+	-- far into it sz is, and each route's offset from the main line (bx sideways, by up/down):
+	-- they open up over the first 30%, stay apart, then merge back over the last 30%.
+	local function smooth01(a: number, b: number, t: number): number
+		local k = math.clamp((t - a) / (b - a), 0, 1)
+		return k * k * (3 - 2 * k)
+	end
 	local function splitAt(sz: number)
 		if not circuit then
 			return nil
@@ -1049,16 +1058,37 @@ function FlightController:Run(
 			local s0 = sp.at * lap
 			if s >= s0 and s <= s0 + sp.length then
 				local along = s - s0
+				local k = along / sp.length
+				local bump = smooth01(0, 0.3, k) * (1 - smooth01(0.7, 1, k))
 				return {
 					index = i,
+					key = `{math.floor(sz / lap)}:{i}`,
 					from = sz - along,
 					to = sz - along + sp.length,
 					along = along,
-					gap = R.splitGap * math.clamp(along / R.splitRamp, 0, 1),
+					k = k,
+					bx = R.splitSpreadX * bump,
+					by = R.splitSpreadY * bump,
 				}
 			end
 		end
 		return nil
+	end
+	-- the centre of a route at sz: side -1 = SAFE (left, low), +1 = BOOST (right, high), 0 = main
+	local function routeCentre(sz: number, side: number): (number, number)
+		local sp = if side ~= 0 then splitAt(sz) else nil
+		if not sp then
+			return 0, 0
+		end
+		return side * sp.bx, side * sp.by
+	end
+	-- the centres of every tube at sz (one, or two inside a fork)
+	local function tubeCentres(sz: number): { { number } }
+		local sp = splitAt(sz)
+		if sp and sp.bx > 0.5 then
+			return { { -sp.bx, -sp.by }, { sp.bx, sp.by } }
+		end
+		return { { 0, 0 } }
 	end
 	-- no head start in races (everyone starts on the same line)
 	local headStart = if circuit then 0 else up("HeadStart") * Config.HeadStartPerLevel
@@ -1158,18 +1188,25 @@ function FlightController:Run(
 		local perRow = math.min(R.maxRocks, diff.rocks * mode.rocks)
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
-		if splitAt(rowZ) and x0 + C / 2 > 0 then
-			count = math.floor(count * (1 + R.splitBoostExtra) + 0.5) -- the BOOST lane is busier
+		if splitAt(rowZ) and y0 + C / 2 > 0 then
+			count = math.floor(count * (1 + R.splitBoostExtra) + 0.5) -- the BOOST route (high) is busier
 		end
 		-- one asteroid (random shape) at (rx, ry, rz) in run space
 		local function makeRock(rx: number, ry: number, rz: number, radius: number)
-			-- route split: nothing in the divider's band, and the SAFE lane (left) is sparse
+			-- route fork: rocks only in the two route tubes (the gap between them stays clear), sparse
+			-- on the SAFE route
 			local split = splitAt(rz)
-			if split then
-				if math.abs(rx) < R.splitGap + radius + 3 then
-					return
+			if split and split.bx > 0.5 then
+				local side = 0
+				for _, sd in { -1, 1 } do
+					if
+						math.abs(rx - sd * split.bx) <= R.tubeX + 20
+						and math.abs(ry - sd * split.by) <= R.tubeY + 20
+					then
+						side = sd
+					end
 				end
-				if rx < 0 and cellRng:NextNumber() > R.splitSafeKeep then
+				if side == 0 or (side < 0 and cellRng:NextNumber() > R.splitSafeKeep) then
 					return
 				end
 			end
@@ -1202,8 +1239,8 @@ function FlightController:Run(
 					Name = "Rock",
 					Size = size,
 					Color = color:Lerp(
-						if shade > 0 then Config.Palette.white else Config.Palette.charcoal,
-						math.abs(shade)
+						if tone > 0 then Config.Palette.white else Config.Palette.charcoal,
+						math.abs(tone)
 					),
 					Material = Enum.Material.SmoothPlastic,
 					Parent = folder,
@@ -1551,7 +1588,17 @@ function FlightController:Run(
 				for cy = ccy - R.cellsY, ccy + R.cellsY do
 					-- races: only the tube around the track (and one cell of rocks lining its walls)
 					local inTube = not circuit
-						or (math.abs((cx + 0.5) * C) <= R.tubeX + C and math.abs((cy + 0.5) * C) <= R.tubeY + C)
+					if circuit then
+						-- only cells around a tube (two tubes inside a fork) and one cell of rocks lining it
+						for _, centre in tubeCentres(cz * R.slab) do
+							if
+								math.abs((cx + 0.5) * C - centre[1]) <= R.tubeX + C
+								and math.abs((cy + 0.5) * C - centre[2]) <= R.tubeY + C
+							then
+								inTube = true
+							end
+						end
+					end
 					if inTube and not cells[`{cx},{cy},{cz}`] then
 						spawnCell(cx, cy, cz)
 					end
@@ -1603,18 +1650,21 @@ function FlightController:Run(
 	local function buildSign(sz: number, checkpoint: boolean)
 		local parts = {}
 		local tx, ty = R.tubeX + 4, R.tubeY + 4
-		if checkpoint then
-			-- a full frame around the tube, thick
-			for _, s in { -1, 1 } do
-				table.insert(parts, signBar(Vector3.new(tx * 2 + 3, 1.6, 1.6), F(0, s * ty, sz)))
-				table.insert(parts, signBar(Vector3.new(1.6, ty * 2 + 3, 1.6), F(s * tx, 0, sz)))
-			end
-		else
-			-- four corner brackets
-			for _, sx in { -1, 1 } do
-				for _, sy in { -1, 1 } do
-					table.insert(parts, signBar(Vector3.new(12, 0.6, 0.6), F(sx * (tx - 6), sy * ty, sz)))
-					table.insert(parts, signBar(Vector3.new(0.6, 12, 0.6), F(sx * tx, sy * (ty - 6), sz)))
+		for _, c in tubeCentres(sz) do -- (two tubes inside a route fork)
+			local ox, oy = c[1], c[2]
+			if checkpoint then
+				-- a full frame around the tube, thick
+				for _, s in { -1, 1 } do
+					table.insert(parts, signBar(Vector3.new(tx * 2 + 3, 1.6, 1.6), F(ox, oy + s * ty, sz)))
+					table.insert(parts, signBar(Vector3.new(1.6, ty * 2 + 3, 1.6), F(ox + s * tx, oy, sz)))
+				end
+			else
+				-- four corner brackets
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						table.insert(parts, signBar(Vector3.new(12, 0.6, 0.6), F(ox + sx * (tx - 6), oy + sy * ty, sz)))
+						table.insert(parts, signBar(Vector3.new(0.6, 12, 0.6), F(ox + sx * tx, oy + sy * (ty - 6), sz)))
+					end
 				end
 			end
 		end
@@ -1688,12 +1738,12 @@ function FlightController:Run(
 		end
 	end
 
-	-- the tube's edges: see-through yellow barriers that fade in as you get close to them, so you
-	-- can see why you can't go further (left, right, top, bottom; built on the first race frame).
-	-- Each is a translucent yellow panel with glowing edges, turned toward the ship like a shield
-	-- ahead of it (a panel lying flat along the wall would be seen edge-on by the chase camera).
+	-- the tube's edges: a light grid of thin lines lying on the wall near the ship, fading in as
+	-- you get close, so you see why you can't go further without anything in your face
+	-- (left, right, top, bottom; built on the first race frame)
 	local barriers = nil
-	local BARRIER_YELLOW = Color3.fromRGB(255, 205, 40)
+	local GRID_COLOR = Config.Palette.cyan:Lerp(Config.Palette.white, 0.5)
+	local GRID_LEN, GRID_SIZE, GRID_STEP = 64, 36, 8 -- along the track, across, line spacing
 	local function updateBarriers()
 		if not circuit then
 			return
@@ -1701,53 +1751,50 @@ function FlightController:Run(
 		if not barriers then
 			local list = {}
 			for _, spec in { { "x", -1 }, { "x", 1 }, { "y", -1 }, { "y", 1 } } do
-				local w, h = if spec[1] == "x" then 44 else 56, if spec[1] == "x" then 40 else 40
-				local pieces = {}
-				local function piece(size: Vector3, offset: CFrame, material: Enum.Material)
+				local lines = {}
+				local function line(size: Vector3, offset: CFrame)
 					local pt = part({
-						Name = "EdgeBarrier",
+						Name = "EdgeGrid",
 						Size = size,
-						Color = BARRIER_YELLOW,
-						Material = material,
+						Color = GRID_COLOR,
+						Material = Enum.Material.Neon,
 						Transparency = 1,
 						CanQuery = false,
 						Parent = folder,
 					})
-					pt:SetAttribute("StyleKeep", true) -- (not snapped to the palette: warning yellow)
-					table.insert(pieces, { p = pt, offset = offset, edge = material == Enum.Material.Neon })
+					pt:SetAttribute("StyleKeep", true)
+					table.insert(lines, { p = pt, offset = offset })
 				end
-				-- panel in its own frame: X across, Y up... laid out flat as a W x H rectangle
-				piece(Vector3.new(w, h, 0.2), CFrame.new(), Enum.Material.SmoothPlastic)
-				for _, sy in { -1, 1 } do
-					piece(Vector3.new(w, 0.5, 0.5), CFrame.new(0, sy * h / 2, 0), Enum.Material.Neon)
+				-- grid in the wall's own plane: local X across, local Z along the track
+				for k = -GRID_SIZE / 2, GRID_SIZE / 2, GRID_STEP do
+					line(Vector3.new(0.12, 0.12, GRID_LEN), CFrame.new(k, 0, 0))
 				end
-				for _, sx in { -1, 1 } do
-					piece(Vector3.new(0.5, h, 0.5), CFrame.new(sx * w / 2, 0, 0), Enum.Material.Neon)
+				for k = -GRID_LEN / 2, GRID_LEN / 2, GRID_STEP do
+					line(Vector3.new(GRID_SIZE, 0.12, 0.12), CFrame.new(0, 0, k))
 				end
-				table.insert(list, { pieces = pieces, axis = spec[1], sign = spec[2] })
+				table.insert(list, { lines = lines, axis = spec[1], sign = spec[2] })
 			end
 			barriers = list
 		end
-		local fade = 22 -- studs from the edge where the barrier starts to show
+		local fade = 18 -- studs from the edge where the grid starts to show
 		for _, b in barriers do
-			local pos = if b.axis == "x" then x else y
+			local pos = if b.axis == "x" then x - routeCx else y - routeCy
 			local limit = if b.axis == "x" then R.tubeX else R.tubeY
 			local close = math.clamp((pos * b.sign - (limit - fade)) / fade, 0, 1)
 			local cf
 			if close > 0 then
-				local cx = if b.axis == "x" then b.sign * (limit + 1) else math.clamp(x, -R.tubeX + 30, R.tubeX - 30)
-				local cy = if b.axis == "y" then b.sign * (limit + 1) else math.clamp(y, -R.tubeY + 23, R.tubeY - 23)
-				-- side walls: the panel stands upright, turned to face the ship; top/bottom: lying
-				-- flat, tilted toward the ship
-				local turn = if b.axis == "x"
-					then CFrame.Angles(0, b.sign * math.rad(-52), 0)
-					else CFrame.Angles(b.sign * math.rad(62), 0, 0)
-				cf = F(cx, cy, z + 28) * turn
+				-- on the wall, centred on the ship, reaching a little ahead of it
+				local cx = routeCx + (if b.axis == "x" then b.sign * (limit + 1.5) else x - routeCx)
+				local cy = routeCy + (if b.axis == "y" then b.sign * (limit + 1.5) else y - routeCy)
+				local lie = if b.axis == "x" then CFrame.Angles(0, 0, math.rad(90)) else CFrame.new()
+				cf = F(cx, cy, z + 14) * lie
 			end
-			for _, piece in b.pieces do
-				piece.p.Transparency = if piece.edge then 1 - close * 0.9 else 1 - close * 0.45
+			for _, l in b.lines do
+				-- faint at most, and fading toward the grid's ends
+				local ends = 1 - math.abs(l.offset.Z) / (GRID_LEN / 2) * 0.6
+				l.p.Transparency = 1 - close * 0.55 * ends
 				if cf then
-					piece.p.CFrame = cf * piece.offset
+					l.p.CFrame = cf * l.offset
 				end
 			end
 		end
@@ -1800,52 +1847,52 @@ function FlightController:Run(
 				table.insert(parts, p)
 			end
 		end
-		local laneX = (R.splitGap + R.tubeX) / 2
-		add(splitSign("<  SAFE", Pal.cyan, F(-laneX, R.tubeY - 6, s0 - 90)))
-		add(splitSign("BOOST  >", Pal.orange, F(laneX, R.tubeY - 6, s0 - 90)))
-		-- the divider: pylons every 20 studs, widening over the ramp, full tube height
-		for along = 0, length, 20 do
-			local gap = math.max(1.2, R.splitGap * math.clamp(along / R.splitRamp, 0, 1))
-			local cf = F(0, 0, s0 + along)
-			local pylon = part({
-				Name = "Divider",
-				Size = Vector3.new(gap * 2, R.tubeY * 2 + 16, 12),
-				CFrame = cf,
-				Color = Pal.charcoal,
-				Material = Enum.Material.Metal,
-				CanQuery = false,
-				Parent = folder,
-			})
-			table.insert(parts, pylon)
-			for _, side in { -1, 1 } do
-				local strip = part({
-					Name = "DividerStrip",
-					Size = Vector3.new(0.4, R.tubeY * 2 + 10, 1.2),
-					CFrame = cf * CFrame.new(side * (gap + 0.2), 0, 0),
-					Color = if side < 0 then Pal.cyan else Pal.orange,
-					Material = Enum.Material.Neon,
+		-- signs before the fork: which way is which (both look like they could be the cut)
+		add(splitSign("SAFE  (low)", Pal.cyan, F(-38, -R.tubeY + 12, s0 - 70)))
+		add(splitSign("BOOST  (high)", Pal.orange, F(38, R.tubeY - 10, s0 - 70)))
+		-- between the two routes: a layer of giant faceted asteroids, so you can't see across
+		local function offsets(along: number): (number, number)
+			local k = along / length
+			local bump = smooth01(0, 0.3, k) * (1 - smooth01(0.7, 1, k))
+			return R.splitSpreadX * bump, R.splitSpreadY * bump
+		end
+		local slabRng = Random.new(math.floor(s0))
+		for along = length * 0.16, length * 0.84, 34 do
+			local bx, by = offsets(along)
+			local thick = math.max(0, by * 2 - R.tubeY * 2 - 16) -- the gap between the two tubes
+			if thick > 6 then
+				local size = Vector3.new(R.tubeX * 2 + bx * 2, thick, 46)
+				local cf = F(0, 0, s0 + along)
+					* CFrame.Angles(0, 0, math.atan2(by, bx) - math.atan2(R.splitSpreadY, R.splitSpreadX))
+				local color = Color3.fromRGB(88, 88, 140):Lerp(Pal.charcoal, slabRng:NextNumber(0, 0.35))
+				local slab = part({
+					Name = "RouteRock",
+					Size = size,
+					CFrame = cf,
+					Color = color,
+					Material = Enum.Material.SmoothPlastic,
 					CanQuery = false,
 					Parent = folder,
 				})
-				strip:SetAttribute("StyleReward", side > 0)
-				table.insert(parts, strip)
+				slab:SetAttribute("StyleKeep", true)
+				table.insert(parts, slab)
+				local facet = part({
+					Name = "RouteRock",
+					Size = size * Vector3.new(0.86, 0.9, 0.86),
+					CFrame = cf * CFrame.Angles(0, math.rad(45), 0),
+					Color = color:Lerp(Pal.white, 0.1),
+					Material = Enum.Material.SmoothPlastic,
+					CanQuery = false,
+					Parent = folder,
+				})
+				facet:SetAttribute("StyleKeep", true)
+				table.insert(parts, facet)
 			end
 		end
-		table.insert(
-			parts,
-			part({
-				Name = "DividerTip",
-				Size = Vector3.new(1.6, R.tubeY * 2 + 20, 1.6),
-				CFrame = F(0, 0, s0 - 2),
-				Color = Pal.red,
-				Material = Enum.Material.Neon,
-				CanQuery = false,
-				Parent = folder,
-			})
-		)
-		-- boost rings down the BOOST lane, weaving up and down a little
-		for along = 40, length - 20, R.splitRingEvery do
-			local rx, ry, rz = laneX + math.sin(along / 70) * 10, math.sin(along / 55) * 14, s0 + along
+		-- the BOOST route: a weaving chain of orange boost rings (each gives the ring burst)
+		for along = length * 0.18, length * 0.86, R.splitRingEvery do
+			local bx, by = offsets(along)
+			local rx, ry, rz = bx + math.sin(along / 70) * 14, by + math.sin(along / 55) * 12, s0 + along
 			local ringParts = {}
 			for k = 0, 11 do
 				local a = k / 12 * math.pi * 2
@@ -1891,12 +1938,12 @@ function FlightController:Run(
 		local split = splitAt(z)
 		if split then
 			local key = `{math.floor(split.from / lap)}:{split.index}`
-			if not splitEntered[key] and split.along > R.splitRamp then
+			if not splitEntered[key] and split.k > 0.2 then
 				splitEntered[key] = true
-				if x > 0 then
-					FlightController.Popup:Fire("BOOST LANE: thread the rings!", Config.Palette.orange)
+				if routeSide > 0 then
+					FlightController.Popup:Fire("BOOST ROUTE: thread the rings!", Config.Palette.orange)
 				else
-					FlightController.Popup:Fire("SAFE LANE", Config.Palette.cyan)
+					FlightController.Popup:Fire("SAFE ROUTE", Config.Palette.cyan)
 				end
 			end
 		end
@@ -2318,13 +2365,15 @@ function FlightController:Run(
 			stationsReact(z, "A test pilot")
 		end
 		updateStations(now)
-		for _, g in ghosts do
+		for gname, g in ghosts do
 			if g.model then
 				local k = math.min(1, dt * 6)
 				g.x += (g.sx - g.x) * k
 				g.y += (g.sy - g.y) * k
 				g.z = g.sz + g.vz * math.min(now - g.st, 0.6)
-				FlightController.placeShip(g.model, F(g.x, g.y, g.z))
+				-- at a fork each rival takes a route (half of them each way, by name)
+				local ox, oy = routeCentre(g.z, if string.byte(gname, 1) % 2 == 0 then 1 else -1)
+				FlightController.placeShip(g.model, F(g.x + ox, g.y + oy, g.z))
 			end
 		end
 		if finishLine then
@@ -3012,26 +3061,31 @@ function FlightController:Run(
 				end
 				return pos, vel, false
 			end
-			local hitX, hitY
-			x, vx, hitX = cushion(x, vx, R.tubeX)
-			y, vy, hitY = cushion(y, vy, R.tubeY)
+			-- route fork: your lean when it starts picks the route (up/right = BOOST, down/left =
+			-- SAFE), then you ride that route's tube as it moves away from the main line
+			local sp = splitAt(z)
+			if sp then
+				if routeKey ~= sp.key then
+					routeKey = sp.key
+					local lean = x / R.tubeX + y / R.tubeY
+					routeSide = if lean > 0.02 then 1 elseif lean < -0.02 then -1 elseif vx + vy >= 0 then 1 else -1
+				end
+			else
+				routeKey, routeSide = nil, 0
+			end
+			local ccx, ccy = routeCentre(z, routeSide)
+			x += ccx - routeCx
+			y += ccy - routeCy
+			routeCx, routeCy = ccx, ccy
+			local hitX, hitY, relX, relY
+			relX, vx, hitX = cushion(x - ccx, vx, R.tubeX)
+			relY, vy, hitY = cushion(y - ccy, vy, R.tubeY)
+			x, y = relX + ccx, relY + ccy
 			local atWall = hitX or hitY
 			if atWall and not wasAtWall then
 				Juice.pulse(Config.Palette.cyan, 0.18, 0.4) -- a light touch when you reach the wall
 			end
 			wasAtWall = atWall
-			-- route split: the divider is solid; you stay in the lane you entered
-			local split = splitAt(z)
-			if split and split.gap > 0 then
-				local side = if x > 0 or (x == 0 and vx >= 0) then 1 else -1
-				local edge = split.gap + R.shipRadius
-				if x * side < edge then
-					x = side * edge
-					if vx * side < 0 then
-						vx = 0
-					end
-				end
-			end
 			updateBarriers()
 		else
 			x += vx * dt
@@ -3224,7 +3278,11 @@ function FlightController:Run(
 		-- bank from the steering as seen in the rolled view
 		local svx, svy = vx * cr + vy * sr, -vx * sr + vy * cr
 		bank = CFrame.Angles(math.rad(svy * -0.25), 0, math.rad(-svx * 0.5))
-		local shipCf = F(x, y, z) * rollCf
+		-- on a fork route the ship (and the chase camera) point along the route's climb / dive
+		local ax, ay = routeCentre(z + 3, routeSide)
+		local bx, by = routeCentre(z - 3, routeSide)
+		local routeTilt = CFrame.Angles(math.atan((ay - by) / 6), -math.atan((ax - bx) / 6), 0)
+		local shipCf = F(x, y, z) * routeTilt * rollCf
 		FlightController.placeShip(ship, shipCf * bank)
 		local blink = os.clock() < invulnerableUntil
 			and os.clock() >= boostAuraUntil

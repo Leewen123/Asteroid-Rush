@@ -315,3 +315,9 @@
 ## Phase 4 (part 1): hero ship colours, faceted asteroids
 - Ships on the palette: Scout = racing red hero (reference ship), Dart white, Blaze orange, Viper cyan, Specter pale, Phantom charcoal with red glow, Titan deep red, Nova indigo. Charcoal trim, cyan canopy glass, a racing stripe down every hull (white, or charcoal on pale hulls).
 - Asteroids are low-poly: faceted boulders (a cube and a second cube turned through it), bevelled slabs, faceted clusters. No round balls left.
+
+## Route forks (replaces the half-tube split) + light edge grid
+- The splits are now real forks: the tube divides into two separate routes that rejoin later (Config.Run.splits at 26% and 64% of a lap, 640/600 studs). BOOST climbs high and a little right (denser rocks + a weaving chain of orange boost rings); SAFE dives low and a little left (sparse rocks). The routes open over the first 30%, stay ~190 studs apart vertically, merge over the last 30%. A layer of giant faceted asteroids fills the gap so you can't see across.
+- Your lean when the fork starts picks the route (up/right = BOOST, down/left = SAFE); you then ride that route's tube (walls, cushion and edge grid follow it), and the ship and chase camera pitch / yaw along the route's climb or dive. Tube markers and checkpoints are drawn around both tubes; rival ghosts take one route each (by name). Signs "SAFE (low)" / "BOOST (high)" before the fork.
+- Tested: holding W into the first fork took the BOOST route; the ship's offset from the main line went (0, 45) -> (55, 140) between 530 and 710 m.
+- Edge barrier: replaced the thick yellow panel by a faint grid of thin lines lying on the wall next to the ship (fades in over the last 18 studs).
