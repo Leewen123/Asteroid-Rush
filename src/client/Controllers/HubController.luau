@@ -175,15 +175,12 @@ function HubController:Start()
 			})
 			corner(coin, 17)
 			stroke(coin, P.charcoal, 2.5)
-			text(
-				coin,
-				{
-					Size = UDim2.fromScale(0.62, 0.62),
-					Position = UDim2.fromScale(0.19, 0.19),
-					Text = if kind == "credits" then "◆" else "★",
-					TextColor3 = P.white,
-				}
-			)
+			text(coin, {
+				Size = UDim2.fromScale(0.62, 0.62),
+				Position = UDim2.fromScale(0.19, 0.19),
+				Text = if kind == "credits" then "◆" else "★",
+				TextColor3 = P.white,
+			})
 			-- burst out, then curve into the pill
 			local burst = from + Vector2.new(math.cos(i * 2.4), math.sin(i * 2.4)) * math.random(50, 120)
 			task.delay((i - 1) * 0.045, function()
@@ -223,12 +220,14 @@ function HubController:Start()
 			end)
 		end
 	end
-	-- any increase plays the animation; decreases (purchases) just update the number
+	-- the animation plays only for a CLAIM (HubController.claimUntil, set by the claim button);
+	-- every other change (race pay, purchases...) just updates the number
 	for kind, attribute in { credits = "Credits", trophies = "Trophies" } do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			local value = player:GetAttribute(attribute) or 0
 			local entry = shown[kind]
-			if value > entry.value then
+			if value > entry.value and os.clock() < (HubController.claimUntil or 0) then
+				HubController.claimUntil = nil
 				HubController.Reward(kind, value - entry.value, value)
 			else
 				entry.value = value
@@ -350,8 +349,13 @@ function HubController:Start()
 			ZIndex = 13,
 		})
 		card.Activated:Connect(function()
-			HubController.rewardFrom = card.AbsolutePosition + card.AbsoluteSize / 2 -- coins fly from the card
+			-- a claim: the coins fly from the card into the credits pill
+			HubController.rewardFrom = card.AbsolutePosition + card.AbsoluteSize / 2
+			HubController.claimUntil = os.clock() + 5
 			local ok, message = Remotes.Request:InvokeServer("ClaimGift", i)
+			if not ok then
+				HubController.claimUntil, HubController.rewardFrom = nil, nil
+			end
 			if ok then
 				local s = Ui.new("UIScale", { Parent = card })
 				s.Scale = 1.12
