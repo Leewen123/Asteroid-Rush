@@ -771,6 +771,15 @@ Config.Run = {
 	tubeCushion = 12, -- outward speed fades to zero over the last studs before a tube wall
 	markerSpacing = 160, -- tube corner markers along the track
 	checkpoints = 4, -- checkpoint arches per lap (split times)
+	-- Route splits (races): twice per lap a solid divider splits the tube into two lanes.
+	-- Left = SAFE (few rocks), right = BOOST (denser rocks, a chain of boost rings = time gained).
+	-- `at` = fraction of the lap where the split starts, `length` in studs. Same spots every lap.
+	splits = { { at = 0.3, length = 340 }, { at = 0.68, length = 320 } },
+	splitGap = 9, -- the divider's half width (studs)
+	splitRamp = 50, -- the divider widens over its first studs (eases you to your side)
+	splitRingEvery = 48, -- boost ring spacing in the BOOST lane
+	splitSafeKeep = 0.3, -- share of rocks kept in the SAFE lane
+	splitBoostExtra = 0.5, -- extra rocks in the BOOST lane (x count)
 	viewDistance = 600, -- asteroids are spawned this far ahead
 	cellSize = 60, -- the field is cut into cells this wide/tall (and `slab` deep)
 	cellsX = 3, -- cells kept on each side of the ship (endless field, no walls)

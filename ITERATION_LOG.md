@@ -307,8 +307,7 @@
 - Race edge: a translucent yellow barrier with glowing edges fades in within 22 studs of a tube wall, angled toward the ship so the chase camera sees it.
 - Guide arrow hidden inside rooms.
 
-## NEXT (planned, not built yet): alternative paths / route splits
-- Twice per lap (Config.Run.splits, at fixed lap fractions, ~350 studs long) a solid divider (pylons with neon stripes, wedge tip) splits the tube into two lanes; signs ~120 studs before the fork.
-- SAFE lane (left, cyan): rocks thinned to ~30%. BOOST lane (right, orange): denser rocks + a chain of boost rings every ~55 studs (reuse ring burst) = real time gain for the risk.
-- Divider acts like a tube wall (cushion from x = 0 band, gap ramps in over the first 40 studs so you're eased to your side). Same spots every lap; server untouched (distance-based).
-- Hooks in FlightController: makeRock skip/thin by lane inside split range, updateSplits() next to updateSigns() for divider/signs/rings, divider cushion after the tube cushion.
+## Route splits: alternative paths
+- Twice per lap (Config.Run.splits at 30% and 68% of a lap, 340/320 studs) a solid divider splits the tube: SAFE lane on the left (70% of the rocks removed), BOOST lane on the right (50% more rocks and a weaving chain of orange boost rings every 48 studs, each giving the ring speed burst). Same spots every lap.
+- Signs over both lanes 90 studs before the fork, "ROUTE SPLIT AHEAD" popup, a lane popup once you're in. The divider (charcoal pylons, cyan face on the SAFE side, orange on BOOST, red tip) widens over 50 studs, gently easing you to the side you were on; it's solid (cushion like the tube walls). Rocks never spawn in its band.
+- Tested in Studio: flying straight with no input, the ship eased from x = 0 to 11.2 between 600 and 666 m and stayed in its lane. Server untouched (distance-based).

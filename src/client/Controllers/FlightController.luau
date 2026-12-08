@@ -1022,6 +1022,30 @@ function FlightController:Run(
 	local function W(a: number, b: number, c: number): Vector3
 		return F(a, b, c).Position
 	end
+	-- Route splits (races, Config.Run.splits): where a stretch of the track is split in two lanes by a
+	-- divider. Returns nil outside a split; else its start/end (absolute track distance), the
+	-- divider's current half width (it widens over splitRamp studs) and how far into it sz is.
+	local function splitAt(sz: number)
+		if not circuit then
+			return nil
+		end
+		local lap = track.lapLength
+		local s = sz % lap
+		for i, sp in R.splits do
+			local s0 = sp.at * lap
+			if s >= s0 and s <= s0 + sp.length then
+				local along = s - s0
+				return {
+					index = i,
+					from = sz - along,
+					to = sz - along + sp.length,
+					along = along,
+					gap = R.splitGap * math.clamp(along / R.splitRamp, 0, 1),
+				}
+			end
+		end
+		return nil
+	end
 	-- no head start in races (everyone starts on the same line)
 	local headStart = if circuit then 0 else up("HeadStart") * Config.HeadStartPerLevel
 	-- Studio test switch: DevStartDistance starts the run further (never in live games)
@@ -1120,8 +1144,21 @@ function FlightController:Run(
 		local perRow = math.min(R.maxRocks, diff.rocks * mode.rocks)
 		local count = math.floor(perRow * areaShare + cellRng:NextNumber())
 		local x0, y0 = cx * C, cy * C
+		if splitAt(rowZ) and x0 + C / 2 > 0 then
+			count = math.floor(count * (1 + R.splitBoostExtra) + 0.5) -- the BOOST lane is busier
+		end
 		-- one asteroid (random shape) at (rx, ry, rz) in run space
 		local function makeRock(rx: number, ry: number, rz: number, radius: number)
+			-- route split: nothing in the divider's band, and the SAFE lane (left) is sparse
+			local split = splitAt(rz)
+			if split then
+				if math.abs(rx) < R.splitGap + radius + 3 then
+					return
+				end
+				if rx < 0 and cellRng:NextNumber() > R.splitSafeKeep then
+					return
+				end
+			end
 			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
 			-- palette rock tint, lit or shadowed a little per rock (flat low-poly, ART_DIRECTION.md)
 			local shade = cellRng:NextNumber(-1, 1)
@@ -1684,6 +1721,164 @@ function FlightController:Run(
 			end
 		end
 	end
+	-- Route split visuals (races): entry signs over both lanes, the divider (charcoal pylons with
+	-- a cyan face on the SAFE side and an orange one on the BOOST side, a red tip), the chain of
+	-- boost rings in the BOOST lane (each one gives the ring burst), popups on approach / entry.
+	local splitBuilt = {} -- ["lap:index"] = { to, parts }
+	local splitAnnounced, splitEntered = {}, {}
+	local function splitSign(text: string, color: Color3, cf: CFrame)
+		local board = part({
+			Name = "SplitSign",
+			Size = Vector3.new(34, 8, 0.4),
+			CFrame = cf,
+			Color = Config.Palette.charcoal,
+			Material = Enum.Material.SmoothPlastic,
+			CanQuery = false,
+			Parent = folder,
+		})
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Back -- (racers arrive from +Z)
+		gui.CanvasSize = Vector2.new(420, 100)
+		gui.LightInfluence = 0
+		gui.Parent = board
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.Text = text
+		label.Parent = gui
+		local edge = part({
+			Name = "SplitSignEdge",
+			Size = Vector3.new(34, 0.5, 0.5),
+			CFrame = cf * CFrame.new(0, -4.2, 0.1),
+			Color = color,
+			Material = Enum.Material.Neon,
+			CanQuery = false,
+			Parent = folder,
+		})
+		edge:SetAttribute("StyleReward", color == Config.Palette.orange)
+		return { board, edge }
+	end
+	local function buildSplit(s0: number, length: number)
+		local Pal = Config.Palette
+		local parts = {}
+		local function add(list)
+			for _, p in list do
+				table.insert(parts, p)
+			end
+		end
+		local laneX = (R.splitGap + R.tubeX) / 2
+		add(splitSign("<  SAFE", Pal.cyan, F(-laneX, R.tubeY - 6, s0 - 90)))
+		add(splitSign("BOOST  >", Pal.orange, F(laneX, R.tubeY - 6, s0 - 90)))
+		-- the divider: pylons every 20 studs, widening over the ramp, full tube height
+		for along = 0, length, 20 do
+			local gap = math.max(1.2, R.splitGap * math.clamp(along / R.splitRamp, 0, 1))
+			local cf = F(0, 0, s0 + along)
+			local pylon = part({
+				Name = "Divider",
+				Size = Vector3.new(gap * 2, R.tubeY * 2 + 16, 12),
+				CFrame = cf,
+				Color = Pal.charcoal,
+				Material = Enum.Material.Metal,
+				CanQuery = false,
+				Parent = folder,
+			})
+			table.insert(parts, pylon)
+			for _, side in { -1, 1 } do
+				local strip = part({
+					Name = "DividerStrip",
+					Size = Vector3.new(0.4, R.tubeY * 2 + 10, 1.2),
+					CFrame = cf * CFrame.new(side * (gap + 0.2), 0, 0),
+					Color = if side < 0 then Pal.cyan else Pal.orange,
+					Material = Enum.Material.Neon,
+					CanQuery = false,
+					Parent = folder,
+				})
+				strip:SetAttribute("StyleReward", side > 0)
+				table.insert(parts, strip)
+			end
+		end
+		table.insert(
+			parts,
+			part({
+				Name = "DividerTip",
+				Size = Vector3.new(1.6, R.tubeY * 2 + 20, 1.6),
+				CFrame = F(0, 0, s0 - 2),
+				Color = Pal.red,
+				Material = Enum.Material.Neon,
+				CanQuery = false,
+				Parent = folder,
+			})
+		)
+		-- boost rings down the BOOST lane, weaving up and down a little
+		for along = 40, length - 20, R.splitRingEvery do
+			local rx, ry, rz = laneX + math.sin(along / 70) * 10, math.sin(along / 55) * 14, s0 + along
+			local ringParts = {}
+			for k = 0, 11 do
+				local a = k / 12 * math.pi * 2
+				local seg = part({
+					Name = "Ring",
+					Size = Vector3.new(3.4, 0.6, 0.6),
+					CFrame = F(rx, ry, rz)
+						* CFrame.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
+						* CFrame.Angles(0, 0, a + math.pi / 2),
+					Color = Pal.orange,
+					Material = Enum.Material.Neon,
+					Parent = folder,
+				})
+				seg:SetAttribute("StyleReward", true)
+				table.insert(ringParts, seg)
+			end
+			local entry = { part = ringParts[1], lumps = {}, x = rx, y = ry, z = rz }
+			for k = 2, #ringParts do
+				table.insert(entry.lumps, { part = ringParts[k] })
+			end
+			table.insert(rings, entry) -- passing it gives the usual ring burst
+		end
+		return parts
+	end
+	local function updateSplits()
+		if not circuit then
+			return
+		end
+		local lap = track.lapLength
+		for lapIndex = math.floor(z / lap), math.floor((z + R.viewDistance + 120) / lap) do
+			for i, sp in R.splits do
+				local s0 = lapIndex * lap + sp.at * lap
+				local key = `{lapIndex}:{i}`
+				if s0 + sp.length > z and s0 - 120 < z + R.viewDistance and not splitBuilt[key] then
+					splitBuilt[key] = { to = s0 + sp.length, parts = buildSplit(s0, sp.length) }
+				end
+				if not splitAnnounced[key] and z > s0 - 280 and z < s0 then
+					splitAnnounced[key] = true
+					FlightController.Popup:Fire("ROUTE SPLIT AHEAD", Config.Palette.white)
+				end
+			end
+		end
+		local split = splitAt(z)
+		if split then
+			local key = `{math.floor(split.from / lap)}:{split.index}`
+			if not splitEntered[key] and split.along > R.splitRamp then
+				splitEntered[key] = true
+				if x > 0 then
+					FlightController.Popup:Fire("BOOST LANE: thread the rings!", Config.Palette.orange)
+				else
+					FlightController.Popup:Fire("SAFE LANE", Config.Palette.cyan)
+				end
+			end
+		end
+		for _, built in splitBuilt do
+			if built.parts and built.to < z - 30 then
+				for _, p in built.parts do
+					p:Destroy()
+				end
+				built.parts = nil
+			end
+		end
+	end
+
 	local step -- the per-frame function (defined below, rebound after a revive)
 	local endRun -- clean up and fire Ended (defined below)
 	local raceTime: number? = nil -- seconds from the start to the finish line (races)
@@ -2794,6 +2989,18 @@ function FlightController:Run(
 				Juice.pulse(Config.Palette.cyan, 0.18, 0.4) -- a light touch when you reach the wall
 			end
 			wasAtWall = atWall
+			-- route split: the divider is solid; you stay in the lane you entered
+			local split = splitAt(z)
+			if split and split.gap > 0 then
+				local side = if x > 0 or (x == 0 and vx >= 0) then 1 else -1
+				local edge = split.gap + R.shipRadius
+				if x * side < edge then
+					x = side * edge
+					if vx * side < 0 then
+						vx = 0
+					end
+				end
+			end
 			updateBarriers()
 		else
 			x += vx * dt
@@ -2803,6 +3010,7 @@ function FlightController:Run(
 		-- Spawn ahead / clean up behind
 		updateCells()
 		updateSigns()
+		updateSplits()
 		checkSplits()
 		-- the record line follows the ship sideways so it's always in view, at the best distance
 		if not recordBeaten then
