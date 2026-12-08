@@ -333,3 +333,9 @@
 - Hub top bar: white credit pill (orange icon, "+" opens the store) and trophy pill; hidden during races.
 - Asteroid density roughly halved in every biome, walls/pillars halved, per-cell cap 14 -> 8 (playtest feedback: too hard).
 - Glyphs Gotham can't draw (X mark, misc icons) replaced by X / dots.
+
+## Round, chunky UI; UI sounds; tested both fork routes
+- Rounder popular-game look: buttons have 18px corners, a chunky outline (darker shade of the colour), a glossy top highlight, outlined text on coloured buttons and a bigger bounce; panels get 20px corners and a thicker border; every Ui.corner is rounder.
+- UI sounds on every button (soft tick on hover, click on press).
+- Hub pills hidden while the menu is open and drawn under the main UI (windows cover them).
+- Tested: SAFE route (S at the fork) went to (-55, -139) with the "SAFE ROUTE" popup; the halved asteroid field is clearly more open; full race to the Galaxia News works.

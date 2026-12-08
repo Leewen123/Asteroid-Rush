@@ -40,10 +40,13 @@ function Ui.stylePanel(frame: GuiObject, border: Color3?)
 	gradient.Parent = frame
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 1.5
-	stroke.Color = if border then border:Lerp(P.white, 0.4) else P.white
-	stroke.Transparency = 0.7
+	stroke.Thickness = 3
+	stroke.Color = if border then border:Lerp(P.white, 0.3) else P.white
+	stroke.Transparency = 0.55
 	stroke.Parent = frame
+	local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, math.max(corner.CornerRadius.Offset, 20))
+	corner.Parent = frame
 end
 
 Ui.Colors = {
@@ -99,8 +102,9 @@ function Ui.new(className: string, props, children)
 	return instance
 end
 
+-- (rounder than asked: a soft, chunky look like popular games)
 function Ui.corner(radius: number?)
-	return Ui.new("UICorner", { CornerRadius = UDim.new(0, radius or 8) })
+	return Ui.new("UICorner", { CornerRadius = UDim.new(0, math.max((radius or 10) * 1.6, 12)) })
 end
 
 function Ui.label(props)
@@ -124,7 +128,7 @@ function Ui.button(props, onClick)
 	local roleColor = Ui.role(props.BackgroundColor3)
 	local defaults = {
 		Font = Ui.Fonts.title,
-		TextColor3 = if roleColor == P.white or roleColor == P.orange then P.charcoal else P.white,
+		TextColor3 = if roleColor == P.white then P.charcoal else P.white,
 		TextSize = 22,
 		AutoButtonColor = false,
 	}
@@ -136,28 +140,35 @@ function Ui.button(props, onClick)
 	if typeof(defaults.Text) == "string" then
 		defaults.Text = string.upper(defaults.Text)
 	end
-	local button = Ui.new("TextButton", defaults, { Ui.corner(6) })
+	local button = Ui.new("TextButton", defaults, {
+		Ui.new("UICorner", { CornerRadius = UDim.new(0, 18) }),
+	})
+	-- a soft top-to-bottom shade
 	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215))
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 200))
 	gradient.Rotation = 90
 	gradient.Parent = button
+	-- chunky outline: darker shade of the button (a light one on charcoal buttons)
 	local border = Instance.new("UIStroke")
 	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	border.Thickness = 1.2
-	border.Color = P.white
-	border.Transparency = 0.8
+	border.Thickness = 3
+	border.Color = if roleColor == P.charcoal then P.white else roleColor:Lerp(Color3.new(0, 0, 0), 0.45)
+	border.Transparency = if roleColor == P.charcoal then 0.75 else 0
 	border.Parent = button
-	-- accent bar on the left edge
-	local barColor = if roleColor == P.charcoal then P.cyan else P.white
-	local bar = Ui.new("Frame", {
-		Name = "AccentBar",
-		Size = UDim2.new(0, 4, 1, -10),
-		Position = UDim2.fromOffset(5, 5),
-		BackgroundColor3 = barColor,
-		BackgroundTransparency = if roleColor == P.charcoal then 0 else 0.4,
+	-- glossy highlight over the top half
+	local shine = Ui.new("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, -10, 0.42, 0),
+		Position = UDim2.fromOffset(5, 4),
+		BackgroundColor3 = P.white,
+		BackgroundTransparency = if roleColor == P.charcoal then 0.92 else 0.78,
 		BorderSizePixel = 0,
 		Parent = button,
-	}, { Ui.corner(2) })
+	}, { Ui.new("UICorner", { CornerRadius = UDim.new(0, 14) }) })
+	-- outlined text on coloured buttons (reads like popular games)
+	if roleColor ~= P.charcoal then
+		Ui.outline(button, 2, roleColor:Lerp(Color3.new(0, 0, 0), 0.55))
+	end
 	-- grow from the centre when it bounces (UIScale grows from the AnchorPoint): re-anchor at the
 	-- centre while keeping the same on-screen spot
 	if button.AnchorPoint == Vector2.zero then
@@ -172,16 +183,19 @@ function Ui.button(props, onClick)
 			:Create(scale, TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = value })
 			:Play()
 	end
+	local baseShine = shine.BackgroundTransparency
 	local function hover(on: boolean)
-		TweenService:Create(bar, TweenInfo.new(0.15), {
-			Size = UDim2.new(0, if on then 7 else 4, 1, -10),
-			BackgroundColor3 = if on and roleColor == P.charcoal then P.red else barColor,
-		}):Play()
-		TweenService:Create(border, TweenInfo.new(0.15), { Transparency = if on then 0.45 else 0.8 }):Play()
+		TweenService
+			:Create(shine, TweenInfo.new(0.15), { BackgroundTransparency = if on then baseShine - 0.08 else baseShine })
+			:Play()
+		if roleColor == P.charcoal then
+			TweenService:Create(border, TweenInfo.new(0.15), { Transparency = if on then 0.35 else 0.75 }):Play()
+		end
 	end
 	button.MouseEnter:Connect(function()
-		to(1.04, 0.15)
+		to(1.06, 0.15)
 		hover(true)
+		Ui.sound("hover")
 	end)
 	button.MouseLeave:Connect(function()
 		to(1, 0.15)
@@ -193,8 +207,27 @@ function Ui.button(props, onClick)
 	button.MouseButton1Up:Connect(function()
 		to(1.04, 0.12)
 	end)
-	button.Activated:Connect(onClick)
+	button.Activated:Connect(function(...)
+		Ui.sound("click")
+		onClick(...)
+	end)
 	return button
+end
+
+-- UI sounds: a soft tick on hover, a click on press (one shared Sound each, played locally)
+local sounds = {}
+function Ui.sound(kind: string)
+	local s = sounds[kind]
+	if not s then
+		s = Instance.new("Sound")
+		s.SoundId = Config.Sounds.beep
+		s.Volume = if kind == "hover" then 0.05 else 0.18
+		s.PlaybackSpeed = if kind == "hover" then 2.4 else 1.7
+		s.Parent = game:GetService("SoundService")
+		sounds[kind] = s
+	end
+	s.TimePosition = 0
+	s:Play()
 end
 
 -- Shrink fixed-size panels on small screens

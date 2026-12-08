@@ -96,7 +96,7 @@ function HubController:Start()
 		Name = "Hub",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
-		DisplayOrder = 5,
+		DisplayOrder = -1, -- under the main UI: open windows cover the pills
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
@@ -267,7 +267,11 @@ function HubController:Start()
 	-- countdowns, card states, the badge; the HUD hides during races
 	RunService.Heartbeat:Connect(function()
 		local inRun = workspace:FindFirstChild("Run") ~= nil
-		hud.Visible = not inRun
+		-- hidden in races and while the menu is open (it shows the same numbers)
+		local main = player.PlayerGui:FindFirstChild("AsteroidRush")
+		local gate = main and main:FindFirstChild("MenuGate")
+		local menuOpen = gate ~= nil and gate.Visible and gate:FindFirstChild("Menu") ~= nil and gate.Menu.Visible
+		hud.Visible = not inRun and not menuOpen
 		if inRun and open then
 			HubController.ToggleGifts(false)
 		end
