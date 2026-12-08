@@ -34,6 +34,6 @@ do
 end
 
 -- lets the loading screen (ReplicatedFirst) lift once the controllers have built their UI
-task.delay(0.5, function()
+task.delay(1.5, function()
 	game:GetService("Players").LocalPlayer:SetAttribute("ClientReady", true)
 end)

@@ -364,3 +364,7 @@
 - Hub pills (credits, trophies) and FREE GIFTS now hide from the pre-race intro / launch cutscene on (client attribute InRace, set when a race starts, cleared back in the lobby); before, they only hid once the race world existed.
 - In-race HUD: the top-right coin wallet and the credits in the stats line removed; pickups still play the coin sound. Earnings show in the results.
 - Tested: training race intro and race show no coin counters; after the Galaxia News, InRace clears and the hub returns with the results (+2,315 credits, +467 XP).
+
+## Loading screen waits for everything
+- The loading screen lifted while assets were still streaming in. It now waits for: the place, the Lobby, the character (plus RequestStreamAroundAsync if streaming is on), the client controllers (ClientReady, now 1.5 s after start) and the client-built worlds (HangarLife, HangarClient); then preloads every asset in Workspace, Lighting, SoundService and PlayerGui (two passes, progress from the request queue), and lifts only once the download queue has stayed empty for a full second. Minimum 3 s, safety timeout 45 s.
+- Not yet tested in Studio (MCP disconnected).

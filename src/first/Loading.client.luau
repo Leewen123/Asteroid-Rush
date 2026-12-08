@@ -15,7 +15,7 @@ local CHARCOAL = Color3.fromRGB(30, 31, 38)
 local CYAN = Color3.fromRGB(63, 224, 240)
 local ORANGE = Color3.fromRGB(255, 165, 31)
 local WHITE = Color3.fromRGB(244, 246, 250)
-local MIN_TIME, MAX_TIME = 1.6, 25
+local MIN_TIME, MAX_TIME = 3, 45
 
 local function new(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
@@ -161,43 +161,71 @@ end
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
-step(0.2, "LOADING THE MOTHERSHIP")
+step(0.1, "LOADING THE MOTHERSHIP")
 
 -- 2. the lobby the server builds
-local lobby = workspace:WaitForChild("Lobby", MAX_TIME)
-step(0.35, "LOADING THE MOTHERSHIP")
+workspace:WaitForChild("Lobby", MAX_TIME)
+step(0.2, "LOADING THE MOTHERSHIP")
 
--- 3. preload its meshes, textures, decals and sounds (progress from the request queue)
-if lobby and not timedOut() then
-	local items = lobby:GetDescendants()
-	local total = #items
-	local done = 0
-	local finished = false
-	task.spawn(function()
-		ContentProvider:PreloadAsync({ lobby }, function()
-			done += 1
-		end)
-		finished = true
-	end)
-	while not finished and not timedOut() do
-		local queue = ContentProvider.RequestQueueSize
-		local frac = total > 0 and done / math.max(1, done + queue) or 1
-		step(0.35 + 0.4 * frac, "LOADING ASSETS")
-		task.wait(0.1)
-	end
-end
-step(0.75, "SPAWNING YOUR PILOT")
-
--- 4. the character, and the client controllers (init.client sets ClientReady)
+-- 3. the character (and, with streaming on, the area around the spawn)
 if not player.Character and not timedOut() then
 	player.CharacterAdded:Wait()
 end
-step(0.88, "STARTING ENGINES")
+local character = player.Character
+local root = character and character:WaitForChild("HumanoidRootPart", 10)
+if workspace.StreamingEnabled and root then
+	pcall(function()
+		player:RequestStreamAroundAsync((root :: BasePart).Position, 10)
+	end)
+end
+step(0.3, "SPAWNING YOUR PILOT")
+
+-- 4. the client controllers and the worlds they build (crew, showroom, hub UI)
 while not player:GetAttribute("ClientReady") and not timedOut() do
 	task.wait(0.1)
 end
--- one more beat so the lobby lighting, hub and menu settle under the cover
-task.wait(0.4)
+for _, name in { "HangarLife", "HangarClient" } do
+	workspace:WaitForChild(name, 8)
+end
+step(0.4, "BUILDING THE HANGAR")
+
+-- 5. preload every asset in use (meshes, textures, decals, sounds, sky, UI images)
+local function preload()
+	local targets = { workspace, game:GetService("Lighting"), game:GetService("SoundService") }
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		table.insert(targets, playerGui)
+	end
+	local finished = false
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(targets)
+		end)
+		finished = true
+	end)
+	local peak = 1
+	while not finished and not timedOut() do
+		local queue = ContentProvider.RequestQueueSize
+		peak = math.max(peak, queue)
+		step(0.4 + 0.45 * (1 - queue / peak), "LOADING ASSETS")
+		task.wait(0.1)
+	end
+end
+preload()
+-- a second pass picks up anything built while the first one ran
+preload()
+
+-- 6. settle: nothing left in the download queue for a full second
+step(0.9, "ALMOST THERE")
+local quietSince = os.clock()
+while not timedOut() do
+	if ContentProvider.RequestQueueSize > 0 then
+		quietSince = os.clock()
+	elseif os.clock() - quietSince > 1 then
+		break
+	end
+	task.wait(0.1)
+end
 while os.clock() - started < MIN_TIME do
 	task.wait(0.05)
 end
