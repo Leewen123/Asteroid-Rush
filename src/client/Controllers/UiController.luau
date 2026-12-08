@@ -798,7 +798,7 @@ function UiController:Start()
 			then ` ·   best lap {state.race.bestLap or "-"}   ·   {Format.number(math.max(0, state.race.toGo))} m to go`
 			else ""
 		infoLabel.Text =
-			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·    {state.crystals}   ·    {state.shields}{lapInfo}{extra}`
+			`{math.floor(state.speed)} km/s   ·   ◆ {state.credits}   ·   {state.crystals} crystals   ·   {state.shields} shields{lapInfo}{extra}`
 	end)
 	FlightController.Popup.Event:Connect(function(text, color)
 		popupCount += 1
