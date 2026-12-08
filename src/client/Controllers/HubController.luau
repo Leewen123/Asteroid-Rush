@@ -47,10 +47,10 @@ local function text(parent: Instance, props)
 end
 
 -- a white rounded pill: round coloured icon, amount, optional "+" button
-local function pill(parent: Instance, x: number, icon: string, iconColor: Color3, onPlus: (() -> ())?)
+local function pill(parent: Instance, row: number, icon: string, iconColor: Color3, onPlus: (() -> ())?)
 	local frame = Ui.new("Frame", {
-		Size = UDim2.fromOffset(170, 40),
-		Position = UDim2.new(0.5, x, 0, 10),
+		Size = UDim2.fromOffset(190, 40),
+		Position = UDim2.new(1, -206, 0, 10 + row * 52), -- stacked in the top-right corner
 		BackgroundColor3 = P.white,
 		Parent = parent,
 	})
@@ -118,6 +118,10 @@ function HubController:Start()
 	local hud = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 
 	------------------------------------------------------------------ top pills
+	-- the money / XP / trophy pills own the top-right corner, where Roblox's player list would sit
+	pcall(function()
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+	end)
 	local function openStore()
 		local uiController = require(script.Parent.UiController)
 		local open = uiController.Openers and uiController.Openers.Store
@@ -125,8 +129,36 @@ function HubController:Start()
 			open()
 		end
 	end
-	local creditPill, credits = pill(hud, -180, "◆", P.orange, openStore)
-	local trophyPill, trophies = pill(hud, 10, "★", P.cyan)
+	local creditPill, credits = pill(hud, 0, "◆", P.orange, openStore)
+	-- level / XP: the level in the badge, "XP / next" and a thin progress bar along the bottom
+	local _, xpLabel = pill(hud, 1, "1", P.red)
+	local xpPill = xpLabel.Parent :: Frame
+	local levelText = (xpPill:FindFirstChildWhichIsA("Frame") :: Frame):FindFirstChildWhichIsA("TextLabel") :: TextLabel
+	xpLabel.Size = UDim2.new(1, -50, 0.5, 0)
+	xpLabel.Position = UDim2.new(0, 42, 0.12, 0)
+	local xpBar = Ui.new("Frame", {
+		Size = UDim2.new(1, -54, 0, 8),
+		Position = UDim2.new(0, 42, 1, -14),
+		BackgroundColor3 = Color3.fromRGB(215, 218, 226),
+		Parent = xpPill,
+	})
+	corner(xpBar, 4)
+	local xpFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = P.red, Parent = xpBar })
+	corner(xpFill, 4)
+	local function refreshXp()
+		local level = player:GetAttribute("Level") or 1
+		local xp, nextXp = player:GetAttribute("XP") or 0, player:GetAttribute("XPNext") or 100
+		levelText.Text = tostring(level)
+		xpLabel.Text = `{Format.number(xp)} / {Format.number(nextXp)} XP`
+		TweenService:Create(xpFill, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {
+			Size = UDim2.fromScale(math.clamp(xp / math.max(1, nextXp), 0, 1), 1),
+		}):Play()
+	end
+	for _, attribute in { "Level", "XP", "XPNext" } do
+		player:GetAttributeChangedSignal(attribute):Connect(refreshXp)
+	end
+	refreshXp()
+	local trophyPill, trophies = pill(hud, 2, "★", P.cyan)
 
 	------------------------------------------------------------------ reward animation
 	-- Credits / trophies going up: a burst of coins (or stars) pops out of where the reward came

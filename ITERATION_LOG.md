@@ -368,3 +368,8 @@
 ## Loading screen waits for everything
 - The loading screen lifted while assets were still streaming in. It now waits for: the place, the Lobby, the character (plus RequestStreamAroundAsync if streaming is on), the client controllers (ClientReady, now 1.5 s after start) and the client-built worlds (HangarLife, HangarClient); then preloads every asset in Workspace, Lighting, SoundService and PlayerGui (two passes, progress from the request queue), and lifts only once the download queue has stayed empty for a full second. Minimum 3 s, safety timeout 45 s.
 - Not yet tested in Studio (MCP disconnected).
+
+## Money, XP and trophies in the top-right corner
+- Hub pills moved from the top centre to a stack in the top-right corner: credits (orange, "+" opens the store), level / XP (red badge with the level, "XP / next XP" and a red progress bar), trophies (cyan). The reward animation flies coins into the pills wherever they are.
+- Roblox's player list (top right) turned off so it doesn't cover them.
+- Not yet tested in Studio (MCP disconnected).
