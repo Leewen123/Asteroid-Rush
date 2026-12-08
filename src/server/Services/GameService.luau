@@ -438,6 +438,8 @@ function GameService:Start()
 			return true, "+50,000 (Studio dev)"
 		elseif action == "Ship" and typeof(arg) == "string" then
 			return self:_buy(player, arg)
+		elseif action == "ClaimGift" then
+			return self.services.GiftService:Claim(player, arg)
 		end
 		return false, "Unknown request."
 	end

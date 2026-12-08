@@ -327,3 +327,9 @@
 - About 100 emoji removed from the UI; power-ups, upgrades and circuits have short text/glyph tags; trophies use a plain star.
 - Menu: letter-spaced white logo with a cyan underline, dark gradient backdrop, the RACE gate's panel hidden while the menu is open, selected circuit in red.
 - Holograms (ring over the menu square, planet orbits/moons, floating crystal) were animated on the server at 20 Hz and replicated at ~12 fps: now the server only tags them and every client animates them each rendered frame (tested: moves on 119 of 120 frames).
+
+## Phase 5 (part 1): free gifts, hub top bar; easier asteroid field
+- `GiftService` (server) + `HubController` (client): 9 timed free gifts (1 to 30 minutes in the server, 100 to 5,000 credits), validated on the server (SessionStart / GiftsClaimed attributes, Studio switch DevGifts). White simulator-style popup with chunky cards (cyan = ready, grey = claimed, countdown), a FREE GIFTS button with a red badge counting ready gifts. Leaving resets the timers.
+- Hub top bar: white credit pill (orange icon, "+" opens the store) and trophy pill; hidden during races.
+- Asteroid density roughly halved in every biome, walls/pillars halved, per-cell cap 14 -> 8 (playtest feedback: too hard).
+- Glyphs Gotham can't draw (X mark, misc icons) replaced by X / dots.

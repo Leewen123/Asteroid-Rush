@@ -135,7 +135,7 @@ Config.Modes = {
 	{
 		id = "Zen",
 		name = "ZEN",
-		icon = "◐",
+		icon = "●",
 		-- calm: slow, sparse, no comets / lasers / black holes / giants, difficulty never climbs past
 		-- biome 1, soft music
 		speed = 0.5,
@@ -158,7 +158,7 @@ Config.Modes = {
 	{
 		id = "Hardcore",
 		name = "HARDCORE",
-		icon = "✕",
+		icon = "X",
 		speed = 1.35,
 		accel = 1.6,
 		rocks = 1.25,
@@ -674,12 +674,12 @@ Config.PaintFinishes = {
 }
 Config.Decors = {
 	{ id = "None", name = "None", icon = "", price = 0 },
-	{ id = "Stripes", name = "Racing Stripes", icon = "▤", price = 1000 },
-	{ id = "Antennas", name = "Antennas", icon = "⌁", price = 1500 },
-	{ id = "Spoiler", name = "Spoiler", icon = "◢", price = 2000 },
-	{ id = "WingLights", name = "Wing Lights", icon = "✦", price = 2500 },
+	{ id = "Stripes", name = "Racing Stripes", icon = "●", price = 1000 },
+	{ id = "Antennas", name = "Antennas", icon = "●", price = 1500 },
+	{ id = "Spoiler", name = "Spoiler", icon = "●", price = 2000 },
+	{ id = "WingLights", name = "Wing Lights", icon = "●", price = 2500 },
 	{ id = "Flames", name = "Engine Flames", icon = "▲", price = 6000 },
-	{ id = "Halo", name = "Halo", icon = "○", price = 8000 },
+	{ id = "Halo", name = "Halo", icon = "●", price = 8000 },
 	-- sponsor decals (invented brands, see Shared/Ads)
 	{ id = "Decal_NovaCola", name = "Nova Cola decal", icon = "", price = 1200 },
 	{ id = "Decal_Hyperion", name = "Hyperion decal", icon = "", price = 1200 },
@@ -806,7 +806,7 @@ Config.Run = {
 	reviveInvulnerable = 2.5,
 	reviveClear = 120, -- rocks cleared this far ahead (and 40% of it sideways)
 	slab = 30, -- studs of depth per spawn row
-	maxRocks = 14,
+	maxRocks = 8,
 	rockSize = { 8, 18 }, -- (no tiny rocks: they were hard to see and made early circuits too hard)
 	shipRadius = 2.2,
 	nearMiss = 6, -- passing this close (beyond touching) counts as a near miss
@@ -838,9 +838,9 @@ Config.Powerups = {
 
 -- Permanent upgrades (credits). price = base * (level + 1) for the next level.
 Config.Upgrades = {
-	{ id = "Duration", name = "Power-up Duration", icon = "◷", max = 5, base = 600, desc = "+1s per level" },
-	{ id = "Magnet", name = "Magnet Range", icon = "◎", max = 5, base = 500, desc = "+8 studs per level" },
-	{ id = "Shield", name = "Extra Shield", icon = "⛉", max = 2, base = 4000, desc = "+1 shield per run" },
+	{ id = "Duration", name = "Power-up Duration", icon = "●", max = 5, base = 600, desc = "+1s per level" },
+	{ id = "Magnet", name = "Magnet Range", icon = "●", max = 5, base = 500, desc = "+8 studs per level" },
+	{ id = "Shield", name = "Extra Shield", icon = "●", max = 2, base = 4000, desc = "+1 shield per run" },
 	{ id = "HeadStart", name = "Head Start", icon = "▲", max = 3, base = 2500, desc = "start 400 m further" },
 }
 Config.HeadStartPerLevel = 400
@@ -875,12 +875,13 @@ Config.Missions = {
 --   pillars : chance per cell of a column of rocks across the cell's height (slalom)
 --   comets / gates / holes / giants : spawn chances (per cell, scaled by cell area), 0 = none
 -- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
+-- (halved after playtests: with the track tube and bigger rocks the old density was far too hard)
 Config.Biomes = {
-	{ rocks = 2.0, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
-	{ rocks = 3.5, walls = 0.015, pillars = 0.03, comets = 0.03, gates = 0.015, holes = 0, giants = 0 },
-	{ rocks = 5.0, walls = 0.03, pillars = 0.05, comets = 0.06, gates = 0.035, holes = 0.01, giants = 0.004 },
-	{ rocks = 6.5, walls = 0.05, pillars = 0.07, comets = 0.08, gates = 0.05, holes = 0.02, giants = 0.008 },
-	{ rocks = 8.0, walls = 0.07, pillars = 0.09, comets = 0.1, gates = 0.06, holes = 0.03, giants = 0.012 },
+	{ rocks = 1.0, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ rocks = 1.7, walls = 0.006, pillars = 0.012, comets = 0.02, gates = 0.01, holes = 0, giants = 0 },
+	{ rocks = 2.5, walls = 0.012, pillars = 0.022, comets = 0.035, gates = 0.02, holes = 0.006, giants = 0.003 },
+	{ rocks = 3.2, walls = 0.02, pillars = 0.032, comets = 0.05, gates = 0.03, holes = 0.012, giants = 0.006 },
+	{ rocks = 4.0, walls = 0.03, pillars = 0.042, comets = 0.06, gates = 0.035, holes = 0.018, giants = 0.008 },
 }
 Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
 
@@ -926,6 +927,20 @@ Config.Zones = {
 	{ name = "Debris Field", rock = Color3.fromRGB(88, 88, 112), accent = Config.Palette.orange },
 	{ name = "Nebula", rock = Color3.fromRGB(128, 116, 186), accent = Config.Palette.cyan },
 	{ name = "Inferno", rock = Color3.fromRGB(150, 72, 82), accent = Config.Palette.red },
+}
+
+-- Free gifts (GiftService): unlock after this many minutes in the server, claim for credits.
+-- Leaving resets the timer (keeps players around; same loop as popular simulator games).
+Config.Gifts = {
+	{ minutes = 1, credits = 100 },
+	{ minutes = 3, credits = 200 },
+	{ minutes = 5, credits = 350 },
+	{ minutes = 8, credits = 500 },
+	{ minutes = 12, credits = 750 },
+	{ minutes = 16, credits = 1000 },
+	{ minutes = 20, credits = 1500 },
+	{ minutes = 25, credits = 2000 },
+	{ minutes = 30, credits = 5000 },
 }
 
 return Config

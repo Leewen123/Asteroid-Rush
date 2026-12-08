@@ -26,6 +26,7 @@ for _, name in
 		"HangarLifeController",
 		"UiController",
 		"SquadController",
+		"HubController",
 	}
 do
 	local controller = require(Controllers:WaitForChild(name))
