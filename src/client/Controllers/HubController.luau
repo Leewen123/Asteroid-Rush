@@ -111,15 +111,131 @@ function HubController:Start()
 			open()
 		end
 	end
-	local _, credits = pill(hud, -180, "◆", P.orange, openStore)
-	local _, trophies = pill(hud, 10, "★", P.cyan)
-	local function refresh()
-		credits.Text = Format.number(player:GetAttribute("Credits") or 0)
-		trophies.Text = Format.number(player:GetAttribute("Trophies") or 0)
+	local creditPill, credits = pill(hud, -180, "◆", P.orange, openStore)
+	local trophyPill, trophies = pill(hud, 10, "★", P.cyan)
+
+	------------------------------------------------------------------ reward animation
+	-- Credits / trophies going up: a burst of coins (or stars) pops out of where the reward came
+	-- from (HubController.rewardFrom, else the middle of the screen) and flies along a curve into
+	-- its pill; each arrival bumps the pill and dings, and the number counts up. The pills show
+	-- (above everything) while it plays, even in menus and after a race.
+	local fx = Ui.new("ScreenGui", {
+		Name = "RewardFx",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = false,
+		DisplayOrder = 40,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	local ding = Ui.new("Sound", { SoundId = Config.Sounds.coinBag, Volume = 0.35, Parent = fx })
+	local rewardUntil = 0
+	local shown = {
+		credits = { value = player:GetAttribute("Credits") or 0, label = credits, pill = creditPill },
+		trophies = { value = player:GetAttribute("Trophies") or 0, label = trophies, pill = trophyPill },
+	}
+	shown.credits.label.Text = Format.number(shown.credits.value)
+	shown.trophies.label.Text = Format.number(shown.trophies.value)
+	local function bump(target: GuiObject)
+		local s = target:FindFirstChild("Bump") or Ui.new("UIScale", { Name = "Bump", Parent = target })
+		s.Scale = 1.15
+		TweenService:Create(s, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
 	end
-	player:GetAttributeChangedSignal("Credits"):Connect(refresh)
-	player:GetAttributeChangedSignal("Trophies"):Connect(refresh)
-	refresh()
+	-- count the label from what it shows to the real value over `time`
+	local function countTo(entry, value: number, time: number)
+		local from, t0 = entry.value, os.clock()
+		entry.value = value
+		task.spawn(function()
+			while os.clock() - t0 < time do
+				local k = (os.clock() - t0) / time
+				entry.label.Text = Format.number(math.floor(from + (value - from) * k))
+				task.wait()
+			end
+			entry.label.Text = Format.number(value)
+		end)
+	end
+	function HubController.Reward(kind: string, amount: number, value: number)
+		local entry = shown[kind]
+		if not entry then
+			return
+		end
+		rewardUntil = os.clock() + 2.4
+		gui.DisplayOrder = 30 -- above menus and results while it plays
+		hud.Visible = true
+		local from: Vector2 = HubController.rewardFrom or (workspace.CurrentCamera.ViewportSize / 2)
+		HubController.rewardFrom = nil
+		local count = math.clamp(math.ceil(amount / (if kind == "credits" then 60 else 1)), 5, 16)
+		local landed = 0
+		for i = 1, count do
+			local coin = Ui.new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(34, 34),
+				Position = UDim2.fromOffset(from.X, from.Y),
+				BackgroundColor3 = if kind == "credits" then P.orange else P.cyan,
+				Parent = fx,
+			})
+			corner(coin, 17)
+			stroke(coin, P.charcoal, 2.5)
+			text(
+				coin,
+				{
+					Size = UDim2.fromScale(0.62, 0.62),
+					Position = UDim2.fromScale(0.19, 0.19),
+					Text = if kind == "credits" then "◆" else "★",
+					TextColor3 = P.white,
+				}
+			)
+			-- burst out, then curve into the pill
+			local burst = from + Vector2.new(math.cos(i * 2.4), math.sin(i * 2.4)) * math.random(50, 120)
+			task.delay((i - 1) * 0.045, function()
+				local t0 = os.clock()
+				local spin = math.random(-200, 200)
+				local conn
+				conn = RunService.RenderStepped:Connect(function()
+					local t = os.clock() - t0
+					local pos
+					if t < 0.22 then
+						local k = 1 - (1 - t / 0.22) ^ 3
+						pos = from:Lerp(burst, k)
+					else
+						local k = math.clamp((t - 0.22) / 0.5, 0, 1)
+						k = k * k -- accelerate into the pill
+						local target = entry.pill.AbsolutePosition + Vector2.new(6, entry.pill.AbsoluteSize.Y / 2)
+						local mid = burst:Lerp(target, 0.5) + Vector2.new(0, -120)
+						pos = burst:Lerp(mid, k):Lerp(mid:Lerp(target, k), k)
+						coin.Size = UDim2.fromOffset(34 - 12 * k, 34 - 12 * k)
+						if k >= 1 then
+							conn:Disconnect()
+							coin:Destroy()
+							landed += 1
+							bump(entry.pill)
+							ding.PlaybackSpeed = 1 + landed * 0.03
+							ding.TimePosition = 0
+							ding:Play()
+							if landed == count then
+								countTo(entry, value, 0.4)
+							end
+							return
+						end
+					end
+					coin.Position = UDim2.fromOffset(pos.X, pos.Y)
+					coin.Rotation = t * spin
+				end)
+			end)
+		end
+	end
+	-- any increase plays the animation; decreases (purchases) just update the number
+	for kind, attribute in { credits = "Credits", trophies = "Trophies" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			local value = player:GetAttribute(attribute) or 0
+			local entry = shown[kind]
+			if value > entry.value then
+				HubController.Reward(kind, value - entry.value, value)
+			else
+				entry.value = value
+				entry.label.Text = Format.number(value)
+			end
+		end)
+	end
 
 	------------------------------------------------------------------ free gifts
 	local giftButton = Ui.button({
@@ -234,6 +350,7 @@ function HubController:Start()
 			ZIndex = 13,
 		})
 		card.Activated:Connect(function()
+			HubController.rewardFrom = card.AbsolutePosition + card.AbsoluteSize / 2 -- coins fly from the card
 			local ok, message = Remotes.Request:InvokeServer("ClaimGift", i)
 			if ok then
 				local s = Ui.new("UIScale", { Parent = card })
@@ -271,7 +388,11 @@ function HubController:Start()
 		local main = player.PlayerGui:FindFirstChild("AsteroidRush")
 		local gate = main and main:FindFirstChild("MenuGate")
 		local menuOpen = gate ~= nil and gate.Visible and gate:FindFirstChild("Menu") ~= nil and gate.Menu.Visible
-		hud.Visible = not inRun and not menuOpen
+		local rewarding = os.clock() < rewardUntil
+		hud.Visible = rewarding or (not inRun and not menuOpen)
+		if not rewarding then
+			gui.DisplayOrder = -1
+		end
 		if inRun and open then
 			HubController.ToggleGifts(false)
 		end

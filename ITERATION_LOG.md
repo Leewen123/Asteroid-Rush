@@ -339,3 +339,7 @@
 - UI sounds on every button (soft tick on hover, click on press).
 - Hub pills hidden while the menu is open and drawn under the main UI (windows cover them).
 - Tested: SAFE route (S at the fork) went to (-55, -139) with the "SAFE ROUTE" popup; the halved asteroid field is clearly more open; full race to the Galaxia News works.
+
+## Reward animation
+- Any credits / trophies increase plays a reward animation (HubController.Reward): 5 to 16 coins (or stars) burst out of the source (the claimed gift card, else the middle of the screen), curve into the pill, each arrival bumps the pill and plays a rising coin sound, then the number counts up. The pills show above menus / results while it plays. Purchases (decreases) just update the number.
+- Tested with the Studio dev credits: 16 coins in flight, pill counted 200 -> 50,200 after they landed.
