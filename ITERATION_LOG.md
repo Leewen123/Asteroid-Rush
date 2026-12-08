@@ -343,3 +343,8 @@
 ## Reward animation
 - Any credits / trophies increase plays a reward animation (HubController.Reward): 5 to 16 coins (or stars) burst out of the source (the claimed gift card, else the middle of the screen), curve into the pill, each arrival bumps the pill and plays a rising coin sound, then the number counts up. The pills show above menus / results while it plays. Purchases (decreases) just update the number.
 - Tested with the Studio dev credits: 16 coins in flight, pill counted 200 -> 50,200 after they landed.
+
+## Free Gifts = daily calendar
+- Gifts are now one per day (UTC): Day 1..9 (200 to 6,000 credits), then it loops; claimed by hand with CLAIM, saved in the profile (profile.daily); missing a day restarts the streak at Day 1. Replaces the old automatic daily login reward (GameService._daily and Config.DailyRewards removed).
+- Cards: DAY n, amount, CLAIMED / CLAIM! / "in 13h 06m" (readable countdown to tomorrow) / LOCKED; only today's card claims; badge 1 when today's gift is ready. Studio switch DevGifts (server attribute) makes today's gift claimable again.
+- Tested: Day 1 claimed (credits 0 -> 200 with the coin animation), Day 2 counting down, badge cleared.

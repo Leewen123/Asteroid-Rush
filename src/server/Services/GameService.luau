@@ -163,24 +163,6 @@ function GameService:_progressMissions(player: Player, profile, stats): number
 	return paid
 end
 
--- Daily login streak: claimed automatically on the first check of a new UTC day
-function GameService:_daily(player: Player, profile)
-	local day = today()
-	if profile.daily.day == day then
-		return
-	end
-	profile.daily.streak = if profile.daily.day == day - 1 then profile.daily.streak + 1 else 1
-	profile.daily.day = day
-	local slot = (profile.daily.streak - 1) % #Config.DailyRewards + 1
-	local reward = Config.DailyRewards[slot]
-	profile.credits += reward
-	self.services.DataService:Sync(player)
-	player:SetAttribute(
-		"DailyClaim",
-		HttpService:JSONEncode({ slot = slot, streak = profile.daily.streak, reward = reward, at = os.time() })
-	)
-end
-
 -- Lifetime stat value for an achievement
 local function achStat(profile, stat: string): number
 	if stat == "runs" then
@@ -439,7 +421,7 @@ function GameService:Start()
 		elseif action == "Ship" and typeof(arg) == "string" then
 			return self:_buy(player, arg)
 		elseif action == "ClaimGift" then
-			return self.services.GiftService:Claim(player, arg)
+			return self.services.GiftService:Claim(player)
 		end
 		return false, "Unknown request."
 	end
@@ -449,7 +431,7 @@ function GameService:Start()
 				local profile = self.services.DataService:Get(player)
 				if profile then
 					self:_missions(player, profile)
-					self:_daily(player, profile)
+					-- (the daily reward is now the Free Gifts calendar, claimed by hand: GiftService)
 					if not player:GetAttribute("Achievements") then
 						self:_achievements(player, profile)
 					end

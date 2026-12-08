@@ -91,6 +91,20 @@ local function pill(parent: Instance, x: number, icon: string, iconColor: Color3
 	return frame, amount
 end
 
+-- A readable time left ("45s", "1m 42s", "1h 05m", "2d 3h") instead of a clock-like "1:42"
+function HubController.duration(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	local d, h, m = s // 86400, (s % 86400) // 3600, (s % 3600) // 60
+	if d > 0 then
+		return string.format("%dd %dh", d, h)
+	elseif h > 0 then
+		return string.format("%dh %02dm", h, m)
+	elseif m > 0 then
+		return string.format("%dm %02ds", m, s % 60)
+	end
+	return string.format("%ds", s)
+end
+
 function HubController:Start()
 	local gui = Ui.new("ScreenGui", {
 		Name = "Hub",
@@ -287,7 +301,7 @@ function HubController:Start()
 	text(panel, {
 		Size = UDim2.new(1, -120, 0, 20),
 		Position = UDim2.fromOffset(30, 60),
-		Text = "Stay in the server to unlock them. Leaving resets the timers!",
+		Text = "A new gift every day. Miss a day and the streak restarts at Day 1!",
 		Font = Enum.Font.GothamBold,
 		TextColor3 = P.charcoal:Lerp(P.white, 0.35),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -320,7 +334,8 @@ function HubController:Start()
 		Parent = grid,
 	})
 	local cards = {}
-	for i, gift in Config.Gifts do
+	local claimable = 0 -- the card that can be claimed right now (0 = none today)
+	for i, reward in Config.Gifts do
 		local card = Ui.new("TextButton", {
 			LayoutOrder = i,
 			BackgroundColor3 = P.white,
@@ -336,23 +351,34 @@ function HubController:Start()
 			Rotation = 90,
 			Parent = card,
 		})
+		text(card, {
+			Size = UDim2.new(1, -16, 0.2, 0),
+			Position = UDim2.new(0, 8, 0.07, 0),
+			Text = `DAY {i}`,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = P.charcoal:Lerp(P.white, 0.3),
+			ZIndex = 13,
+		})
 		local amount = text(card, {
-			Size = UDim2.new(1, -16, 0.45, 0),
-			Position = UDim2.new(0, 8, 0.12, 0),
-			Text = `◆ {Format.number(gift.credits)}`,
+			Size = UDim2.new(1, -16, 0.36, 0),
+			Position = UDim2.new(0, 8, 0.28, 0),
+			Text = `◆ {Format.number(reward)}`,
 			ZIndex = 13,
 		})
 		local status = text(card, {
-			Size = UDim2.new(1, -16, 0.28, 0),
-			Position = UDim2.new(0, 8, 0.62, 0),
+			Size = UDim2.new(1, -16, 0.24, 0),
+			Position = UDim2.new(0, 8, 0.68, 0),
 			Font = Enum.Font.GothamBold,
 			ZIndex = 13,
 		})
 		card.Activated:Connect(function()
+			if claimable ~= i then
+				return -- only today's card claims
+			end
 			-- a claim: the coins fly from the card into the credits pill
 			HubController.rewardFrom = card.AbsolutePosition + card.AbsoluteSize / 2
 			HubController.claimUntil = os.clock() + 5
-			local ok, message = Remotes.Request:InvokeServer("ClaimGift", i)
+			local ok, message = Remotes.Request:InvokeServer("ClaimGift")
 			if not ok then
 				HubController.claimUntil, HubController.rewardFrom = nil, nil
 			end
@@ -367,7 +393,7 @@ function HubController:Start()
 				status.Text = tostring(message)
 			end
 		end)
-		cards[i] = { card = card, amount = amount, status = status, shade = shade, gift = gift }
+		cards[i] = { card = card, amount = amount, status = status, shade = shade }
 	end
 
 	local open = false
@@ -400,31 +426,37 @@ function HubController:Start()
 		if inRun and open then
 			HubController.ToggleGifts(false)
 		end
-		local start = player:GetAttribute("SessionStart")
-		if not start then
+		-- daily calendar: days claimed in this cycle, today's card, a countdown to tomorrow
+		local streak = player:GetAttribute("GiftStreak")
+		if streak == nil then
 			return
 		end
-		local elapsed = workspace:GetServerTimeNow() - start
-		local done = {}
-		for _, id in string.split(player:GetAttribute("GiftsClaimed") or "", ",") do
-			done[tonumber(id) or 0] = true
+		local isReady = player:GetAttribute("GiftReady") == true
+		local n = #cards
+		local claimed = streak % n
+		if claimed == 0 and streak > 0 and not isReady then
+			claimed = n -- the whole cycle claimed, the next one starts tomorrow
 		end
-		local ready = 0
+		local left = (player:GetAttribute("GiftNextAt") or 0) - os.time()
+		claimable = if isReady then claimed + 1 else 0
+		local ready = if isReady then 1 else 0
 		for i, c in cards do
-			local left = c.gift.minutes * 60 - elapsed
-			if done[i] then
+			if i <= claimed then
 				c.card.BackgroundColor3 = Color3.fromRGB(205, 208, 215)
 				c.status.Text = "CLAIMED"
 				c.status.TextColor3 = P.charcoal:Lerp(P.white, 0.4)
-			elseif left <= 0 then
-				ready += 1
+			elseif i == claimed + 1 and isReady then
 				c.card.BackgroundColor3 = P.cyan
 				c.status.Text = "CLAIM!"
 				c.status.TextColor3 = P.charcoal
+			elseif i == claimed + 1 or (claimed == n and i == 1) then
+				c.card.BackgroundColor3 = P.white
+				c.status.Text = `in {HubController.duration(left)}`
+				c.status.TextColor3 = P.charcoal
 			else
 				c.card.BackgroundColor3 = P.white
-				c.status.Text = string.format("%d:%02d", left // 60, math.floor(left % 60))
-				c.status.TextColor3 = P.charcoal
+				c.status.Text = "LOCKED"
+				c.status.TextColor3 = P.charcoal:Lerp(P.white, 0.45)
 			end
 		end
 		badge.Visible = ready > 0

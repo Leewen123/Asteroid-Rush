@@ -246,9 +246,6 @@ function Config.xpForLevel(level: number): number
 	return math.floor(100 * level ^ 1.4)
 end
 
--- Daily login streak rewards (day 1..7, then loops)
-Config.DailyRewards = { 200, 400, 600, 900, 1300, 1800, 3000 }
-
 -- Robux store. ids stay 0 until the passes / products are created in Creator Hub; the store
 -- shows "Coming soon" for those.
 Config.Monetization = {
@@ -929,18 +926,8 @@ Config.Zones = {
 	{ name = "Inferno", rock = Color3.fromRGB(150, 72, 82), accent = Config.Palette.red },
 }
 
--- Free gifts (GiftService): unlock after this many minutes in the server, claim for credits.
--- Leaving resets the timer (keeps players around; same loop as popular simulator games).
-Config.Gifts = {
-	{ minutes = 1, credits = 100 },
-	{ minutes = 3, credits = 200 },
-	{ minutes = 5, credits = 350 },
-	{ minutes = 8, credits = 500 },
-	{ minutes = 12, credits = 750 },
-	{ minutes = 16, credits = 1000 },
-	{ minutes = 20, credits = 1500 },
-	{ minutes = 25, credits = 2000 },
-	{ minutes = 30, credits = 5000 },
-}
+-- Daily gifts (GiftService): Day 1..9, one claim per day, the streak restarts if you miss a
+-- day, loops after Day 9 (credits)
+Config.Gifts = { 200, 350, 500, 750, 1000, 1500, 2000, 3000, 6000 }
 
 return Config

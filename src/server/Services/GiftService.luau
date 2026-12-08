@@ -1,7 +1,9 @@
--- Free gifts (simulator-style session rewards, Config.Gifts): each gift unlocks after you have
--- been in the server for its number of minutes; claim it for credits. Leaving resets the timer.
--- Player attributes: SessionStart (server time, workspace:GetServerTimeNow()) and GiftsClaimed
--- (comma list of claimed gift numbers). Claims are validated here.
+-- Daily gifts (Config.Gifts): one gift per day, claimed with the CLAIM button in the Free Gifts
+-- panel. Day 1, Day 2... while you come back every day (UTC days); miss a day and the streak
+-- restarts at Day 1; after the last day it loops. Saved in the profile (profile.daily).
+-- Player attributes for the panel: GiftStreak (gifts claimed in the current streak),
+-- GiftReady (today's gift can be claimed), GiftNextAt (unix time of the next day).
+-- (Replaces the old automatic daily login reward.)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,56 +13,68 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local GiftService = {}
 
-local claimed: { [Player]: { [number]: boolean } } = {}
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
 
-local function start(player: Player)
-	claimed[player] = {}
-	player:SetAttribute("SessionStart", workspace:GetServerTimeNow())
-	player:SetAttribute("GiftsClaimed", "")
+-- the streak as it stands today: gone if the last claim was before yesterday
+local function liveStreak(profile): number
+	local day = profile.daily.day or 0
+	if day < today() - 1 then
+		return 0
+	end
+	return profile.daily.streak or 0
 end
 
 function GiftService:Init(services)
 	self.services = services
 end
 
-function GiftService:Start()
-	Players.PlayerAdded:Connect(start)
-	for _, player in Players:GetPlayers() do
-		start(player)
+function GiftService:_publish(player: Player)
+	local profile = self.services.DataService:Get(player)
+	if not profile then
+		return
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		claimed[player] = nil
+	-- (Studio test switch: DevGifts makes today's gift claimable again)
+	local devGifts = RunService:IsStudio() and player:GetAttribute("DevGifts")
+	player:SetAttribute("GiftStreak", liveStreak(profile))
+	player:SetAttribute("GiftReady", devGifts or (profile.daily.day or 0) < today())
+	player:SetAttribute("GiftNextAt", (today() + 1) * 86400)
+end
+
+function GiftService:Start()
+	task.spawn(function()
+		while true do
+			for _, player in Players:GetPlayers() do
+				self:_publish(player)
+			end
+			task.wait(5)
+		end
 	end)
 end
 
-function GiftService:Claim(player: Player, index: any): (boolean, string)
-	local gift = typeof(index) == "number" and Config.Gifts[index]
-	local done = claimed[player]
-	if not gift or not done then
-		return false, "Unknown gift."
-	end
-	if done[index] then
-		return false, "Already claimed."
-	end
-	local elapsed = workspace:GetServerTimeNow() - (player:GetAttribute("SessionStart") or math.huge)
-	-- (Studio test switch: DevGifts unlocks every gift)
-	local devGifts = RunService:IsStudio() and player:GetAttribute("DevGifts")
-	if elapsed < gift.minutes * 60 - 1 and not devGifts then
-		return false, "Not ready yet."
-	end
+function GiftService:Claim(player: Player): (boolean, string)
 	local profile = self.services.DataService:Get(player)
 	if not profile then
 		return false, "Loading..."
 	end
-	done[index] = true
-	profile.credits += gift.credits
-	self.services.DataService:Sync(player)
-	local list = {}
-	for i in done do
-		table.insert(list, tostring(i))
+	local devGifts = RunService:IsStudio() and player:GetAttribute("DevGifts")
+	local day = today()
+	if (profile.daily.day or 0) >= day and not devGifts then
+		return false, "Come back tomorrow!"
 	end
-	player:SetAttribute("GiftsClaimed", table.concat(list, ","))
-	return true, `+{gift.credits} credits`
+	local streak = liveStreak(profile) + 1
+	local slot = (streak - 1) % #Config.Gifts + 1
+	local reward = Config.Gifts[slot]
+	profile.daily.streak = streak
+	profile.daily.day = day
+	profile.credits += reward
+	self.services.DataService:Sync(player)
+	if devGifts then
+		player:SetAttribute("DevGifts", nil)
+	end
+	self:_publish(player)
+	return true, `Day {slot}: +{reward} credits`
 end
 
 return GiftService

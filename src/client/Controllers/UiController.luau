@@ -2047,7 +2047,7 @@ function UiController:Start()
 			ZIndex = 21,
 			Parent = panel,
 		})
-		for day, amount in Config.DailyRewards do
+		for day, amount in Config.Gifts do
 			local isToday = day == claim.slot
 			local tile = Ui.new("Frame", {
 				Size = UDim2.fromOffset(80, 110),
