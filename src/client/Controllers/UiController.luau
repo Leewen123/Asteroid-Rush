@@ -1478,7 +1478,30 @@ function UiController:Start()
 		Visible = false,
 		Parent = gui,
 	})
+	-- try before you buy: an item you don't own is shown on your ship, with a BUY bar
+	local preview: { kind: string, id: string, name: string, price: number }? = nil
+	local function setPreview(p)
+		preview = p
+		if not p then
+			HangarController:SetPreview(nil)
+		elseif p.kind == "Ship" then
+			HangarController:SetPreview({ ship = p.id })
+		elseif p.kind == "Paint" then
+			HangarController:SetPreview({ paint = p.id })
+		else
+			-- a decoration is tried on with the ones you already wear
+			local on = {}
+			for _, id in string.split(player:GetAttribute("Decor") or "", ",") do
+				if id ~= "" and id ~= "None" then
+					table.insert(on, id)
+				end
+			end
+			table.insert(on, p.id)
+			HangarController:SetPreview({ decor = table.concat(on, ",") })
+		end
+	end
 	local function closeGarage()
+		setPreview(nil)
 		GarageController:Exit()
 		custom.Visible = false
 		previewName.Visible = false
@@ -1495,11 +1518,11 @@ function UiController:Start()
 		Parent = custom,
 	}, closeGarage)
 	-- tabs
-	local tabs = { "SHIPS", "PAINT", "DECOR", "BUILD" }
+	local tabs = if Config.MenuMode then { "SHIPS", "PAINT", "DECOR" } else { "SHIPS", "PAINT", "DECOR", "BUILD" }
 	local currentTab = "SHIPS"
 	local tabButtons = {}
 	local content = Ui.new("ScrollingFrame", {
-		Size = UDim2.new(1, -24, 1, -130),
+		Size = UDim2.new(1, -24, 1, -214), -- (room for the BUY bar at the bottom)
 		Position = UDim2.fromOffset(16, 118),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -1516,6 +1539,59 @@ function UiController:Start()
 		}),
 	})
 	local renderCustom
+	-- BUY bar (bottom of the panel): what you're trying on, its price, BUY and CANCEL
+	local buyBar = Ui.new("Frame", {
+		Name = "BuyBar",
+		Size = UDim2.new(1, -32, 0, 72),
+		Position = UDim2.new(0, 16, 1, -86),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 11,
+		Parent = custom,
+	})
+	local buyLabel = Ui.label({
+		Size = UDim2.new(1, -330, 1, 0),
+		Text = "",
+		TextSize = 20,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 12,
+		Parent = buyBar,
+	})
+	local buyButton = Ui.button({
+		Name = "Buy",
+		Size = UDim2.fromOffset(190, 60),
+		Position = UDim2.new(1, -320, 0, 6),
+		Text = "BUY",
+		TextSize = 22,
+		BackgroundColor3 = C.gold,
+		ZIndex = 12,
+		Parent = buyBar,
+	}, function()
+		local p = preview
+		if not p then
+			return
+		end
+		local ok, message = Remotes.Request:InvokeServer(p.kind, p.id)
+		UiController:Toast(message, if ok then C.good else C.danger)
+		if ok then
+			setPreview(nil)
+			renderCustom()
+		end
+	end)
+	Ui.button({
+		Name = "CancelPreview",
+		Size = UDim2.fromOffset(120, 60),
+		Position = UDim2.new(1, -120, 0, 6),
+		Text = "CANCEL",
+		TextSize = 18,
+		BackgroundColor3 = C.panelLight,
+		ZIndex = 12,
+		Parent = buyBar,
+	}, function()
+		setPreview(nil)
+		renderCustom()
+	end)
 	for i, name in tabs do
 		tabButtons[name] = Ui.button({
 			Name = "Tab" .. name,
@@ -1527,6 +1603,7 @@ function UiController:Start()
 			Parent = custom,
 		}, function()
 			currentTab = name
+			setPreview(nil)
 			GarageController:SetBuilding(name == "BUILD")
 			renderCustom()
 		end)
@@ -1566,23 +1643,49 @@ function UiController:Start()
 		previewName.Text = `{Config.ship(player:GetAttribute("Ship")).name} · {Config.paint(
 			player:GetAttribute("Paint")
 		).name}` .. (if #decorNames > 0 then " · " .. table.concat(decorNames, " + ") else "")
+		buyBar.Visible = preview ~= nil
+		if preview then
+			previewName.Text = `TRYING ON: {preview.name}`
+			buyLabel.Text = `{preview.name}\n{Format.credits(preview.price)}`
+			local credits = player:GetAttribute("Credits") or 0
+			buyButton.Text = if credits >= preview.price then "BUY" else "NOT ENOUGH ◆"
+			buyButton.BackgroundColor3 = if credits >= preview.price then C.gold else C.panelLight
+		end
 		if currentTab == "SHIPS" then
 			local owned = string.split(player:GetAttribute("OwnedShips") or "Scout", ",")
 			local current = player:GetAttribute("Ship")
 			for order, def in Config.Ships do
 				local has = table.find(owned, def.id) ~= nil
 				local on = current == def.id
-				chip(
+				local trying = preview ~= nil and preview.kind == "Ship" and preview.id == def.id
+				local chipButton = chip(
 					order,
 					"GarageShip" .. def.id,
-					`{def.name}\n{if on then "FLYING" elseif has then "select" else Format.credits(def.price)}`,
+					`{def.name}\n{if on
+						then "FLYING"
+						elseif trying then "PREVIEW"
+						elseif has then "select"
+						else Format.credits(def.price)}`,
 					if on then C.good elseif has then C.panelLight else C.gold,
 					function()
-						if not on then
-							request("Ship", def.id)
+						if has then
+							setPreview(nil)
+							if not on then
+								request("Ship", def.id)
+							end
+						else
+							-- not yours: try it on first, BUY from the bar
+							setPreview({ kind = "Ship", id = def.id, name = def.name, price = def.price })
 						end
+						renderCustom()
 					end
 				)
+				if trying then
+					local outline = chipButton:FindFirstChildOfClass("UIStroke") -- (buttons have one: recolour it)
+					if outline then
+						outline.Color, outline.Thickness, outline.Transparency = Color3.new(1, 1, 1), 5, 0
+					end
+				end
 			end
 		elseif currentTab == "PAINT" or currentTab == "DECOR" then
 			local kind = if currentTab == "PAINT" then "Paint" else "Decor"
@@ -1596,6 +1699,7 @@ function UiController:Start()
 					-- several decorations at once: each one toggles; "None" removes them all
 					on = table.find(string.split(equipped or "None", ","), def.id) ~= nil
 				end
+				local trying = preview ~= nil and preview.kind == kind and preview.id == def.id
 				local button = chip(
 					order,
 					kind .. def.id,
@@ -1604,16 +1708,31 @@ function UiController:Start()
 							and def.id ~= "None"
 						then "ON (remove)"
 						elseif on then "EQUIPPED"
+						elseif trying then "PREVIEW"
 						elseif has then (if kind == "Decor" then "add" else "equip")
 						else Format.credits(def.price)}`,
 					if on then C.good elseif has then C.panelLight else C.gold,
 					function()
+						if not has then
+							-- not yours: try it on first, BUY from the bar
+							setPreview({ kind = kind, id = def.id, name = def.name, price = def.price })
+							renderCustom()
+							return
+						end
+						setPreview(nil)
 						if on and (kind == "Paint" or def.id == "None") then
+							renderCustom()
 							return
 						end
 						request(kind, def.id)
 					end
 				)
+				if trying then
+					local outline = button:FindFirstChildOfClass("UIStroke") -- (buttons have one: recolour it)
+					if outline then
+						outline.Color, outline.Thickness, outline.Transparency = Color3.new(1, 1, 1), 5, 0
+					end
+				end
 				if kind == "Paint" and def.color then
 					Ui.new("Frame", {
 						Size = UDim2.new(1, -16, 0, 10),

@@ -732,7 +732,7 @@ function FlightController.buildShip(def, parent: Instance): Model
 		end
 	end
 	-- modular parts (hangar BUILD tab): def.build = JSON string or list of { k, x, y, z, r, c }
-	local build = def.build
+	local build = if Config.MenuMode then nil else def.build -- (menu mode: the BUILD tab is gone)
 	if typeof(build) == "string" then
 		local ok, decoded = pcall(HttpService.JSONDecode, HttpService, build)
 		build = if ok then decoded else nil

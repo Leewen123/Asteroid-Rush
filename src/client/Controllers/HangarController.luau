@@ -24,11 +24,15 @@ local displayed: Model? = nil
 local displayStand: Model? = nil
 local busy = false
 
+-- the garage's try-before-you-buy preview: { ship?, paint?, decor? } shown instead of yours
+local previewSpec: { ship: string?, paint: string?, decor: string? }? = nil
+
 local function buildScaled(shipId: string, parent: Instance, buildOverride: any?): Model
-	local def = table.clone(Config.ship(shipId))
+	local spec = previewSpec or {}
+	local def = table.clone(Config.ship(spec.ship or shipId))
 	def.trail = player:GetAttribute("Trail")
-	def.paint = player:GetAttribute("Paint")
-	def.decor = player:GetAttribute("Decor")
+	def.paint = spec.paint or player:GetAttribute("Paint")
+	def.decor = spec.decor or player:GetAttribute("Decor")
 	def.build = buildOverride or player:GetAttribute("Build")
 	local model = FlightController.buildShip(def, parent)
 	FlightController.placeShip(model, CFrame.new())
@@ -124,6 +128,12 @@ function HangarController:GetDisplay(): (Model?, CFrame, number)
 	return displayed, displayCFrame(0), H.shipScale
 end
 
+-- Shows a ship / paint / decoration you don't own on your ship in the garage (nil: back to yours)
+function HangarController:SetPreview(spec: { ship: string?, paint: string?, decor: string? }?)
+	previewSpec = spec
+	HangarController:ShowShip(player:GetAttribute("Ship"))
+end
+
 function HangarController:ShowShip(shipId: string?, buildOverride: any?)
 	if displayed then
 		displayed:Destroy()
@@ -182,7 +192,7 @@ local function withCamera(fn: (Camera) -> ())
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	fn(camera)
-	if root then
+	if root and not Config.MenuMode then -- (menu mode: characters stay parked, anchored)
 		root.Anchored = false
 	end
 end

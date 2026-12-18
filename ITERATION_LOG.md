@@ -435,3 +435,10 @@
 - Focus on the racing: no podium and no Galaxia News after a race, straight to the results (AGAIN races once more).
 - Circuit colours now match their skies (Rookie blue, Comet green, Nebula purple, Inferno red).
 - Tested in Studio: menu, PLAY screen, TRAIN race start to finish, results, back to the menu (credits, XP, missions updated), GARAGE.
+
+## Branch menu-ui: try before you buy in the garage, no BUILD tab
+- Clicking a ship, paint or decoration you don't own now shows it on your ship in the garage (decorations on top of the ones you wear), with a "TRYING ON" line, the card outlined, and a BUY bar (name, price, BUY / NOT ENOUGH, CANCEL).
+- BUY buys and equips in one go; CANCEL, switching tab or closing the garage go back to your ship.
+- Menu mode: the BUILD tab is gone and saved modular builds are no longer drawn on ships.
+- Menu mode: the parked character is no longer unanchored after the garage camera.
+- Tested in Studio: Dart and Gold previews, Gold bought (-25,000, equipped), Spoiler preview then CANCEL.
