@@ -450,3 +450,7 @@
 - UPGRADES > ENGINE TRAILS: the buttons share the row width, so all 7 fit.
 - Main menu: on hover a picture fades in behind each button (PLAY: the Planets sky, GARAGE: your ship, UPGRADES: your ship's engine at full burst, SHOP: a pile of bobbing credits).
 - Tested in Studio: shop cards, pass prices, trail row, hover art on all 4 buttons, a Magma race (60 emitters, 30 lights, 60 fps) and a Candy race (rocks squish), no script errors.
+
+## Branch menu-ui: PLAY hover plays a race, GARAGE hover shows paints
+- New client/RaceBroadcast.luau: a button-sized version of the old lobby screen's 2D onboard broadcast (indigo tube, rocks rushing in, cyan brackets bending through turns, streaks, two rivals, your ship weaving). It plays behind PLAY on hover, replacing the Planets sky picture.
+- GARAGE hover: the 3D ship read as a blob in a 52 px strip, so it's now a row of every paint job's colour chip (with its glow outline) sliding past right of the label.

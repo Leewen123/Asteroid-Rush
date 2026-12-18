@@ -22,6 +22,7 @@ local FlightController = require(script.Parent.FlightController)
 local GarageController = require(script.Parent.GarageController)
 local HangarController = require(script.Parent.HangarController)
 local UiController = require(script.Parent.UiController)
+local RaceBroadcast = require(script.Parent.Parent.RaceBroadcast)
 
 local player = Players.LocalPlayer
 local P = Config.Palette
@@ -203,29 +204,51 @@ function MenuController:Start()
 
 	local hoverBuilders = {
 		PlayButton = function(group)
-			-- the Planets galaxy sky
-			Ui.new("ImageLabel", {
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				Image = Config.galaxy("Planets").sky.Ft,
-				ScaleType = Enum.ScaleType.Crop,
-				Parent = group,
-			})
-			return nil
+			-- a race on board: the old lobby screen's broadcast, the action right of the label
+			return RaceBroadcast.new(group, group.Parent.Size.X.Offset, group.Parent.Size.Y.Offset, 0.72)
 		end,
 		GarageButton = function(group)
-			-- your ship, side on, slowly turning
-			-- (side view from +X: screen right is -Z, so looking 5 studs behind puts the ship on the right)
-			local _, ship = shipView(group, CFrame.lookAt(Vector3.new(4, 0.6, 4.6), Vector3.new(0, 0.15, 4.6)))
-			local t = 0
-			return function(dt)
-				t += dt
-				if ship then
-					ship:PivotTo(
-						CFrame.new(0, math.sin(t * 2) * 0.25, 0) * CFrame.Angles(math.sin(t * 1.3) * 0.12, 0, 0)
-					)
+			-- the paint shop: chips of every paint job sliding past (each with its glow outline)
+			Ui.new("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = P.indigo:Lerp(P.charcoal, 0.4),
+				BorderSizePixel = 0,
+				Parent = group,
+			})
+			local chips = {}
+			local paints = {}
+			for _, paint in Config.Paints do
+				if paint.color then
+					table.insert(paints, paint)
 				end
 			end
+			local STEP = 30
+			for i = 1, #paints * 2 do
+				local paint = paints[(i - 1) % #paints + 1]
+				local chip = Ui.new("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(20, 26),
+					BackgroundColor3 = paint.color,
+					Rotation = -8,
+					Parent = group,
+				}, {
+					Ui.corner(6),
+					Ui.new("UIStroke", { Color = paint.glow or P.white, Thickness = 2 }),
+				})
+				chips[i] = { frame = chip, x = (i - 1) * STEP }
+			end
+			local span = #chips * STEP
+			local width = group.Parent.Size.X.Offset
+			local function step(dt)
+				for i, c in chips do
+					c.x = (c.x - dt * 30) % span
+					local x = width * 0.66 + c.x
+					c.frame.Position = UDim2.fromOffset(x, group.Parent.Size.Y.Offset / 2 + math.sin(c.x / 30 + i) * 3)
+					c.frame.Visible = x < width + 20
+				end
+			end
+			step(0)
+			return step
 		end,
 		UpgradesButton = function(group)
 			-- the engine at full burst, seen from behind
