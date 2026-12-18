@@ -4,6 +4,7 @@
 -- (No Atmosphere: it makes Roblox ignore Lighting.Fog*, and it thins out at race altitude anyway.)
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -64,10 +65,10 @@ local function base()
 	dof.FarIntensity, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity = 0.35, 40, 30, 0
 end
 
--- The mothership: indigo space seen through the bay door
+-- The mothership: space seen through the bay door, in the player's own sky (bought in the SHOP)
 function Atmosphere.lobby()
 	base()
-	setSky(Config.galaxy("Indigo").sky)
+	setSky(Config.galaxy(Players.LocalPlayer:GetAttribute("Galaxy") or "Indigo").sky)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
 		atmo:Destroy() -- (an Atmosphere disables Lighting.Fog*; the races need fog)
@@ -87,21 +88,34 @@ function Atmosphere.lobby()
 	grade.TintColor = Color3.fromRGB(250, 250, 255)
 end
 
--- A race: asteroids fade into the sky's horizon indigo at the view distance
-function Atmosphere.race(galaxyId: string?, viewDistance: number)
+-- A race: asteroids fade into the sky's horizon colour at the view distance. A circuit brings its
+-- own sky, fog colour and grade (Config.Circuits), so every circuit looks clearly different.
+function Atmosphere.race(galaxyId: string?, viewDistance: number, circuit: any?)
 	base()
-	local galaxy = Config.galaxy(galaxyId)
+	local galaxy = Config.galaxy(if circuit and circuit.galaxy then circuit.galaxy else galaxyId)
 	setSky(galaxy.sky)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
 		atmo:Destroy()
 	end
-	Lighting.FogColor = galaxy.fog
+	Lighting.FogColor = if circuit and circuit.fog then circuit.fog else galaxy.fog
 	-- in open space: less tint so rocks stay grey-indigo and the hero ship stands out
 	Lighting.ColorShift_Top = P.white
 	local grade = effect("ColorCorrectionEffect", "Grade")
 	grade.Saturation = 0.08
+	if circuit and circuit.tint then
+		grade.TintColor = circuit.tint
+	end
 	Lighting.FogStart, Lighting.FogEnd = viewDistance * 0.45, viewDistance
+end
+
+-- The pre-race show aboard the mothership: the circuit's sky through the bay door and its colour
+-- grade, so the players see where they're going before they launch
+function Atmosphere.circuitSky(circuit)
+	setSky(Config.galaxy(circuit.galaxy).sky)
+	local grade = effect("ColorCorrectionEffect", "Grade")
+	-- (a third of the race grade: the full tint turns the white hangar muddy)
+	tween(grade, { TintColor = Color3.new(1, 1, 1):Lerp(circuit.tint or Color3.new(1, 1, 1), 0.35) }, 1)
 end
 
 -- Menus and the garage: blur the background a little so the UI and the ship pop

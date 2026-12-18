@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Atmosphere = require(script.Parent.Parent.Atmosphere)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local FlightController = require(script.Parent.FlightController)
@@ -505,6 +506,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	busy = true
 	local folder = hangarFolder()
 	local circuit = Config.circuit(data.circuit)
+	Atmosphere.circuitSky(circuit) -- the circuit's sky through the bay door from the start of the show
 	local endAt = os.clock() + seconds
 	local bayZ = -H.size.Z / 2
 	-- presenter on a floating stage beside the bay door, facing the deck

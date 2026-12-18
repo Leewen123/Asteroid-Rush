@@ -382,3 +382,9 @@
 
 ## Asteroids halved once more
 - Config.Biomes rocks / walls / pillars / comets / giants halved again on every circuit (a quarter of last week's field); ratio between circuits unchanged. Tested: Rookie Belt race start shows a sparse field.
+
+## A sky per circuit; asteroids tuned with a crash test
+- Each circuit has its own sky, fog colour and colour grade (Config.Circuits galaxy / fog / tint): Rookie Belt = Indigo Void (blue), Comet Alley = Milky Way (cool blue), Nebula Gauntlet = Nebula (purple), Inferno Rush = Deep Space with red fog and a warm grade. The pre-race show switches the bay-door sky to the circuit's (and a third of its grade) from its first shot, so the launch already shows where you're going.
+- The skybox you own / pick (Galaxy) is now the mothership's sky in the lobby (refreshes when it changes).
+- Studio test aids: RaceCrashes (client attribute, crashes in the current race) and DevPilot (client attribute: an autopilot that sees rocks 0.25-0.9 s ahead and dodges like an average player).
+- Crash test loop: Rookie Belt 0 crashes; Inferno Rush 4 crashes -> asteroids halved again (Config.Biomes, all circuits) -> Inferno Rush 1 crash, finished 1st.

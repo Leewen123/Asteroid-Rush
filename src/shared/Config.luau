@@ -479,6 +479,10 @@ Config.Hangar = {
 Config.Circuits = {
 	{
 		id = "Rookie",
+		-- each circuit has its own sky, fog and colour grade (races and the pre-race show)
+		galaxy = "Indigo",
+		fog = Color3.fromRGB(52, 50, 140),
+		tint = Color3.fromRGB(242, 240, 255),
 		shape = "Oval", -- Track.Shapes
 		laps = 2,
 		name = "Rookie Belt",
@@ -492,6 +496,9 @@ Config.Circuits = {
 	},
 	{
 		id = "Comet",
+		galaxy = "MilkyWay",
+		fog = Color3.fromRGB(14, 34, 66),
+		tint = Color3.fromRGB(215, 238, 255),
 		shape = "Eight", -- Track.Shapes
 		laps = 2, -- (long laps: a figure-8 needs room for wide turns)
 		name = "Comet Alley",
@@ -505,6 +512,9 @@ Config.Circuits = {
 	},
 	{
 		id = "Nebula",
+		galaxy = "Nebula",
+		fog = Color3.fromRGB(70, 22, 92),
+		tint = Color3.fromRGB(250, 222, 255),
 		shape = "Corkscrew", -- Track.Shapes
 		laps = 3,
 		name = "Nebula Gauntlet",
@@ -518,6 +528,9 @@ Config.Circuits = {
 	},
 	{
 		id = "Inferno",
+		galaxy = "DeepSpace",
+		fog = Color3.fromRGB(110, 28, 14),
+		tint = Color3.fromRGB(255, 196, 168),
 		shape = "Hairpin", -- Track.Shapes
 		laps = 2,
 		name = "Inferno Rush",
@@ -873,13 +886,22 @@ Config.Missions = {
 --   comets / gates / holes / giants : spawn chances (per cell, scaled by cell area), 0 = none
 -- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
 -- (halved after playtests: with the track tube and bigger rocks the old density was far too hard;
--- asteroids halved twice more for every circuit after the beta playtests)
+-- asteroids halved three more times for every circuit after the beta playtests: Inferno Rush must
+-- be finishable with fewer than 3 crashes by the Studio DevPilot)
 Config.Biomes = {
-	{ rocks = 0.25, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
-	{ rocks = 0.425, walls = 0.0015, pillars = 0.003, comets = 0.005, gates = 0.01, holes = 0, giants = 0 },
-	{ rocks = 0.625, walls = 0.003, pillars = 0.0055, comets = 0.00875, gates = 0.02, holes = 0.006, giants = 0.00075 },
-	{ rocks = 0.8, walls = 0.005, pillars = 0.008, comets = 0.0125, gates = 0.03, holes = 0.012, giants = 0.0015 },
-	{ rocks = 1, walls = 0.0075, pillars = 0.0105, comets = 0.015, gates = 0.035, holes = 0.018, giants = 0.002 },
+	{ rocks = 0.125, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ rocks = 0.2125, walls = 0.00075, pillars = 0.0015, comets = 0.0025, gates = 0.01, holes = 0, giants = 0 },
+	{
+		rocks = 0.3125,
+		walls = 0.0015,
+		pillars = 0.00275,
+		comets = 0.004375,
+		gates = 0.02,
+		holes = 0.006,
+		giants = 0.000375,
+	},
+	{ rocks = 0.4, walls = 0.0025, pillars = 0.004, comets = 0.00625, gates = 0.03, holes = 0.012, giants = 0.00075 },
+	{ rocks = 0.5, walls = 0.00375, pillars = 0.00525, comets = 0.0075, gates = 0.035, holes = 0.018, giants = 0.001 },
 }
 Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
 

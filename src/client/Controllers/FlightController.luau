@@ -1017,7 +1017,8 @@ function FlightController:Run(
 	local galaxy = Config.galaxy(opts and opts.galaxy or player:GetAttribute("Galaxy"))
 	Lighting.FogStart = R.viewDistance * 0.45
 	Lighting.FogEnd = R.viewDistance
-	Atmosphere.race(galaxy.id, R.viewDistance) -- sky + fog in the galaxy's horizon colour
+	-- sky + fog in the galaxy's horizon colour; a race circuit brings its own sky, fog and grade
+	Atmosphere.race(galaxy.id, R.viewDistance, opts and opts.circuit and Config.circuit(opts.circuit) or nil)
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local fov = 70 -- eased toward the speed-based target
@@ -1968,6 +1969,7 @@ function FlightController:Run(
 	local raceConn: RBXScriptConnection? = nil
 	local raceVerdict: string? = nil -- after a crash in a race: "Respawn", "Out" or "TimeUp"
 	local raceLog = { crashes = {} } -- for the Galaxia News headlines
+	player:SetAttribute("RaceCrashes", 0) -- crashes in this race (client only; Studio crash tests read it)
 	local overData = nil -- the server's "Over" payload (race result)
 	local ended = false -- our run is over (finished / out / time up): spectating until overData
 	local endShow -- podium + news (defined below)
@@ -2431,6 +2433,7 @@ function FlightController:Run(
 			stationsReact(z, player.DisplayName, W(x, y, z))
 			raceVerdict = nil
 			raceLog.crashes[player.DisplayName] = (raceLog.crashes[player.DisplayName] or 0) + 1
+			player:SetAttribute("RaceCrashes", (player:GetAttribute("RaceCrashes") or 0) + 1) -- (client only)
 			Remotes.Race:FireServer("Crash", z) -- starts the respawn cooldown
 		end
 		RunService:UnbindFromRenderStep("Flight")
@@ -3035,6 +3038,31 @@ function FlightController:Run(
 			tvx, tvy = axis(nx) * def.handling, -axis(ny) * def.handling
 		else
 			tvx, tvy = kx * def.handling, ky * def.handling
+		end
+		-- Studio test aid: DevPilot flies like an average player (sees rocks 0.25 to 0.9 s ahead,
+		-- dodges the nearest one on its path, drifts back to the middle); used to measure crashes
+		if RunService:IsStudio() and player:GetAttribute("DevPilot") == true then
+			local threat, soonest = nil, math.huge
+			for _, rock in rocks do
+				local ahead = rock.z - z
+				if
+					not rock.dead
+					and ahead > speed * 0.25
+					and ahead < speed * 0.9
+					and ahead < soonest
+					and Vector2.new(rock.x - x, rock.y - y).Magnitude < rock.radius + R.shipRadius + 3
+				then
+					threat, soonest = rock, ahead
+				end
+			end
+			if threat then
+				local away = Vector2.new(x - threat.x, y - threat.y)
+				away = if away.Magnitude > 0.1 then away.Unit else Vector2.new(1, 0)
+				tvx, tvy = away.X * def.handling, away.Y * def.handling
+			else
+				tvx = math.clamp((routeCx - x) / 30, -0.5, 0.5) * def.handling
+				tvy = math.clamp((routeCy - y) / 30, -0.5, 0.5) * def.handling
+			end
 		end
 		-- roll with Q / E; screen-space steering is turned into the rolled view's directions
 		local rollInput = (if UserInputService:IsKeyDown(Enum.KeyCode.Q) then 1 else 0)

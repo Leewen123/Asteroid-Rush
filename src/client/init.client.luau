@@ -37,3 +37,14 @@ end
 task.delay(1.5, function()
 	game:GetService("Players").LocalPlayer:SetAttribute("ClientReady", true)
 end)
+
+-- the mothership's sky is the player's own (bought in the SHOP): refresh it when it changes
+do
+	local Players = game:GetService("Players")
+	local player = Players.LocalPlayer
+	player:GetAttributeChangedSignal("Galaxy"):Connect(function()
+		if not workspace:FindFirstChild("Run") and not player:GetAttribute("InRace") then
+			require(script:WaitForChild("Atmosphere")).lobby()
+		end
+	end)
+end
