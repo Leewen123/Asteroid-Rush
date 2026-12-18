@@ -859,9 +859,11 @@ Config.Run = {
 	-- later. BOOST climbs high (and a little right): denser rocks + a chain of boost rings.
 	-- SAFE dives low (and a little left): sparse rocks. Steering at the fork picks your route.
 	-- `at` = fraction of the lap where the fork starts, `length` in studs. Same spots every lap.
-	splits = { { at = 0.26, length = 640 }, { at = 0.64, length = 600 } },
-	splitSpreadX = 55, -- each route's sideways offset at full split (kept small: tight turns fold wide offsets)
-	splitSpreadY = 95, -- each route's height offset (the two tubes are fully apart)
+	-- (long forks: each route is a path of its own for a while, not a quick dodge)
+	splits = { { at = 0.2, length = 1300 }, { at = 0.6, length = 1200 } },
+	splitSpreadX = 75, -- each route's sideways offset at full split (kept moderate: tight turns fold wide offsets)
+	splitSpreadY = 150, -- each route's height offset (the two tubes are far apart)
+	splitWeave = 34, -- how far each route wanders off its line while apart (BOOST climbs / dips, SAFE swings)
 	splitRingEvery = 48, -- boost ring spacing on the BOOST route
 	splitSafeKeep = 0.3, -- share of rocks kept on the SAFE route
 	splitBoostExtra = 0.5, -- extra rocks on the BOOST route (x count)

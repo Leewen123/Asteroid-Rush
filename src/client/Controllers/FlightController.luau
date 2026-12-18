@@ -1063,6 +1063,7 @@ function FlightController:Run(
 				local k = along / sp.length
 				local bump = smooth01(0, 0.3, k) * (1 - smooth01(0.7, 1, k))
 				return {
+					plateau = smooth01(0.22, 0.38, k) * (1 - smooth01(0.62, 0.78, k)), -- (fully apart)
 					index = i,
 					key = `{math.floor(sz / lap)}:{i}`,
 					from = sz - along,
@@ -1076,19 +1077,35 @@ function FlightController:Run(
 		end
 		return nil
 	end
+	-- a route's offset inside a fork: apart from the main line, and while fully apart each route
+	-- wanders its own way (BOOST climbs and dips like a roller coaster, SAFE swings in long curves),
+	-- so it feels like a path of its own
+	local function routeOffset(sp, side: number): (number, number)
+		local ox, oy = side * sp.bx, side * sp.by
+		local w = sp.plateau * R.splitWeave
+		if side > 0 then
+			oy += math.sin(sp.along / 120) * w
+			ox += math.sin(sp.along / 230) * w * 0.4
+		else
+			ox -= math.sin(sp.along / 150) * w
+		end
+		return ox, oy
+	end
 	-- the centre of a route at sz: side -1 = SAFE (left, low), +1 = BOOST (right, high), 0 = main
 	local function routeCentre(sz: number, side: number): (number, number)
 		local sp = if side ~= 0 then splitAt(sz) else nil
 		if not sp then
 			return 0, 0
 		end
-		return side * sp.bx, side * sp.by
+		return routeOffset(sp, side)
 	end
 	-- the centres of every tube at sz (one, or two inside a fork)
 	local function tubeCentres(sz: number): { { number } }
 		local sp = splitAt(sz)
 		if sp and sp.bx > 0.5 then
-			return { { -sp.bx, -sp.by }, { sp.bx, sp.by } }
+			local ax, ay = routeOffset(sp, -1)
+			local bx, by = routeOffset(sp, 1)
+			return { { ax, ay }, { bx, by } }
 		end
 		return { { 0, 0 } }
 	end
@@ -1201,10 +1218,8 @@ function FlightController:Run(
 			if split and split.bx > 0.5 then
 				local side = 0
 				for _, sd in { -1, 1 } do
-					if
-						math.abs(rx - sd * split.bx) <= R.tubeX + 20
-						and math.abs(ry - sd * split.by) <= R.tubeY + 20
-					then
+					local ox, oy = routeOffset(split, sd)
+					if math.abs(rx - ox) <= R.tubeX + 20 and math.abs(ry - oy) <= R.tubeY + 20 then
 						side = sd
 					end
 				end
@@ -1869,49 +1884,81 @@ function FlightController:Run(
 		-- signs before the fork: which way is which (both look like they could be the cut)
 		add(splitSign("SAFE  (low)", Pal.cyan, F(-38, -R.tubeY + 12, s0 - 70)))
 		add(splitSign("BOOST  (high)", Pal.orange, F(38, R.tubeY - 10, s0 - 70)))
-		-- between the two routes: a layer of giant faceted asteroids, so you can't see across
-		local function offsets(along: number): (number, number)
-			local k = along / length
-			local bump = smooth01(0, 0.3, k) * (1 - smooth01(0.7, 1, k))
-			return R.splitSpreadX * bump, R.splitSpreadY * bump
-		end
-		local slabRng = Random.new(math.floor(s0))
-		for along = length * 0.16, length * 0.84, 34 do
-			local bx, by = offsets(along)
-			local thick = math.max(0, by * 2 - R.tubeY * 2 - 16) -- the gap between the two tubes
-			if thick > 6 then
-				local size = Vector3.new(R.tubeX * 2 + bx * 2, thick, 46)
-				local cf = F(0, 0, s0 + along)
-					* CFrame.Angles(0, 0, math.atan2(by, bx) - math.atan2(R.splitSpreadY, R.splitSpreadX))
-				local color = Color3.fromRGB(88, 88, 140):Lerp(Pal.charcoal, slabRng:NextNumber(0, 0.35))
-				local slab = part({
-					Name = "RouteRock",
-					Size = size,
-					CFrame = cf,
+		-- each route is a path of its own: a tunnel of neon frames in its colour (SAFE cyan, BOOST
+		-- orange) around its tube while the two are apart; at the fork, a splitter pylon between them
+		local function frame(cx: number, cy: number, sz: number, color: Color3, tilt: CFrame)
+			local hx, hy = R.tubeX * 0.92, R.tubeY * 0.92
+			local base = F(cx, cy, sz) * tilt
+			for _, bar in
+				{
+					{ Vector3.new(hx * 2, 0.8, 0.8), Vector3.new(0, hy, 0) },
+					{ Vector3.new(hx * 2, 0.8, 0.8), Vector3.new(0, -hy, 0) },
+					{ Vector3.new(0.8, hy * 2, 0.8), Vector3.new(hx, 0, 0) },
+					{ Vector3.new(0.8, hy * 2, 0.8), Vector3.new(-hx, 0, 0) },
+				}
+			do
+				local seg = part({
+					Name = "RouteFrame",
+					Size = bar[1],
+					CFrame = base * CFrame.new(bar[2]),
 					Color = color,
-					Material = Enum.Material.SmoothPlastic,
+					Material = Enum.Material.Neon,
+					Transparency = 0.35,
 					CanQuery = false,
 					Parent = folder,
 				})
-				slab:SetAttribute("StyleKeep", true)
-				table.insert(parts, slab)
-				local facet = part({
-					Name = "RouteRock",
-					Size = size * Vector3.new(0.86, 0.9, 0.86),
-					CFrame = cf * CFrame.Angles(0, math.rad(45), 0),
-					Color = color:Lerp(Pal.white, 0.1),
-					Material = Enum.Material.SmoothPlastic,
-					CanQuery = false,
-					Parent = folder,
-				})
-				facet:SetAttribute("StyleKeep", true)
-				table.insert(parts, facet)
+				seg:SetAttribute("StyleKeep", true)
+				table.insert(parts, seg)
 			end
+		end
+		for along = length * 0.12, length * 0.88, 60 do
+			local sp = splitAt(s0 + along)
+			if sp and sp.bx > R.tubeX * 0.35 then
+				for _, side in { -1, 1 } do
+					local cx, cy = routeOffset(sp, side)
+					-- face along the route's own slope
+					local nx, ny = routeOffset(splitAt(s0 + along + 4) or sp, side)
+					local tilt = CFrame.Angles(math.atan((ny - cy) / 4), -math.atan((nx - cx) / 4), 0)
+					frame(cx, cy, s0 + along, if side > 0 then Pal.orange else Pal.cyan, tilt)
+				end
+			end
+		end
+		-- the splitter: a charcoal wedge between the two mouths with a red tip, where they part
+		local tipAlong = length * 0.2
+		local tipSp = splitAt(s0 + tipAlong)
+		if tipSp then
+			local wedge = part({
+				Name = "Splitter",
+				-- (thin across the line joining the two routes, wide along the gap between them)
+				Size = Vector3.new(120, 10, 60),
+				CFrame = F(0, 0, s0 + tipAlong + 30)
+					* CFrame.Angles(0, 0, math.atan2(R.splitSpreadY, R.splitSpreadX) - math.pi / 2),
+				Color = Pal.charcoal,
+				Material = Enum.Material.SmoothPlastic,
+				CanQuery = false,
+				Parent = folder,
+			})
+			wedge:SetAttribute("StyleKeep", true)
+			table.insert(parts, wedge)
+			local tip = part({
+				Name = "SplitterTip",
+				Size = Vector3.new(120.4, 10.4, 1.2),
+				CFrame = wedge.CFrame * CFrame.new(0, 0, 30),
+				Color = Pal.red,
+				Material = Enum.Material.Neon,
+				CanQuery = false,
+				Parent = folder,
+			})
+			table.insert(parts, tip)
 		end
 		-- the BOOST route: a weaving chain of orange boost rings (each gives the ring burst)
 		for along = length * 0.18, length * 0.86, R.splitRingEvery do
-			local bx, by = offsets(along)
-			local rx, ry, rz = bx + math.sin(along / 70) * 14, by + math.sin(along / 55) * 12, s0 + along
+			local sp = splitAt(s0 + along)
+			if not sp then
+				continue
+			end
+			local bx, by = routeOffset(sp, 1)
+			local rx, ry, rz = bx + math.sin(along / 70) * 10, by + math.sin(along / 55) * 8, s0 + along
 			local ringParts = {}
 			for k = 0, 11 do
 				local a = k / 12 * math.pi * 2
@@ -1936,6 +1983,76 @@ function FlightController:Run(
 		end
 		return parts
 	end
+	-- Route arrows: while a fork's route carries the ship sideways / up / down, three chevrons in
+	-- the route's colour pulse one after the other on screen, pointing the way the route goes,
+	-- so the player sees that it's the track moving them (not their steering going wrong)
+	local arrowGui = Instance.new("ScreenGui")
+	arrowGui.Name = "RouteArrows"
+	arrowGui.IgnoreGuiInset = true
+	arrowGui.ResetOnSpawn = false
+	arrowGui.DisplayOrder = 5
+	arrowGui.Parent = player:WaitForChild("PlayerGui")
+	local arrowHolder = Instance.new("Frame")
+	arrowHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	arrowHolder.Size = UDim2.fromOffset(380, 140)
+	arrowHolder.BackgroundTransparency = 1
+	arrowHolder.Visible = false
+	arrowHolder.Parent = arrowGui
+	local chevrons = {}
+	for i = 1, 3 do
+		local bars = {}
+		for _, sgn in { 1, -1 } do
+			local bar = Instance.new("Frame")
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Size = UDim2.fromOffset(84, 24)
+			bar.Position = UDim2.new(0, 60 + (i - 1) * 115, 0.5, sgn * -27)
+			bar.Rotation = sgn * 42
+			bar.BorderSizePixel = 0
+			bar.Parent = arrowHolder
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = bar
+			local st = Instance.new("UIStroke")
+			st.Thickness = 3
+			st.Color = Config.Palette.charcoal
+			st.Parent = bar
+			table.insert(bars, bar)
+		end
+		chevrons[i] = bars
+	end
+	local function updateRouteArrows()
+		local sp = if routeSide ~= 0 then splitAt(z) else nil
+		local dx, dy = 0, 0
+		if sp then
+			local ax, ay = routeCentre(z, routeSide)
+			local bx, by = routeCentre(z + 30, routeSide)
+			dx, dy = (bx - ax) / 30, (by - ay) / 30
+		end
+		local slope = math.sqrt(dx * dx + dy * dy)
+		if slope < 0.1 then
+			arrowHolder.Visible = false
+			return
+		end
+		arrowHolder.Visible = true
+		local angle = math.atan2(-dy, dx) -- (screen y grows downwards)
+		arrowHolder.Rotation = math.deg(angle)
+		local view = camera.ViewportSize
+		arrowHolder.Position =
+			UDim2.fromOffset(view.X / 2 + math.cos(angle) * view.Y * 0.24, view.Y / 2 + math.sin(angle) * view.Y * 0.24)
+		local color = if routeSide > 0 then Config.Palette.orange else Config.Palette.cyan
+		local strength = math.clamp((slope - 0.1) / 0.15, 0.3, 1)
+		local t = os.clock()
+		for i, bars in chevrons do
+			local pulse = (t * 2.2 - i * 0.28) % 1 -- each chevron lights up after the previous one
+			local alpha = 1 - math.clamp(1 - math.abs(pulse - 0.5) * 2.4, 0, 1) * strength
+			for _, bar in bars do
+				bar.BackgroundColor3 = color
+				bar.BackgroundTransparency = alpha
+				bar:FindFirstChildOfClass("UIStroke").Transparency = 0.4 + alpha * 0.6
+			end
+		end
+	end
+
 	local function updateSplits()
 		if not circuit then
 			return
@@ -2752,6 +2869,7 @@ function FlightController:Run(
 			raceConn:Disconnect()
 		end
 		folder:Destroy()
+		arrowGui:Destroy()
 		Juice.streaks(false)
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		Atmosphere.lobby()
@@ -3133,6 +3251,7 @@ function FlightController:Run(
 			end
 			wasAtWall = atWall
 			updateBarriers()
+			updateRouteArrows()
 		else
 			x += vx * dt
 			y += vy * dt

@@ -405,3 +405,9 @@
 - Dark skyboxes ignored the grade, so races now get a "sky wash": six thin, half see-through panels boxed around the camera just past the fog end (they render in the fog colour) that tint the whole sky in the circuit's colour (Atmosphere.setWash; removed back in the lobby).
 - Pre-race show: a translucent neon curtain in the circuit's colour across the bay door, so the countdown and the launch already show the colour.
 - Tested in Studio: Comet Alley bay door and race green; Inferno Rush bay door and race red; Nebula Gauntlet race purple; no seams.
+
+## Shop pictures, real route forks, route arrows
+- Shop cards show what you buy: coin piles (bigger for bigger packs), the Starter Pack's Magma rock over its Nebula sky, x2 coins / VIP badge / trail / sky for the passes, and on TRAILS the hero ship with its engine bursting in the trail's colours (animated neon blocks: ViewportFrames don't show particles).
+- Route forks are paths of their own: about twice as long (1300 / 1200 studs), further apart, and while apart each route wanders its own way (BOOST climbs and dips, SAFE swings). Each route is a tunnel of neon frames in its colour (SAFE cyan, BOOST orange), with a splitter where they part; the giant rock slabs between routes are gone.
+- Route arrows: while a route carries the ship, three chevrons in the route's colour pulse one after the other on screen, pointing the way it goes, so players see the track is moving them.
+- Tested in Studio: shop PACKS and TRAILS screenshots; Rookie Belt race through a fork with arrows, both tunnels visible, no script errors.

@@ -206,7 +206,7 @@ function ShopController:Start()
 	})
 
 	-- a card: preview on top, name, one line of detail, the buy / equip button
-	local spinning: { { model: Model, camera: Camera } } = {}
+	local animators: { (number) -> () } = {} -- per-frame preview animations (rocks turn, engines burst)
 	local function card(order: number, name: string, detail: string, buttonText: string, buttonColor: Color3, onBuy)
 		local frame = Ui.new("Frame", {
 			Name = "Card" .. order,
@@ -312,7 +312,117 @@ function ShopController:Start()
 		cam.CFrame = CFrame.lookAt(Vector3.new(0, 2, 11), Vector3.zero)
 		cam.Parent = view
 		view.CurrentCamera = cam
-		table.insert(spinning, { model = model, camera = cam })
+		table.insert(animators, function(dt)
+			if model.Parent then
+				model:PivotTo(model:GetPivot() * CFrame.Angles(0, dt * 0.8, dt * 0.3))
+			end
+		end)
+	end
+	-- a pile of coins (orange discs with a white diamond), bigger for bigger packs
+	local function coinPile(preview: Frame, count: number, size: number, centerX: number)
+		local rows, left, width = {}, count, math.max(1, math.ceil(math.sqrt(count * 2)) - 1)
+		while left > 0 do
+			local n = math.min(left, width)
+			table.insert(rows, n)
+			left -= n
+			width = math.max(1, width - 1)
+		end
+		for r, n in rows do
+			for i = 1, n do
+				local coin = Ui.new("Frame", {
+					AnchorPoint = Vector2.new(0.5, 1),
+					Size = UDim2.fromOffset(size, size),
+					Position = UDim2.new(centerX, (i - (n + 1) / 2) * size * 0.82, 1, -8 - (r - 1) * size * 0.62),
+					BackgroundColor3 = P.orange,
+					ZIndex = 2 + r,
+					Parent = preview,
+				})
+				corner(coin, size)
+				stroke(coin, P.orange:Lerp(Color3.new(0, 0, 0), 0.4), 2)
+				text(coin, {
+					Size = UDim2.fromScale(0.6, 0.6),
+					Position = UDim2.fromScale(0.2, 0.2),
+					Text = "◆",
+					TextColor3 = P.white,
+					ZIndex = 2 + r,
+				})
+			end
+		end
+	end
+	local function skyImage(preview: Frame, galaxyId: string)
+		Ui.new("ImageLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = Config.galaxy(galaxyId).sky.Ft,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = preview,
+		})
+	end
+	-- the hero ship from behind with its engine bursting in the trail's colours (ViewportFrames
+	-- don't render particles: the burst is a stream of small neon blocks moved every frame)
+	local function trailPreview(preview: Frame, colors: { Color3 })
+		local view = Ui.new("ViewportFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = P.indigo,
+			Ambient = Color3.fromRGB(160, 160, 185),
+			LightColor = Color3.new(1, 1, 1),
+			LightDirection = Vector3.new(-1, -1, -0.4),
+			Parent = preview,
+		})
+		local world = Instance.new("WorldModel")
+		world.Parent = view
+		local ok, ship = pcall(function()
+			return require(script.Parent.FlightController).buildShip(Config.Ships[1], world)
+		end)
+		local nozzle = Vector3.new(0, 0, 3.6)
+		if ok and ship then
+			ship:PivotTo(CFrame.new())
+			for _, d in ship:GetDescendants() do
+				if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+					d.Enabled = false
+				end
+			end
+		end
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 50
+		cam.CFrame = CFrame.lookAt(Vector3.new(8.5, 3.2, 9), Vector3.new(0, 0, 4.5))
+		cam.Parent = view
+		view.CurrentCamera = cam
+		local function colorAt(t: number): Color3
+			local n = #colors
+			if n == 1 then
+				return colors[1]
+			end
+			local f = t * (n - 1)
+			local i = math.clamp(math.floor(f) + 1, 1, n - 1)
+			return colors[i]:Lerp(colors[i + 1], f - (i - 1))
+		end
+		local puffs = {}
+		local rng = Random.new()
+		for i = 1, 18 do
+			local p = Instance.new("Part")
+			p.Anchored = true
+			p.Material = Enum.Material.Neon
+			p.Size = Vector3.one
+			p.Parent = world
+			puffs[i] = { part = p, age = i / 18 * 0.8, off = rng:NextUnitVector() * 0.35 }
+		end
+		table.insert(animators, function(dt)
+			for _, puff in puffs do
+				puff.age += dt
+				if puff.age > 0.8 then
+					puff.age -= 0.8
+					puff.off = rng:NextUnitVector() * 0.35
+				end
+				local k = puff.age / 0.8
+				local spread = puff.off * (1 + k * 3)
+				puff.part.Size = Vector3.one * (1.1 * (1 - k) + 0.12)
+				puff.part.CFrame = CFrame.new(nozzle + Vector3.new(spread.X, spread.Y, k * 9))
+					* CFrame.Angles(k * 4, k * 3, 0)
+				puff.part.Color = colorAt(k)
+				puff.part.Transparency = k * 0.7
+			end
+		end)
 	end
 
 	local function buyCredits(action: string, id: string)
@@ -358,7 +468,7 @@ function ShopController:Start()
 				border.Transparency = if on then 0 else 0.75
 			end
 		end
-		table.clear(spinning)
+		table.clear(animators)
 		for _, child in grid:GetChildren() do
 			if child:IsA("Frame") then
 				child:Destroy()
@@ -377,23 +487,48 @@ function ShopController:Start()
 					end
 				)
 				preview.BackgroundColor3 = if product.best then P.red else P.orange
-				Ui.new("UIGradient", {
-					Rotation = 90,
-					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 185)),
-					Parent = preview,
-				})
-				text(preview, {
-					Size = UDim2.fromScale(1, 0.5),
-					Position = UDim2.fromScale(0, 0.1),
-					Text = "◆",
+				if product.galaxy then
+					skyImage(preview, product.galaxy) -- a bundle: its sky behind
+				else
+					Ui.new("UIGradient", {
+						Rotation = 90,
+						Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 185)),
+						Parent = preview,
+					})
+				end
+				-- what you get: the coins (a bigger pile for a bigger pack), and the bundle's rock
+				local credits = product.credits or 0
+				local coins = if credits >= 300000
+					then 15
+					elseif credits >= 100000 then 10
+					elseif credits >= 25000 then 6
+					else 3
+				if product.rockStyle then
+					local rockHolder = Ui.new("Frame", {
+						Size = UDim2.fromScale(0.5, 0.86),
+						Position = UDim2.fromScale(0.02, 0.04),
+						BackgroundTransparency = 1,
+						ZIndex = 2,
+						Parent = preview,
+					})
+					rockPreview(rockHolder, Config.asteroidStyle(product.rockStyle))
+					local view = rockHolder:FindFirstChildOfClass("ViewportFrame")
+					if view then
+						view.BackgroundTransparency = 1
+					end
+					coinPile(preview, 6, 26, 0.74)
+				else
+					coinPile(preview, coins, 30, 0.5)
+				end
+				local amount = text(preview, {
+					Size = UDim2.new(1, -16, 0, 26),
+					Position = UDim2.fromOffset(8, 6),
+					Text = Format.number(credits),
 					TextColor3 = P.white,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					ZIndex = 20,
 				})
-				text(preview, {
-					Size = UDim2.new(1, -20, 0.26, 0),
-					Position = UDim2.new(0, 10, 0.62, 0),
-					Text = if product.credits then Format.number(product.credits) else "",
-					TextColor3 = P.white,
-				})
+				Ui.new("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.4, Parent = amount })
 				if product.best then
 					ribbon(frame, "BEST VALUE")
 				end
@@ -417,12 +552,50 @@ function ShopController:Start()
 					end
 				)
 				preview.BackgroundColor3 = P.cyan
-				text(preview, {
-					Size = UDim2.new(1, -20, 0.4, 0),
-					Position = UDim2.new(0, 10, 0.3, 0),
+				-- what the pass gives, as a picture
+				if pass.key == "DoubleCredits" then
+					coinPile(preview, 6, 30, 0.38)
+					local x2 = text(preview, {
+						Size = UDim2.fromScale(0.42, 0.6),
+						Position = UDim2.fromScale(0.56, 0.2),
+						Text = "x2",
+						TextColor3 = P.white,
+						ZIndex = 20,
+					})
+					Ui.new("UIStroke", { Thickness = 3, Color = P.charcoal, Parent = x2 })
+				elseif pass.key == "VIP" then
+					local badge = Ui.new("Frame", {
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Size = UDim2.fromOffset(74, 74),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Rotation = 45,
+						BackgroundColor3 = P.orange,
+						Parent = preview,
+					})
+					corner(badge, 16)
+					stroke(badge, P.white, 4)
+					text(preview, {
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Size = UDim2.fromOffset(70, 34),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Text = "VIP",
+						TextColor3 = P.white,
+						ZIndex = 3,
+					})
+				elseif pass.key == "GalaxyTrail" then
+					trailPreview(preview, Config.trail("Galaxy").colors or { P.white })
+				elseif pass.key == "PlanetsGalaxy" then
+					skyImage(preview, "Planets")
+				end
+				local tag = text(preview, {
+					Size = UDim2.fromOffset(70, 20),
+					Position = UDim2.fromOffset(8, 6),
 					Text = "PASS",
 					TextColor3 = P.white,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					ZIndex = 20,
 				})
+				Ui.new("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.4, Parent = tag })
 			end
 		elseif current == "SKYBOX" then
 			local selected = player:GetAttribute("Galaxy")
@@ -498,33 +671,17 @@ function ShopController:Start()
 						end
 					end
 				)
-				-- the trail's colours as a streak across the preview
-				local colors = def.colors or { P.white, P.cyan }
-				local keys = {}
-				for k, c in colors do
-					table.insert(keys, ColorSequenceKeypoint.new((k - 1) / math.max(1, #colors - 1), c))
-				end
-				local streak = Ui.new("Frame", {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Size = UDim2.new(0.9, 0, 0, 26),
-					Position = UDim2.fromScale(0.5, 0.5),
-					BackgroundColor3 = P.white,
-					Rotation = -12,
-					Parent = preview,
-				})
-				corner(streak, 13)
-				Ui.new("UIGradient", { Color = ColorSequence.new(keys), Parent = streak })
+				-- the ship's engine bursting in the trail's colours
+				trailPreview(preview, def.colors or { P.white, P.cyan })
 			end
 		end
 	end
 
-	-- the asteroid previews turn slowly while the shop is open
+	-- the previews move while the shop is open (rocks turn, engines burst)
 	RunService.RenderStepped:Connect(function(dt)
 		if gui.Enabled then
-			for _, s in spinning do
-				if s.model.Parent and s.model.PrimaryPart then
-					s.model:PivotTo(s.model:GetPivot() * CFrame.Angles(0, dt * 0.8, dt * 0.3))
-				end
+			for _, animate in animators do
+				animate(dt)
 			end
 		end
 	end)
@@ -553,7 +710,7 @@ function ShopController:Start()
 	end
 	function ShopController.Close()
 		gui.Enabled = false
-		table.clear(spinning)
+		table.clear(animators)
 	end
 	backdrop.Activated:Connect(ShopController.Close)
 	-- a race starting closes it
