@@ -379,3 +379,6 @@
 - Menu level card moved below the Roblox top-bar buttons (it sat under them).
 - Asteroids halved again on every circuit (rocks, rock walls, pillars, comets, giants in Config.Biomes); the climb from Rookie Belt to Inferno Rush keeps the same ratio. Ring gates and black holes unchanged.
 - Tested: loading screen went through every stage and lifted with an empty download queue (~3 s in Studio, assets cached); top-right money / XP / trophy pills; gifts window open -> menu square -> window closed, menu clean; training race runs with the lighter field.
+
+## Asteroids halved once more
+- Config.Biomes rocks / walls / pillars / comets / giants halved again on every circuit (a quarter of last week's field); ratio between circuits unchanged. Tested: Rookie Belt race start shows a sparse field.

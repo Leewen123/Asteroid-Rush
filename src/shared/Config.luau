@@ -873,13 +873,13 @@ Config.Missions = {
 --   comets / gates / holes / giants : spawn chances (per cell, scaled by cell area), 0 = none
 -- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
 -- (halved after playtests: with the track tube and bigger rocks the old density was far too hard;
--- asteroids halved again for every circuit after the beta playtest)
+-- asteroids halved twice more for every circuit after the beta playtests)
 Config.Biomes = {
-	{ rocks = 0.5, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
-	{ rocks = 0.85, walls = 0.003, pillars = 0.006, comets = 0.01, gates = 0.01, holes = 0, giants = 0 },
-	{ rocks = 1.25, walls = 0.006, pillars = 0.011, comets = 0.0175, gates = 0.02, holes = 0.006, giants = 0.0015 },
-	{ rocks = 1.6, walls = 0.01, pillars = 0.016, comets = 0.025, gates = 0.03, holes = 0.012, giants = 0.003 },
-	{ rocks = 2, walls = 0.015, pillars = 0.021, comets = 0.03, gates = 0.035, holes = 0.018, giants = 0.004 },
+	{ rocks = 0.25, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ rocks = 0.425, walls = 0.0015, pillars = 0.003, comets = 0.005, gates = 0.01, holes = 0, giants = 0 },
+	{ rocks = 0.625, walls = 0.003, pillars = 0.0055, comets = 0.00875, gates = 0.02, holes = 0.006, giants = 0.00075 },
+	{ rocks = 0.8, walls = 0.005, pillars = 0.008, comets = 0.0125, gates = 0.03, holes = 0.012, giants = 0.0015 },
+	{ rocks = 1, walls = 0.0075, pillars = 0.0105, comets = 0.015, gates = 0.035, holes = 0.018, giants = 0.002 },
 }
 Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
 
