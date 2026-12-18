@@ -973,10 +973,12 @@ function HangarController:Start()
 		end)
 	end
 	HangarController:ShowShip(player:GetAttribute("Ship") or "Scout")
-	HangarController:BuildShowroom()
-	player:GetAttributeChangedSignal("OwnedShips"):Connect(function()
+	if not Config.MenuMode then -- (the showroom stands in the ship shop room: no rooms in menu mode)
 		HangarController:BuildShowroom()
-	end)
+		player:GetAttributeChangedSignal("OwnedShips"):Connect(function()
+			HangarController:BuildShowroom()
+		end)
+	end
 	-- the parked ship turns slowly on its platform
 	local angle = 0
 	RunService.Heartbeat:Connect(function(dt)

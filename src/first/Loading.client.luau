@@ -184,7 +184,13 @@ step(0.3, "SPAWNING YOUR PILOT")
 while not player:GetAttribute("ClientReady") and not timedOut() do
 	task.wait(0.1)
 end
-for _, name in { "HangarLife", "HangarClient" } do
+-- (no crew in menu mode: the game's Config says so once ReplicatedStorage is there)
+local sharedFolder = game:GetService("ReplicatedStorage"):WaitForChild("Shared", 10)
+local configOk, sharedConfig = pcall(function()
+	return require(sharedFolder:WaitForChild("Config", 5) :: ModuleScript)
+end)
+local menuMode = configOk and type(sharedConfig) == "table" and sharedConfig.MenuMode == true
+for _, name in if menuMode then { "HangarClient" } else { "HangarLife", "HangarClient" } do
 	workspace:WaitForChild(name, 8)
 end
 step(0.4, "BUILDING THE HANGAR")

@@ -427,3 +427,11 @@
 - Bug: the longer forks (1300 / 1200 studs) were longer than short laps allow (Rookie lap 2000, Nebula 2333, Inferno 2750): the two forks overlapped and the second ran past the lap line, so mid-fork the route was picked again and the ship jumped ~170 studs to the other path. Forks are now capped at 30% of a lap (never overlap, never cross the lap line).
 - Route arrows removed (not needed).
 - Measured in Studio with the autopilot: no camera jumps during Rookie Belt / Inferno Rush races (only the finish cinematic cut); frame rate the same inside and outside forks (~52 fps in Studio under Wine), the rare slow frames happen everywhere (Wine/DXVK stutter), not when forks are built.
+
+## Branch menu-ui: main menu instead of the walkable lobby (experiment)
+- Config.MenuMode = true: no plaza, rooms, crew, showroom, launch pads or deck glass; characters are parked out of sight. Only the hangar shell stays (the garage and the race show use it).
+- New MenuController: full-screen main menu over your ship on its platform, with the open bay door and space behind it, camera drifting slowly. Left: ASTEROID RUSH logo, PLAY / GARAGE / UPGRADES / SHOP, daily missions; right: the hub pills, SHOP and FREE GIFTS (moved under the pills).
+- PLAY screen: the 4 circuits as cards in their own sky and colour (difficulty bars, laps, length, best time, locked veil with the trophies needed), RACE (online queue) and TRAIN (bots).
+- Focus on the racing: no podium and no Galaxia News after a race, straight to the results (AGAIN races once more).
+- Circuit colours now match their skies (Rookie blue, Comet green, Nebula purple, Inferno red).
+- Tested in Studio: menu, PLAY screen, TRAIN race start to finish, results, back to the menu (credits, XP, missions updated), GARAGE.

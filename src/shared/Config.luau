@@ -3,6 +3,9 @@
 local Config = {}
 
 Config.GameName = "ASTEROID RUSH"
+-- Menu mode (branch menu-ui): no walkable lobby. Players stay on a full-screen main menu with their
+-- ship in the launch bay behind it; the hangar shell is only kept for the garage and the race show.
+Config.MenuMode = true
 
 -- The strict palette (ART_DIRECTION.md): every visible colour is one of these or a tint of one.
 Config.Palette = {
@@ -612,7 +615,7 @@ Config.Circuits = {
 		to = 0.8,
 		trophies = 0,
 		credits = 300,
-		color = Color3.fromRGB(90, 220, 130),
+		color = Color3.fromRGB(80, 170, 255),
 	},
 	{
 		id = "Comet",
@@ -628,7 +631,7 @@ Config.Circuits = {
 		to = 1.7,
 		trophies = 40,
 		credits = 700,
-		color = Color3.fromRGB(80, 170, 255),
+		color = Color3.fromRGB(90, 220, 130),
 	},
 	{
 		id = "Nebula",
@@ -660,7 +663,7 @@ Config.Circuits = {
 		to = 3.6,
 		trophies = 250,
 		credits = 2500,
-		color = Color3.fromRGB(255, 90, 60),
+		color = Color3.fromRGB(255, 90, 70),
 	},
 }
 

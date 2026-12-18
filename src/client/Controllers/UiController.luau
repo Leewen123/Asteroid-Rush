@@ -94,6 +94,14 @@ function UiController:Start()
 			local d = root.Position - Config.Hangar.menuSquare
 			onSquare = math.abs(d.X) < 6 and math.abs(d.Z) < 6 and math.abs(d.Y) < 8
 		end
+		if Config.MenuMode then
+			-- menu mode: the main menu (MenuController) replaces this one; `menu.Visible` still says
+			-- when the player is "at the menu" (no window open, not racing), MenuController reads it
+			onSquare = false
+			menuGate.Visible = false
+			squareHint.Visible = false
+			return
+		end
 		menuGate.Visible = onSquare
 		squareHint.Visible = not onSquare and menu.Visible
 		if onSquare ~= signsHidden then
@@ -151,6 +159,9 @@ function UiController:Start()
 		BackgroundColor3 = Color3.fromRGB(80, 120, 200),
 		Parent = menu,
 	}, function()
+		UiController.Train()
+	end)
+	function UiController.Train()
 		if FlightController:IsRunning() or HangarController:IsBusy() then
 			return
 		end
@@ -158,7 +169,7 @@ function UiController:Start()
 		if not ok then
 			UiController:Toast(tostring(message), C.danger)
 		end
-	end)
+	end
 	Ui.button({
 		Name = "HangarButton",
 		Size = UDim2.fromOffset(320, 66),
@@ -421,6 +432,11 @@ function UiController:Start()
 	end
 	UiController.Circuit = function()
 		return selectedCircuit
+	end
+	-- (menu mode: the main menu's circuit cards pick the circuit)
+	UiController.SelectCircuit = function(id: string)
+		selectedCircuit = id
+		refreshStats()
 	end
 
 	------------------------------------------------------------------ hangar
@@ -957,8 +973,11 @@ function UiController:Start()
 	end)
 
 	-- end of a race: Galaxia News front page, then a fade back to the lobby with the results
+	-- (menu mode: no news, straight back to the menu with the results)
 	FlightController.RaceOver.Event:Connect(function(data, log, podium, racerDef)
-		RaceShow.news(data, log, podium, FlightController.buildShip, racerDef)
+		if not Config.MenuMode then
+			RaceShow.news(data, log, podium, FlightController.buildShip, racerDef)
+		end
 		RaceShow.fade(function()
 			FlightController.CleanupRace()
 			player:SetAttribute("InRace", false)

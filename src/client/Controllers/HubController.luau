@@ -297,8 +297,9 @@ function HubController:Start()
 	------------------------------------------------------------------ free gifts
 	local giftButton = Ui.button({
 		Name = "Gifts",
-		Size = UDim2.fromOffset(150, 56),
-		Position = UDim2.fromOffset(20, 140),
+		-- (menu mode: under the pill stack on the right, the main menu owns the left side)
+		Size = if Config.MenuMode then UDim2.fromOffset(190, 48) else UDim2.fromOffset(150, 56),
+		Position = if Config.MenuMode then UDim2.new(1, -206, 0, 218) else UDim2.fromOffset(20, 140),
 		Text = "FREE GIFTS",
 		TextSize = 20,
 		BackgroundColor3 = P.charcoal,

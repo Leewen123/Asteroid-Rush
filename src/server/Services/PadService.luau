@@ -224,6 +224,9 @@ function PadService:Init(services)
 end
 
 function PadService:Start()
+	if Config.MenuMode then
+		return -- (no pads in menu mode: nobody walks onto them)
+	end
 	local root = Instance.new("Folder")
 	root.Name = "Pads"
 	for i, pos in H.pads do

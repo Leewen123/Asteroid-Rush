@@ -18,18 +18,28 @@ do
 end
 
 local Controllers = script:WaitForChild("Controllers")
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 for _, name in
 	{
 		"FlightController",
 		"HangarController",
 		"GarageController",
-		"HangarLifeController",
 		"UiController",
 		"SquadController",
 		"HubController",
 		"ShopController",
+		"HangarLifeController", -- (skipped in menu mode: no crew without a lobby)
+		"MenuController", -- (menu mode only: the main menu)
 	}
 do
+	-- menu mode: the main menu replaces the walkable lobby and its crew
+	-- (and the squad pads: nobody walks onto them)
+	local skip = if Config.MenuMode
+		then name == "HangarLifeController" or name == "SquadController"
+		else name == "MenuController"
+	if skip then
+		continue
+	end
 	local controller = require(Controllers:WaitForChild(name))
 	task.spawn(controller.Start, controller)
 end

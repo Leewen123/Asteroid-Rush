@@ -50,19 +50,22 @@ function LobbyService:_build(folder: Folder)
 	box("WallRight", Vector3.new(2, h, d), Vector3.new(w / 2 + 1, h / 2, 0), METAL, Enum.Material.Metal)
 	-- back wall (solid: the lounge and the shop are open zones inside the hall)
 	box("WallBack", Vector3.new(w, h, 2), Vector3.new(0, h / 2, d / 2 + 1), METAL, Enum.Material.Metal)
-	-- glass wall sealing off the launch deck: you can watch the ships but not walk onto the deck
-	local glass = box(
-		"DeckGlass",
-		Vector3.new(w, h, 0.6),
-		Vector3.new(0, h / 2, H.glassZ),
-		Color3.fromRGB(150, 210, 255),
-		Enum.Material.Glass
-	)
-	glass.Transparency = 0.8
-	box("GlassRail", Vector3.new(w, 1, 1.2), Vector3.new(0, 4, H.glassZ + 0.6), METAL, Enum.Material.Metal)
-	box("GlassSill", Vector3.new(w, 0.6, 1.4), Vector3.new(0, 0.3, H.glassZ), NEON, Enum.Material.Neon)
-	for x = -w / 2 + 20, w / 2 - 20, 20 do
-		box("GlassMullion", Vector3.new(0.8, h, 0.8), Vector3.new(x, h / 2, H.glassZ), METAL, Enum.Material.Metal)
+	-- (menu mode: no walking, no glass wall: the menu camera looks across the deck from behind it)
+	if not Config.MenuMode then
+		-- glass wall sealing off the launch deck: you can watch the ships but not walk onto the deck
+		local glass = box(
+			"DeckGlass",
+			Vector3.new(w, h, 0.6),
+			Vector3.new(0, h / 2, H.glassZ),
+			Color3.fromRGB(150, 210, 255),
+			Enum.Material.Glass
+		)
+		glass.Transparency = 0.8
+		box("GlassRail", Vector3.new(w, 1, 1.2), Vector3.new(0, 4, H.glassZ + 0.6), METAL, Enum.Material.Metal)
+		box("GlassSill", Vector3.new(w, 0.6, 1.4), Vector3.new(0, 0.3, H.glassZ), NEON, Enum.Material.Neon)
+		for x = -w / 2 + 20, w / 2 - 20, 20 do
+			box("GlassMullion", Vector3.new(0.8, h, 0.8), Vector3.new(x, h / 2, H.glassZ), METAL, Enum.Material.Metal)
+		end
 	end
 	-- front wall with the bay door opening
 	local side = (w - H.bayWidth) / 2
@@ -197,8 +200,8 @@ function LobbyService:_build(folder: Folder)
 			Enum.Material.Neon
 		)
 	end
-	-- 4 launch pads (squads gather here; see PadService)
-	for i, pos in H.pads do
+	-- 4 launch pads (squads gather here; see PadService) (none in menu mode: nobody walks onto them)
+	for i, pos in if Config.MenuMode then {} else H.pads do
 		local pad =
 			box("Pad" .. i, Vector3.new(0.6, 18, 18), pos + Vector3.new(0, H.padY, 0), DARK, Enum.Material.Metal)
 		pad.Shape = Enum.PartType.Cylinder
@@ -972,8 +975,33 @@ function LobbyService:Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Lobby"
 	self:_build(folder)
-	self:_buildRooms(folder)
+	if not Config.MenuMode then
+		self:_buildRooms(folder)
+	end
 	folder.Parent = workspace
+
+	-- menu mode: nobody walks around. Characters are parked out of sight (anchored, under the deck);
+	-- the client shows the main menu over the launch bay
+	if Config.MenuMode then
+		local Players = game:GetService("Players")
+		local function park(character: Model)
+			local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+			if root then
+				root.Anchored = true
+				character:PivotTo(CFrame.new(0, -400, 400))
+			end
+		end
+		local function watch(player: Player)
+			player.CharacterAdded:Connect(park)
+			if player.Character then
+				task.spawn(park, player.Character)
+			end
+		end
+		Players.PlayerAdded:Connect(watch)
+		for _, player in Players:GetPlayers() do
+			watch(player)
+		end
+	end
 
 	-- Sky seen through the bay door: the free Milky Way galaxy (skyboxes need daytime lighting:
 	-- ClockTime 14 in the project file; at night Roblox dims them to almost black)

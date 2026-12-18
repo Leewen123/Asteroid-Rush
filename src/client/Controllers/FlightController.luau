@@ -2954,6 +2954,13 @@ function FlightController:Run(
 		if not data then
 			return
 		end
+		-- menu mode: no podium, straight to the results (the game is about the racing)
+		if Config.MenuMode then
+			FlightController.RaceOver:Fire(data, raceLog, nil, function()
+				return nil
+			end)
+			return
+		end
 		local top = {}
 		for i = 1, 3 do
 			local row = data.standings[i]
