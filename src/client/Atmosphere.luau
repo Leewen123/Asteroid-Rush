@@ -106,7 +106,7 @@ local function setWash(color: Color3?, distance: number)
 		)
 		panel.CFrame = CFrame.new(axis * d)
 		panel.Color = color
-		panel.Transparency = 0.45
+		panel.Transparency = 0.75
 		panel.Material = Enum.Material.SmoothPlastic
 		panel:SetAttribute("StyleKeep", true)
 		panel.Parent = model

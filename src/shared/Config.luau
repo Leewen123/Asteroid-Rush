@@ -472,6 +472,52 @@ Config.Galaxies = {
 			138727520721658
 		),
 	},
+	-- the circuit skies (one strong colour each: blue, green, red), also sold for the mothership
+	{
+		id = "BlueNebula",
+		name = "Blue Nebula",
+		price = 10000,
+		fog = Color3.fromRGB(14, 30, 90),
+		sky = sky(
+			"rbxassetid://",
+			135908594667929,
+			139584143501514,
+			92947876187368,
+			72493016739936,
+			81731245279712,
+			88174897344210
+		),
+	},
+	{
+		id = "GreenNebula",
+		name = "Green Nebula",
+		price = 20000,
+		fog = Color3.fromRGB(8, 60, 36),
+		sky = sky(
+			"rbxassetid://",
+			76948125119932,
+			117865148129754,
+			77181996912050,
+			130317898320211,
+			105669495538162,
+			128363212769327
+		),
+	},
+	{
+		id = "RedInferno",
+		name = "Red Inferno",
+		price = 50000,
+		fog = Color3.fromRGB(90, 12, 8),
+		sky = sky(
+			"rbxassetid://",
+			136149603528111,
+			74002901302689,
+			135270030298862,
+			77841693246314,
+			126049982712804,
+			76131365430373
+		),
+	},
 	{
 		id = "Planets",
 		name = "Planets",
@@ -554,7 +600,7 @@ Config.Circuits = {
 		id = "Rookie",
 		-- each circuit has its own sky, fog and colour grade (races and the pre-race show), one clear
 		-- colour each: Rookie blue, Comet green, Nebula purple, Inferno red
-		galaxy = "Indigo",
+		galaxy = "BlueNebula",
 		fog = Color3.fromRGB(26, 56, 190),
 		tint = Color3.fromRGB(196, 214, 255),
 		shape = "Oval", -- Track.Shapes
@@ -570,7 +616,7 @@ Config.Circuits = {
 	},
 	{
 		id = "Comet",
-		galaxy = "MilkyWay",
+		galaxy = "GreenNebula",
 		fog = Color3.fromRGB(16, 120, 58),
 		tint = Color3.fromRGB(190, 255, 200),
 		shape = "Eight", -- Track.Shapes
@@ -586,7 +632,7 @@ Config.Circuits = {
 	},
 	{
 		id = "Nebula",
-		galaxy = "Nebula",
+		galaxy = "PurpleGalaxy",
 		fog = Color3.fromRGB(120, 26, 160),
 		tint = Color3.fromRGB(236, 190, 255),
 		shape = "Corkscrew", -- Track.Shapes
@@ -602,7 +648,7 @@ Config.Circuits = {
 	},
 	{
 		id = "Inferno",
-		galaxy = "DeepSpace",
+		galaxy = "RedInferno",
 		fog = Color3.fromRGB(160, 28, 16),
 		tint = Color3.fromRGB(255, 180, 165),
 		shape = "Hairpin", -- Track.Shapes

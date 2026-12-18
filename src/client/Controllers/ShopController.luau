@@ -607,10 +607,17 @@ function ShopController:Start()
 					elseif owned then "EQUIP"
 					elseif def.price then `◆ {Format.number(def.price)}`
 					else "PASS"
+				-- say which circuit races under this sky
+				local where = "The mothership's sky"
+				for _, c in Config.Circuits do
+					if c.galaxy == def.id then
+						where = `The sky of {c.name}`
+					end
+				end
 				local _, preview = card(
 					i,
 					def.name,
-					"The mothership's sky",
+					where,
 					label,
 					if def.id == selected then P.white elseif owned then P.charcoal else P.orange,
 					function()
