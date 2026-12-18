@@ -108,9 +108,202 @@ function MenuController:Start()
 		end
 	end
 
+	-- Hover art: on mouse-over a picture fades in behind the button's text (PLAY: the Planets sky,
+	-- GARAGE: your ship, UPGRADES: an engine at full burst, SHOP: a pile of credits)
+	local function hoverArt(button: TextButton, build: (CanvasGroup) -> ((number) -> ())?)
+		local group = Ui.new("CanvasGroup", {
+			Name = "HoverArt",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			GroupTransparency = 1,
+			ZIndex = button.ZIndex + 1,
+			Parent = button,
+		}, { Ui.corner(18) })
+		local animate = build(group)
+		-- dark wash from the left so the label stays readable over the picture
+		Ui.new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = group,
+		}, {
+			Ui.new("UIGradient", {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0),
+					NumberSequenceKeypoint.new(0.6, 0.7),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			}),
+		})
+		-- the label moves above the picture
+		local label = Ui.new("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = button.Text,
+			Font = button.Font,
+			TextSize = button.TextSize,
+			TextColor3 = button.TextColor3,
+			ZIndex = button.ZIndex + 2,
+			Parent = button,
+		}, { Ui.new("UIStroke", { Thickness = 2, Transparency = 0.6 }) })
+		button.TextTransparency = 1
+		local conn: RBXScriptConnection? = nil
+		local info = TweenInfo.new(0.25, Enum.EasingStyle.Quad)
+		button.MouseEnter:Connect(function()
+			TweenService:Create(group, info, { GroupTransparency = 0 }):Play()
+			if animate and not conn then
+				conn = RunService.RenderStepped:Connect(animate)
+			end
+		end)
+		button.MouseLeave:Connect(function()
+			TweenService:Create(group, info, { GroupTransparency = 1 }):Play()
+			if conn then
+				conn:Disconnect()
+				conn = nil
+			end
+		end)
+		return label
+	end
+
+	-- a ViewportFrame with your ship in it (paint and decorations included)
+	local function shipView(parent: Instance, camCf: CFrame): (ViewportFrame, Model?)
+		local view = Ui.new("ViewportFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = P.indigo,
+			Ambient = Color3.fromRGB(160, 160, 185),
+			LightColor = Color3.new(1, 1, 1),
+			LightDirection = Vector3.new(-1, -1, -0.4),
+			Parent = parent,
+		})
+		local world = Instance.new("WorldModel")
+		world.Parent = view
+		local ok, ship = pcall(function()
+			local def = table.clone(Config.ship(player:GetAttribute("Ship") or "Scout"))
+			def.paint = player:GetAttribute("Paint")
+			def.decor = player:GetAttribute("Decor")
+			return FlightController.buildShip(def, world)
+		end)
+		if ok and ship then
+			ship:PivotTo(CFrame.new())
+			for _, d in ship:GetDescendants() do
+				if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+					d.Enabled = false
+				end
+			end
+		end
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 40
+		cam.CFrame = camCf
+		cam.Parent = view
+		view.CurrentCamera = cam
+		return view, if ok then ship else nil
+	end
+
+	local hoverBuilders = {
+		PlayButton = function(group)
+			-- the Planets galaxy sky
+			Ui.new("ImageLabel", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Image = Config.galaxy("Planets").sky.Ft,
+				ScaleType = Enum.ScaleType.Crop,
+				Parent = group,
+			})
+			return nil
+		end,
+		GarageButton = function(group)
+			-- your ship, side on, slowly turning
+			-- (side view from +X: screen right is -Z, so looking 5 studs behind puts the ship on the right)
+			local _, ship = shipView(group, CFrame.lookAt(Vector3.new(4, 0.6, 4.6), Vector3.new(0, 0.15, 4.6)))
+			local t = 0
+			return function(dt)
+				t += dt
+				if ship then
+					ship:PivotTo(
+						CFrame.new(0, math.sin(t * 2) * 0.25, 0) * CFrame.Angles(math.sin(t * 1.3) * 0.12, 0, 0)
+					)
+				end
+			end
+		end,
+		UpgradesButton = function(group)
+			-- the engine at full burst, seen from behind
+			-- (side view: the ship on the right, its exhaust streaming left behind the label)
+			local view = shipView(group, CFrame.lookAt(Vector3.new(4, 0.6, 4.6), Vector3.new(0, 0.15, 4.6)))
+			local world = view:FindFirstChildOfClass("WorldModel")
+			local rng = Random.new()
+			local puffs = {}
+			for i = 1, 16 do
+				local part = Instance.new("Part")
+				part.Anchored = true
+				part.Material = Enum.Material.Neon
+				part.Parent = world
+				puffs[i] = { part = part, age = i / 16 * 0.6, off = rng:NextUnitVector() * 0.3 }
+			end
+			local function step(dt)
+				for _, puff in puffs do
+					puff.age += dt
+					if puff.age > 0.6 then
+						puff.age -= 0.6
+						puff.off = rng:NextUnitVector() * 0.3
+					end
+					local k = puff.age / 0.6
+					local spread = puff.off * (1 + k * 3)
+					puff.part.Size = Vector3.one * (1.2 * (1 - k) + 0.1)
+					puff.part.CFrame = CFrame.new(spread.X, spread.Y, 3.6 + k * 10) * CFrame.Angles(k * 4, k * 3, 0)
+					puff.part.Color = Color3.fromRGB(120, 230, 255):Lerp(P.orange, k)
+					puff.part.Transparency = k * 0.7
+				end
+			end
+			step(0)
+			return step
+		end,
+		ShopButton = function(group)
+			-- a pile of credits: orange coins with a white diamond, gently bobbing
+			local coins = {}
+			Ui.new("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = P.orange:Lerp(P.charcoal, 0.55),
+				BorderSizePixel = 0,
+				Parent = group,
+			})
+			local spots =
+				{ { 0.74, 0.66 }, { 0.83, 0.66 }, { 0.92, 0.66 }, { 0.785, 0.3 }, { 0.875, 0.3 }, { 0.83, -0.05 } }
+			for i, spot in spots do
+				local coin = Ui.new("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(30, 30),
+					Position = UDim2.fromScale(spot[1], spot[2]),
+					BackgroundColor3 = P.orange,
+					Parent = group,
+				}, {
+					Ui.corner(15),
+					Ui.new("UIStroke", { Color = P.orange:Lerp(Color3.new(0, 0, 0), 0.4), Thickness = 2 }),
+					Ui.new("TextLabel", {
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						Text = "◆",
+						TextSize = 18,
+						Font = Ui.Fonts.title,
+						TextColor3 = P.white,
+					}),
+				})
+				coins[i] = { frame = coin, y = spot[2], phase = i * 0.9 }
+			end
+			local t = 0
+			return function(dt)
+				t += dt
+				for _, c in coins do
+					c.frame.Position = UDim2.fromScale(c.frame.Position.X.Scale, c.y + math.sin(t * 4 + c.phase) * 0.06)
+				end
+			end
+		end,
+	}
+
 	-- navigation down the left
 	local NAV_X, NAV_W = 44, 330
-	Ui.button({
+	local playButton = Ui.button({
 		Name = "PlayButton",
 		Size = UDim2.fromOffset(NAV_W, 70),
 		Position = UDim2.fromOffset(NAV_X, 206),
@@ -121,6 +314,7 @@ function MenuController:Start()
 	}, function()
 		show("Play")
 	end)
+	hoverArt(playButton, hoverBuilders.PlayButton)
 	local navItems = {
 		{
 			"GarageButton",
@@ -145,7 +339,7 @@ function MenuController:Start()
 		},
 	}
 	for i, item in navItems do
-		Ui.button({
+		local button = Ui.button({
 			Name = item[1],
 			Size = UDim2.fromOffset(NAV_W, 52),
 			Position = UDim2.fromOffset(NAV_X, 290 + (i - 1) * 62),
@@ -154,6 +348,7 @@ function MenuController:Start()
 			BackgroundColor3 = P.charcoal,
 			Parent = main,
 		}, item[3])
+		hoverArt(button, hoverBuilders[item[1]])
 	end
 
 	-- your ship's name under the 3D ship

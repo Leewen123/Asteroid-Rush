@@ -252,11 +252,30 @@ end
 -- Robux store. ids stay 0 until the passes / products are created in Creator Hub; the store
 -- shows "Coming soon" for those.
 Config.Monetization = {
+	-- (`robux`: the planned price, shown until the real one loads once the pass exists)
 	passes = {
-		{ key = "DoubleCredits", id = 0, name = "x2 Credits", desc = "Double credits from every run, forever" },
-		{ key = "VIP", id = 0, name = "VIP", desc = "+1 shield every run and a VIP tag" },
-		{ key = "GalaxyTrail", id = 0, name = "Galaxy Trail", desc = "Exclusive animated galaxy engine trail" },
-		{ key = "PlanetsGalaxy", id = 0, name = "Planets Galaxy", desc = "Unlocks the Planets galaxy right away" },
+		{
+			key = "DoubleCredits",
+			id = 0,
+			robux = 299,
+			name = "x2 Credits",
+			desc = "Double credits from every run, forever",
+		},
+		{ key = "VIP", id = 0, robux = 199, name = "VIP", desc = "+1 shield every run and a VIP tag" },
+		{
+			key = "GalaxyTrail",
+			id = 0,
+			robux = 149,
+			name = "Galaxy Trail",
+			desc = "Exclusive animated galaxy engine trail",
+		},
+		{
+			key = "PlanetsGalaxy",
+			id = 0,
+			robux = 99,
+			name = "Planets Galaxy",
+			desc = "Unlocks the Planets galaxy right away",
+		},
 	},
 	-- developer products (Robux, repeatable). `robux` is the price shown until the real one loads
 	-- from MarketplaceService; a pack can also grant an asteroid style and / or a skybox.
@@ -290,7 +309,9 @@ Config.AsteroidStyles = {
 		price = 8000,
 		color = Color3.fromRGB(170, 220, 245),
 		material = Enum.Material.Ice,
-		desc = "Frozen blue ice",
+		fx = "frost",
+		reflectance = 0.15,
+		desc = "Frozen blue ice in a cold mist",
 	},
 	{
 		id = "Magma",
@@ -299,7 +320,8 @@ Config.AsteroidStyles = {
 		color = Color3.fromRGB(62, 44, 46),
 		material = Enum.Material.Basalt,
 		glow = Color3.fromRGB(255, 120, 30),
-		desc = "Dark rock, glowing cracks",
+		fx = "lava",
+		desc = "Glowing cracks, dripping lava",
 	},
 	{
 		id = "GoldRush",
@@ -307,7 +329,9 @@ Config.AsteroidStyles = {
 		price = 25000,
 		color = Color3.fromRGB(232, 182, 62),
 		material = Enum.Material.Metal,
-		desc = "Solid gold nuggets",
+		fx = "gold",
+		reflectance = 0.45,
+		desc = "Polished gold that catches the light",
 	},
 	{
 		id = "Crystal",
@@ -316,7 +340,10 @@ Config.AsteroidStyles = {
 		color = Color3.fromRGB(176, 120, 255),
 		material = Enum.Material.Glass,
 		glow = Color3.fromRGB(110, 230, 255),
-		desc = "Purple gems with cyan cores",
+		fx = "crystal",
+		reflectance = 0.3,
+		transparency = 0.45,
+		desc = "See-through gems with cyan hearts",
 	},
 	{
 		id = "Candy",
@@ -325,7 +352,8 @@ Config.AsteroidStyles = {
 		color = Color3.fromRGB(255, 150, 200),
 		material = Enum.Material.SmoothPlastic,
 		glow = Color3.fromRGB(255, 255, 255),
-		desc = "Pink sweets in space",
+		fx = "candy",
+		desc = "Soft jelly sweets that squish",
 	},
 }
 

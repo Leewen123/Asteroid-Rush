@@ -701,10 +701,11 @@ function UiController:Start()
 			local colors = def.colors or { C.accent }
 			local button = Ui.button({
 				Name = "Trail" .. def.id,
-				Size = UDim2.fromOffset(110, 104),
+				-- (the buttons share the row: they always fit, however many trails there are)
+				Size = UDim2.new(1 / #Config.Trails, -8 * (#Config.Trails - 1) / #Config.Trails, 0, 104),
 				LayoutOrder = order,
 				BackgroundColor3 = colors[1],
-				TextSize = 21,
+				TextSize = 18,
 				TextWrapped = true,
 				Text = if equipped
 					then `{def.name}\n✓`

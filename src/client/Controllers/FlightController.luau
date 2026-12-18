@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RockFx = require(script.Parent.Parent.RockFx)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local Atmosphere = require(script.Parent.Parent.Atmosphere)
@@ -1197,6 +1198,7 @@ function FlightController:Run(
 	end
 
 	local spinning = {} -- rocks that rotate in place
+	local squishy = {} -- Candy rocks that wobble (asteroid style)
 
 	local function spawnCell(cx: number, cy: number, cz: number)
 		local key = `{cx},{cy},{cz}`
@@ -1256,6 +1258,7 @@ function FlightController:Run(
 				Parent = folder,
 			})
 			rock:SetAttribute("StyleKeep", true) -- (already a palette tint; keep the per-rock shade)
+			RockFx.surface(rock, rockStyle)
 			-- Low-poly shapes (ART_DIRECTION.md: flat-shaded, faceted, no round balls): a block with a
 			-- second block rotated through it reads as a cut gem; slabs; and faceted clusters
 			local lumps = nil
@@ -1276,6 +1279,9 @@ function FlightController:Run(
 					Parent = folder,
 				})
 				lump:SetAttribute("StyleKeep", true)
+				if not glowing then
+					RockFx.surface(lump, rockStyle)
+				end
 				lumps = lumps or {}
 				table.insert(lumps, { part = lump, offset = offset })
 			end
@@ -1338,6 +1344,32 @@ function FlightController:Run(
 					end
 				end
 			end
+			-- Candy: the rock squishes like jelly (sizes and offsets scaled around its centre)
+			if rockStyle.fx == "candy" then
+				local base = rock.Size
+				if lumps then
+					for _, lump in lumps do
+						lump.size = lump.part.Size
+					end
+				end
+				entry.phase = cellRng:NextNumber(0, math.pi * 2)
+				place = function()
+					local k = RockFx.squish(os.clock(), entry.phase)
+					rock.Size = base * k
+					rock.CFrame = CFrame.new(center) * entry.rot
+					if lumps then
+						for _, lump in lumps do
+							lump.part.Size = lump.size * k
+							local o = lump.offset
+							lump.part.CFrame = CFrame.new(center)
+								* entry.rot
+								* (CFrame.new(o.Position * k) * o.Rotation)
+						end
+					end
+				end
+				table.insert(squishy, entry)
+			end
+			RockFx.decorate(rock, rockStyle, d)
 			place()
 			entry.place = place
 			if cellRng:NextNumber() < R.spinChance then
@@ -3368,6 +3400,15 @@ function FlightController:Run(
 					end
 					table.remove(gates, i)
 				end
+			end
+		end
+		-- Candy rocks wobble when they're close enough to see (spinning ones already re-place)
+		for i = #squishy, 1, -1 do
+			local rock = squishy[i]
+			if rock.dead or rock.z < z - 20 then
+				table.remove(squishy, i)
+			elseif rock.z < z + 260 and not rock.spin then
+				rock.place()
 			end
 		end
 		-- rotate the spinning rocks that are close enough to matter

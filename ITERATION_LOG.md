@@ -442,3 +442,11 @@
 - Menu mode: the BUILD tab is gone and saved modular builds are no longer drawn on ships.
 - Menu mode: the parked character is no longer unanchored after the garage camera.
 - Tested in Studio: Dart and Gold previews, Gold bought (-25,000, equipped), Spoiler preview then CANCEL.
+
+## Branch menu-ui: living asteroid styles, pass prices, trail row, menu hover art
+- New client/RockFx.luau. In races: Magma drips lava with embers and an orange glow; Glacier breathes a cold mist with ice sparkles and a pale blue light; Gold Rush is polished (reflects the sky) with glints; Crystal is see-through glass that reflects the sky, with a cyan light; Candy squishes like jelly (rocks within 260 studs ahead).
+- Shop ASTEROIDS cards: animated stand-ins (ViewportFrames can't draw particles or lights): falling lava drops, swirling frost, flashing star glints, a glowing heart inside the Crystal, a soft glow behind Magma / Glacier / Crystal, and the Candy squish.
+- Game passes now show their planned Robux price (x2 Credits R$299, VIP R$199, Galaxy Trail R$149, Planets Galaxy R$99) until the real one loads.
+- UPGRADES > ENGINE TRAILS: the buttons share the row width, so all 7 fit.
+- Main menu: on hover a picture fades in behind each button (PLAY: the Planets sky, GARAGE: your ship, UPGRADES: your ship's engine at full burst, SHOP: a pile of bobbing credits).
+- Tested in Studio: shop cards, pass prices, trail row, hover art on all 4 buttons, a Magma race (60 emitters, 30 lights, 60 fps) and a Candy race (rocks squish), no script errors.

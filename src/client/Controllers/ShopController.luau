@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RockFx = require(script.Parent.Parent.RockFx)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(script.Parent.Parent.Ui)
@@ -288,6 +289,9 @@ function ShopController:Start()
 			p.CFrame = cf
 			p.Color = c
 			p.Material = material
+			if material ~= Enum.Material.Neon then
+				RockFx.surface(p, style)
+			end
 			p.Parent = model
 			return p
 		end
@@ -312,9 +316,32 @@ function ShopController:Start()
 		cam.CFrame = CFrame.lookAt(Vector3.new(0, 2, 11), Vector3.zero)
 		cam.Parent = view
 		view.CurrentCamera = cam
+		-- the style's living effect (lava drops, frost, glints, jelly squish)
+		local fx = RockFx.preview(model, style)
+		local spin = CFrame.new()
+		local parts = {}
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				parts[p] = p.CFrame
+			end
+		end
 		table.insert(animators, function(dt)
-			if model.Parent then
-				model:PivotTo(model:GetPivot() * CFrame.Angles(0, dt * 0.8, dt * 0.3))
+			if not model.Parent then
+				return
+			end
+			if fx then
+				-- (candy re-sizes the parts itself: turn them after it, from their squished place)
+				fx(dt)
+			end
+			spin *= CFrame.Angles(0, dt * 0.8, dt * 0.3)
+			if style.fx ~= "candy" then
+				for p, cf in parts do
+					p.CFrame = spin * cf
+				end
+			else
+				for p in parts do
+					p.CFrame = spin * p.CFrame
+				end
 			end
 		end)
 	end
@@ -539,7 +566,7 @@ function ShopController:Start()
 					20 + i,
 					pass.name,
 					pass.desc,
-					if owned then "OWNED" else robuxPrice(pass.id, nil, Enum.InfoType.GamePass),
+					if owned then "OWNED" else robuxPrice(pass.id, pass.robux, Enum.InfoType.GamePass),
 					if owned then P.white else P.charcoal,
 					function()
 						if owned then
