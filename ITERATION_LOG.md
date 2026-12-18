@@ -411,3 +411,8 @@
 - Route forks are paths of their own: about twice as long (1300 / 1200 studs), further apart, and while apart each route wanders its own way (BOOST climbs and dips, SAFE swings). Each route is a tunnel of neon frames in its colour (SAFE cyan, BOOST orange), with a splitter where they part; the giant rock slabs between routes are gone.
 - Route arrows: while a route carries the ship, three chevrons in the route's colour pulse one after the other on screen, pointing the way it goes, so players see the track is moving them.
 - Tested in Studio: shop PACKS and TRAILS screenshots; Rookie Belt race through a fork with arrows, both tunnels visible, no script errors.
+
+## Loading screen knows when things are really loaded
+- Assets: lists every texture, mesh, sound, sky (incl. all circuit skies) and UI image by content id and follows each one with ContentProvider:GetAssetFetchStatus until it is loaded or failed, showing "LOADING TEXTURES n / total"; extra passes catch anything built meanwhile; failures are logged.
+- Lighting: the real "half loaded" look was the light grid (floor glow from the neon strips and lamps) filling in for several seconds after the screen lifted. New "LIGHTING UP THE HANGAR" stage keeps the screen up 5 s while the 3D view renders behind it, and until the frame rate has settled.
+- Tested in Studio: 65/65 assets tracked; first frame after the fade already has the cyan floor glow, lights and crew (before: flat white floor for ~7 s).

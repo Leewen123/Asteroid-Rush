@@ -15,7 +15,7 @@ local CHARCOAL = Color3.fromRGB(30, 31, 38)
 local CYAN = Color3.fromRGB(63, 224, 240)
 local ORANGE = Color3.fromRGB(255, 165, 31)
 local WHITE = Color3.fromRGB(244, 246, 250)
-local MIN_TIME, MAX_TIME = 3, 45
+local MIN_TIME, MAX_TIME = 3, 60
 
 local function new(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
@@ -189,34 +189,135 @@ for _, name in { "HangarLife", "HangarClient" } do
 end
 step(0.4, "BUILDING THE HANGAR")
 
--- 5. preload every asset in use (meshes, textures, decals, sounds, sky, UI images)
-local function preload()
-	local targets = { workspace, game:GetService("Lighting"), game:GetService("SoundService") }
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	if playerGui then
-		table.insert(targets, playerGui)
-	end
-	local finished = false
-	task.spawn(function()
-		pcall(function()
-			ContentProvider:PreloadAsync(targets)
-		end)
-		finished = true
-	end)
-	local peak = 1
-	while not finished and not timedOut() do
-		local queue = ContentProvider.RequestQueueSize
-		peak = math.max(peak, queue)
-		step(0.4 + 0.45 * (1 - queue / peak), "LOADING ASSETS")
-		task.wait(0.1)
+-- 5. every texture, mesh, sound and sky in use: listed by content id, then each one is followed
+-- until Roblox reports it loaded (or failed / timed out), with a live "n / total" count. The
+-- download queue alone isn't enough: it can be empty while textures are still on their way.
+local ASSET_PROPS = {
+	Decal = { "Texture" },
+	Texture = { "Texture" },
+	MeshPart = { "MeshId", "TextureID" },
+	SpecialMesh = { "MeshId", "TextureId" },
+	SurfaceAppearance = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" },
+	MaterialVariant = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" },
+	Sky = { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SunTextureId", "MoonTextureId" },
+	ImageLabel = { "Image" },
+	ImageButton = { "Image" },
+	Sound = { "SoundId" },
+	ParticleEmitter = { "Texture" },
+	Beam = { "Texture" },
+	Trail = { "Texture" },
+	Shirt = { "ShirtTemplate" },
+	Pants = { "PantsTemplate" },
+}
+local seen: { [string]: boolean } = {}
+local function collect(list: { string }, from: Instance)
+	for _, inst in from:GetDescendants() do
+		local props = ASSET_PROPS[inst.ClassName]
+		if props then
+			for _, prop in props do
+				local ok, id = pcall(function()
+					return (inst :: any)[prop]
+				end)
+				if ok and type(id) == "string" and id ~= "" and not seen[id] then
+					seen[id] = true
+					table.insert(list, id)
+				end
+			end
+		end
 	end
 end
-preload()
--- a second pass picks up anything built while the first one ran
-preload()
+local function add(list: { string }, id: string?)
+	if type(id) == "string" and id ~= "" and not seen[id] then
+		seen[id] = true
+		table.insert(list, id)
+	end
+end
+local function gather(): { string }
+	local list = {}
+	for _, place in
+		{
+			workspace,
+			game:GetService("Lighting"),
+			game:GetService("SoundService"),
+			game:GetService("MaterialService"),
+			player:FindFirstChildOfClass("PlayerGui"),
+		}
+	do
+		if place then
+			collect(list, place)
+		end
+	end
+	-- every sky the game can show (lobby skies, each circuit's sky, the shop previews)
+	local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+	local configModule = shared and shared:FindFirstChild("Config")
+	if configModule then
+		local ok, Config = pcall(require, configModule)
+		if ok and type(Config) == "table" and type(Config.Galaxies) == "table" then
+			for _, galaxy in Config.Galaxies do
+				if type(galaxy) == "table" and type(galaxy.sky) == "table" then
+					for _, id in galaxy.sky do
+						add(list, id)
+					end
+				end
+			end
+		end
+	end
+	return list
+end
+local DONE = {
+	[Enum.AssetFetchStatus.Success] = true,
+	[Enum.AssetFetchStatus.Failure] = true,
+	[Enum.AssetFetchStatus.TimedOut] = true,
+}
+local function isDone(id: string): boolean
+	local ok, fetch = pcall(function()
+		return ContentProvider:GetAssetFetchStatus(id)
+	end)
+	return not ok or DONE[fetch] == true
+end
+local loadedTotal, assetTotal, failed = 0, 0, 0
+local function loadAll(ids: { string })
+	assetTotal += #ids
+	local pending = table.clone(ids)
+	-- start every download at once (PreloadAsync on the ids), then follow each one
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(ids, function(_, fetch)
+				if fetch == Enum.AssetFetchStatus.Failure or fetch == Enum.AssetFetchStatus.TimedOut then
+					failed += 1
+				end
+			end)
+		end)
+	end)
+	while #pending > 0 and not timedOut() do
+		for i = #pending, 1, -1 do
+			if isDone(pending[i]) then
+				table.remove(pending, i)
+				loadedTotal += 1
+			end
+		end
+		local frac = if assetTotal > 0 then loadedTotal / assetTotal else 1
+		step(0.4 + 0.5 * frac, `LOADING TEXTURES  {loadedTotal} / {assetTotal}`)
+		task.wait(0.05)
+	end
+end
+loadAll(gather())
+-- anything built while the first pass ran (UI, crew, showroom) gets its own pass, until no new
+-- asset turns up
+for _ = 1, 4 do
+	task.wait(0.3)
+	local extra = gather()
+	if #extra == 0 or timedOut() then
+		break
+	end
+	loadAll(extra)
+end
+if failed > 0 then
+	warn(`[Loading] {failed} of {assetTotal} assets failed to load`)
+end
 
 -- 6. settle: nothing left in the download queue for a full second
-step(0.9, "ALMOST THERE")
+step(0.92, `ALL {assetTotal} TEXTURES LOADED`)
 local quietSince = os.clock()
 while not timedOut() do
 	if ContentProvider.RequestQueueSize > 0 then
@@ -226,6 +327,33 @@ while not timedOut() do
 	end
 	task.wait(0.1)
 end
+-- 7. let the lighting build up. Roblox's light grid fills in over a few seconds after the world
+-- appears (the floor glow from the neon strips and lamps), and that can't be read by a script.
+-- The 3D view keeps rendering from the spawn camera behind this screen, so it's warmed up when the
+-- screen lifts: a fixed warm-up, held until the frame rate has settled too.
+local LIGHT_WARMUP = 5
+local warmStart = os.clock()
+local frames: { number } = {}
+local frameConn = RunService.RenderStepped:Connect(function(dt)
+	table.insert(frames, dt)
+	if #frames > 30 then
+		table.remove(frames, 1)
+	end
+end)
+while not timedOut() do
+	local elapsed = os.clock() - warmStart
+	local average = 0
+	for _, dt in frames do
+		average += dt / math.max(1, #frames)
+	end
+	local smooth = #frames >= 30 and average < 1 / 40
+	step(0.92 + 0.07 * math.min(1, elapsed / LIGHT_WARMUP), "LIGHTING UP THE HANGAR")
+	if elapsed >= LIGHT_WARMUP and smooth then
+		break
+	end
+	task.wait(0.05)
+end
+frameConn:Disconnect()
 while os.clock() - started < MIN_TIME do
 	task.wait(0.05)
 end
