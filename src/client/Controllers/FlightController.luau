@@ -1050,6 +1050,11 @@ function FlightController:Run(
 		local k = math.clamp((t - a) / (b - a), 0, 1)
 		return k * k * (3 - 2 * k)
 	end
+	-- a fork's length on this circuit: at most 30% of a lap, so the two forks never overlap and never
+	-- run past the lap line (short laps would otherwise switch route mid-fork: the ship "teleports")
+	local function splitLength(sp): number
+		return math.min(sp.length, track.lapLength * 0.3)
+	end
 	local function splitAt(sz: number)
 		if not circuit then
 			return nil
@@ -1058,16 +1063,17 @@ function FlightController:Run(
 		local s = sz % lap
 		for i, sp in R.splits do
 			local s0 = sp.at * lap
-			if s >= s0 and s <= s0 + sp.length then
+			local length = splitLength(sp)
+			if s >= s0 and s <= s0 + length then
 				local along = s - s0
-				local k = along / sp.length
+				local k = along / length
 				local bump = smooth01(0, 0.3, k) * (1 - smooth01(0.7, 1, k))
 				return {
 					plateau = smooth01(0.22, 0.38, k) * (1 - smooth01(0.62, 0.78, k)), -- (fully apart)
 					index = i,
 					key = `{math.floor(sz / lap)}:{i}`,
 					from = sz - along,
-					to = sz - along + sp.length,
+					to = sz - along + length,
 					along = along,
 					k = k,
 					bx = R.splitSpreadX * bump,
@@ -1983,76 +1989,6 @@ function FlightController:Run(
 		end
 		return parts
 	end
-	-- Route arrows: while a fork's route carries the ship sideways / up / down, three chevrons in
-	-- the route's colour pulse one after the other on screen, pointing the way the route goes,
-	-- so the player sees that it's the track moving them (not their steering going wrong)
-	local arrowGui = Instance.new("ScreenGui")
-	arrowGui.Name = "RouteArrows"
-	arrowGui.IgnoreGuiInset = true
-	arrowGui.ResetOnSpawn = false
-	arrowGui.DisplayOrder = 5
-	arrowGui.Parent = player:WaitForChild("PlayerGui")
-	local arrowHolder = Instance.new("Frame")
-	arrowHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-	arrowHolder.Size = UDim2.fromOffset(380, 140)
-	arrowHolder.BackgroundTransparency = 1
-	arrowHolder.Visible = false
-	arrowHolder.Parent = arrowGui
-	local chevrons = {}
-	for i = 1, 3 do
-		local bars = {}
-		for _, sgn in { 1, -1 } do
-			local bar = Instance.new("Frame")
-			bar.AnchorPoint = Vector2.new(0.5, 0.5)
-			bar.Size = UDim2.fromOffset(84, 24)
-			bar.Position = UDim2.new(0, 60 + (i - 1) * 115, 0.5, sgn * -27)
-			bar.Rotation = sgn * 42
-			bar.BorderSizePixel = 0
-			bar.Parent = arrowHolder
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0.5, 0)
-			c.Parent = bar
-			local st = Instance.new("UIStroke")
-			st.Thickness = 3
-			st.Color = Config.Palette.charcoal
-			st.Parent = bar
-			table.insert(bars, bar)
-		end
-		chevrons[i] = bars
-	end
-	local function updateRouteArrows()
-		local sp = if routeSide ~= 0 then splitAt(z) else nil
-		local dx, dy = 0, 0
-		if sp then
-			local ax, ay = routeCentre(z, routeSide)
-			local bx, by = routeCentre(z + 30, routeSide)
-			dx, dy = (bx - ax) / 30, (by - ay) / 30
-		end
-		local slope = math.sqrt(dx * dx + dy * dy)
-		if slope < 0.1 then
-			arrowHolder.Visible = false
-			return
-		end
-		arrowHolder.Visible = true
-		local angle = math.atan2(-dy, dx) -- (screen y grows downwards)
-		arrowHolder.Rotation = math.deg(angle)
-		local view = camera.ViewportSize
-		arrowHolder.Position =
-			UDim2.fromOffset(view.X / 2 + math.cos(angle) * view.Y * 0.24, view.Y / 2 + math.sin(angle) * view.Y * 0.24)
-		local color = if routeSide > 0 then Config.Palette.orange else Config.Palette.cyan
-		local strength = math.clamp((slope - 0.1) / 0.15, 0.3, 1)
-		local t = os.clock()
-		for i, bars in chevrons do
-			local pulse = (t * 2.2 - i * 0.28) % 1 -- each chevron lights up after the previous one
-			local alpha = 1 - math.clamp(1 - math.abs(pulse - 0.5) * 2.4, 0, 1) * strength
-			for _, bar in bars do
-				bar.BackgroundColor3 = color
-				bar.BackgroundTransparency = alpha
-				bar:FindFirstChildOfClass("UIStroke").Transparency = 0.4 + alpha * 0.6
-			end
-		end
-	end
-
 	local function updateSplits()
 		if not circuit then
 			return
@@ -2062,8 +1998,9 @@ function FlightController:Run(
 			for i, sp in R.splits do
 				local s0 = lapIndex * lap + sp.at * lap
 				local key = `{lapIndex}:{i}`
-				if s0 + sp.length > z and s0 - 120 < z + R.viewDistance and not splitBuilt[key] then
-					splitBuilt[key] = { to = s0 + sp.length, parts = buildSplit(s0, sp.length) }
+				local length = splitLength(sp)
+				if s0 + length > z and s0 - 120 < z + R.viewDistance and not splitBuilt[key] then
+					splitBuilt[key] = { to = s0 + length, parts = buildSplit(s0, length) }
 				end
 				if not splitAnnounced[key] and z > s0 - 280 and z < s0 then
 					splitAnnounced[key] = true
@@ -2869,7 +2806,6 @@ function FlightController:Run(
 			raceConn:Disconnect()
 		end
 		folder:Destroy()
-		arrowGui:Destroy()
 		Juice.streaks(false)
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
 		Atmosphere.lobby()
@@ -3251,7 +3187,6 @@ function FlightController:Run(
 			end
 			wasAtWall = atWall
 			updateBarriers()
-			updateRouteArrows()
 		else
 			x += vx * dt
 			y += vy * dt

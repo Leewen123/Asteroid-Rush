@@ -422,3 +422,8 @@
 - The three new skies are also sold in the shop (10k / 20k / 50k) for the mothership; sky cards say which circuit uses them ("The sky of Comet Alley").
 - The colour wash over the race sky is fainter (0.75 transparency) so the skies show.
 - Tested in Studio: sky previews, Comet Alley race green, Inferno Rush race red, SKYBOX tab lists the new skies.
+
+## Fix: "teleports" in route forks, arrows removed
+- Bug: the longer forks (1300 / 1200 studs) were longer than short laps allow (Rookie lap 2000, Nebula 2333, Inferno 2750): the two forks overlapped and the second ran past the lap line, so mid-fork the route was picked again and the ship jumped ~170 studs to the other path. Forks are now capped at 30% of a lap (never overlap, never cross the lap line).
+- Route arrows removed (not needed).
+- Measured in Studio with the autopilot: no camera jumps during Rookie Belt / Inferno Rush races (only the finish cinematic cut); frame rate the same inside and outside forks (~52 fps in Studio under Wine), the rare slow frames happen everywhere (Wine/DXVK stutter), not when forks are built.
