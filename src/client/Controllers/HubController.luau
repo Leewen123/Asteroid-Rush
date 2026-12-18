@@ -455,10 +455,12 @@ function HubController:Start()
 		local menuOpen = gate ~= nil and gate.Visible and gate:FindFirstChild("Menu") ~= nil and gate.Menu.Visible
 		local rewarding = os.clock() < rewardUntil
 		hud.Visible = rewarding or (not inRun and not menuOpen)
+		-- the gifts window is modal: above every other window while it's open (the pills stay under
+		-- the main UI otherwise); it closes if a race or the menu opens over it
 		if not rewarding then
-			gui.DisplayOrder = -1
+			gui.DisplayOrder = if open then 30 else -1
 		end
-		if inRun and open then
+		if (inRun or menuOpen) and open then
 			HubController.ToggleGifts(false)
 		end
 		-- daily calendar: days claimed in this cycle, today's card, a countdown to tomorrow

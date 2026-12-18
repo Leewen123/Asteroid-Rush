@@ -313,7 +313,7 @@ function UiController:Start()
 	local levelCard = Ui.new("Frame", {
 		Name = "Level",
 		Size = UDim2.fromOffset(270, 74),
-		Position = UDim2.fromOffset(18, 14),
+		Position = UDim2.fromOffset(18, 66), -- below the Roblox top-bar buttons
 		BackgroundColor3 = Pal.charcoal,
 		BackgroundTransparency = 0.08,
 		Parent = menu,

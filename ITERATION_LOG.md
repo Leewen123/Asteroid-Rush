@@ -373,3 +373,9 @@
 - Hub pills moved from the top centre to a stack in the top-right corner: credits (orange, "+" opens the store), level / XP (red badge with the level, "XP / next XP" and a red progress bar), trophies (cyan). The reward animation flies coins into the pills wherever they are.
 - Roblox's player list (top right) turned off so it doesn't cover them.
 - Not yet tested in Studio (MCP disconnected).
+
+## Gifts window over the menu; asteroids halved again; tests of the last round
+- Gifts window is modal: its gui goes above every window while open (DisplayOrder 30) and it closes when the menu (or a race) opens. Before, stepping on the menu square with it open drew the menu straight over it.
+- Menu level card moved below the Roblox top-bar buttons (it sat under them).
+- Asteroids halved again on every circuit (rocks, rock walls, pillars, comets, giants in Config.Biomes); the climb from Rookie Belt to Inferno Rush keeps the same ratio. Ring gates and black holes unchanged.
+- Tested: loading screen went through every stage and lifted with an empty download queue (~3 s in Studio, assets cached); top-right money / XP / trophy pills; gifts window open -> menu square -> window closed, menu clean; training race runs with the lighter field.
