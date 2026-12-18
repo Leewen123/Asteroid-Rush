@@ -411,6 +411,27 @@ function GameService:Start()
 			profile.trail = arg
 			data:Sync(player)
 			return true, `{def.name} trail equipped!`
+		elseif action == "RockStyle" and typeof(arg) == "string" then
+			-- buy (credits) or equip an asteroid style (SHOP > ASTEROIDS)
+			local data = self.services.DataService
+			local profile = data:Get(player)
+			local def = Config.asteroidStyle(arg)
+			if def.id ~= arg then
+				return false, "Unknown style."
+			end
+			if not profile.rockStyles[arg] then
+				if profile.credits < def.price then
+					return false, `You need {Format.credits(def.price)}.`
+				end
+				profile.credits -= def.price
+				profile.rockStyles[arg] = true
+			end
+			profile.rockStyle = arg
+			data:Sync(player)
+			return true, `{def.name} asteroids equipped!`
+		elseif action == "DevBuy" and RunService:IsStudio() and typeof(arg) == "string" then
+			-- Studio only: grant a Robux pack as if it was bought (tests the receipt grant)
+			return self.services.MonetizationService:Grant(player, arg)
 		elseif action == "Upgrade" and typeof(arg) == "string" then
 			return self:_upgrade(player, arg)
 		elseif action == "DevCredits" and RunService:IsStudio() then

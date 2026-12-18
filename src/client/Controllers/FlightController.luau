@@ -1015,6 +1015,7 @@ function FlightController:Run(
 	local savedFog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
 	-- the chosen galaxy's skybox for this run (Atmosphere.race sets it; the lobby sky comes back after)
 	local galaxy = Config.galaxy(opts and opts.galaxy or player:GetAttribute("Galaxy"))
+	local rockStyle = Config.asteroidStyle(player:GetAttribute("RockStyle")) -- (SHOP > ASTEROIDS)
 	Lighting.FogStart = R.viewDistance * 0.45
 	Lighting.FogEnd = R.viewDistance
 	-- sky + fog in the galaxy's horizon colour; a race circuit brings its own sky, fog and grade
@@ -1214,9 +1215,11 @@ function FlightController:Run(
 			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
 			-- palette rock tint, lit or shadowed a little per rock (flat low-poly, ART_DIRECTION.md)
 			local shade = cellRng:NextNumber(-1, 1)
+			-- asteroid style (SHOP): Classic = the zone's colour, else the style's colour / material
+			local baseColor = rockStyle.color or zone.rock
 			local color = if shade > 0
-				then zone.rock:Lerp(Config.Palette.white, shade * 0.18)
-				else zone.rock:Lerp(Config.Palette.charcoal, -shade * 0.3)
+				then baseColor:Lerp(Config.Palette.white, shade * 0.18)
+				else baseColor:Lerp(Config.Palette.charcoal, -shade * 0.3)
 			local center = W(rx, ry, rz)
 			local rot = CFrame.Angles(
 				cellRng:NextNumber(0, math.pi * 2),
@@ -1228,22 +1231,27 @@ function FlightController:Run(
 			local rock = part({
 				Name = "Rock",
 				Color = color,
-				Material = Enum.Material.SmoothPlastic,
+				Material = rockStyle.material or Enum.Material.SmoothPlastic,
 				Parent = folder,
 			})
 			rock:SetAttribute("StyleKeep", true) -- (already a palette tint; keep the per-rock shade)
 			-- Low-poly shapes (ART_DIRECTION.md: flat-shaded, faceted, no round balls): a block with a
 			-- second block rotated through it reads as a cut gem; slabs; and faceted clusters
 			local lumps = nil
-			local function facet(size: Vector3, offset: CFrame, tone: number)
+			local function facet(size: Vector3, offset: CFrame, tone: number, glow: boolean?)
+				local glowing = glow == true and rockStyle.glow ~= nil
 				local lump = part({
 					Name = "Rock",
 					Size = size,
-					Color = color:Lerp(
-						if tone > 0 then Config.Palette.white else Config.Palette.charcoal,
-						math.abs(tone)
-					),
-					Material = Enum.Material.SmoothPlastic,
+					Color = if glowing
+						then rockStyle.glow
+						else color:Lerp(
+							if tone > 0 then Config.Palette.white else Config.Palette.charcoal,
+							math.abs(tone)
+						),
+					Material = if glowing
+						then Enum.Material.Neon
+						else rockStyle.material or Enum.Material.SmoothPlastic,
 					Parent = folder,
 				})
 				lump:SetAttribute("StyleKeep", true)
@@ -1264,6 +1272,15 @@ function FlightController:Run(
 					d * cellRng:NextNumber(0.6, 0.95),
 					d * cellRng:NextNumber(0.7, 1)
 				)
+				if rockStyle.glow then
+					-- a glowing seam through the block (Magma cracks, Crystal core...)
+					facet(
+						Vector3.new(rock.Size.X * 1.04, d * 0.07, rock.Size.Z * 1.04),
+						CFrame.Angles(0, 0, math.rad(cellRng:NextNumber(-20, 20))),
+						0,
+						true
+					)
+				end
 			elseif kind < 0.82 then
 				-- flat slab with a bevelled turn
 				rock.Size = Vector3.new(d, d * 0.4, d * 0.8)
@@ -1276,7 +1293,8 @@ function FlightController:Run(
 						Vector3.one * d * cellRng:NextNumber(0.38, 0.5),
 						CFrame.new(cellRng:NextUnitVector() * d * 0.3)
 							* CFrame.Angles(cellRng:NextNumber(0, 6), cellRng:NextNumber(0, 6), 0),
-						if k == 1 then 0.1 else -0.12
+						if k == 1 then 0.1 else -0.12,
+						k == 2 -- (styles with a glow: the small cube glows)
 					)
 				end
 			end

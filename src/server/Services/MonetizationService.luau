@@ -26,6 +26,32 @@ function MonetizationService:_checkPasses(player: Player)
 	end
 end
 
+-- Give a pack's contents (credits, and the asteroid style / skybox of bundles); equips the new items
+function MonetizationService:Grant(player: Player, key: string): (boolean, string)
+	local data = self.services.DataService
+	local profile = data:Get(player)
+	if not profile then
+		return false, "Profile not loaded."
+	end
+	for _, product in Config.Monetization.products do
+		if product.key == key then
+			profile.credits += product.credits or 0
+			if product.rockStyle then
+				profile.rockStyles[product.rockStyle] = true
+				profile.rockStyle = product.rockStyle
+			end
+			if product.galaxy then
+				profile.galaxies[product.galaxy] = true
+				profile.galaxy = product.galaxy
+			end
+			data:Sync(player)
+			player:SetAttribute("LastPack", key) -- (the client plays the reward animation)
+			return true, `{product.name} received!`
+		end
+	end
+	return false, "Unknown pack."
+end
+
 function MonetizationService:Init(services)
 	self.services = services
 end
@@ -59,8 +85,7 @@ function MonetizationService:Start()
 		end
 		for _, product in Config.Monetization.products do
 			if product.id == receipt.ProductId then
-				profile.credits += product.credits
-				data:Sync(player)
+				self:Grant(player :: Player, product.key)
 				granted[receipt.PurchaseId] = true
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end

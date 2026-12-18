@@ -35,6 +35,8 @@ local function default()
 		raceBests = {}, -- [circuitId] = best finish time (s)
 		galaxies = { MilkyWay = true, Indigo = true },
 		galaxy = "Indigo",
+		rockStyles = { Classic = true }, -- asteroid styles owned (SHOP)
+		rockStyle = "Classic",
 		level = 1,
 		xp = 0,
 		daily = { day = 0, streak = 0 },
@@ -120,6 +122,12 @@ function DataService:Sync(player: Player)
 		table.insert(galaxies, id)
 	end
 	player:SetAttribute("OwnedGalaxies", table.concat(galaxies, ","))
+	player:SetAttribute("RockStyle", profile.rockStyle)
+	local rockStyles = {}
+	for id in profile.rockStyles do
+		table.insert(rockStyles, id)
+	end
+	player:SetAttribute("OwnedRockStyles", table.concat(rockStyles, ","))
 	local trails = {}
 	for id in profile.trails do
 		table.insert(trails, id)

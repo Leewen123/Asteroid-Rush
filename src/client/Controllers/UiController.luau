@@ -2,7 +2,6 @@
 -- and the results screen after a crash.
 
 local HttpService = game:GetService("HttpService")
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1255,146 +1254,24 @@ function UiController:Start()
 		end)
 	end)
 
-	------------------------------------------------------------------ Robux store
-	local store = Ui.new("Frame", {
-		Name = "Store",
-		Size = UDim2.fromOffset(820, 620),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = C.panel,
-		Visible = false,
-		ZIndex = 10,
-		Parent = gui,
-	}, { Ui.corner(16) })
-	Ui.stylePanel(store, C.good)
-	Ui.label({
-		Size = UDim2.new(1, 0, 0, 56),
-		Position = UDim2.fromOffset(0, 8),
-		Text = "STORE",
-		TextSize = 44,
-		Font = Ui.Fonts.title,
-		TextColor3 = C.good,
-		ZIndex = 11,
-		Parent = store,
-	})
-	Ui.button({
-		Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.new(1, -62, 0, 12),
-		Text = "X",
-		BackgroundColor3 = C.danger,
-		ZIndex = 11,
-		Parent = store,
-	}, function()
-		store.Visible = false
-		menu.Visible = true
-	end)
-	-- scrollable: the list is taller than the window (passes + credit packs)
-	local storeList = Ui.new("ScrollingFrame", {
-		Size = UDim2.new(1, -30, 1, -90),
-		Position = UDim2.fromOffset(20, 70),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 10,
-		ScrollBarImageColor3 = C.good,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(),
-		ZIndex = 11,
-		Parent = store,
-	}, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingRight = UDim.new(0, 16), PaddingBottom = UDim.new(0, 8) }),
-	})
-	local function storeRow(order: number, title: string, desc: string, buttonText: string, color: Color3, onClick)
-		local row = Ui.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 76),
-			BackgroundColor3 = C.panelLight,
-			LayoutOrder = order,
-			ZIndex = 11,
-			Parent = storeList,
-		}, { Ui.corner(12) })
-		Ui.label({
-			Size = UDim2.new(0.62, 0, 0, 34),
-			Position = UDim2.fromOffset(16, 6),
-			Text = title,
-			TextSize = 26,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 12,
-			Parent = row,
-		})
-		Ui.label({
-			Size = UDim2.new(0.62, 0, 0, 26),
-			Position = UDim2.fromOffset(16, 42),
-			Text = desc,
-			TextSize = 18,
-			TextColor3 = C.muted,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 12,
-			Parent = row,
-		})
-		Ui.button({
-			Size = UDim2.new(0.32, 0, 0, 58),
-			Position = UDim2.new(0.66, 0, 0, 9),
-			Text = buttonText,
-			TextSize = 24,
-			BackgroundColor3 = color,
-			ZIndex = 12,
-			Parent = row,
-		}, onClick)
-	end
-	local function renderStore()
-		for _, child in storeList:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		for i, pass in Config.Monetization.passes do
-			local owned = player:GetAttribute("Pass_" .. pass.key) == true
-			local live = pass.id ~= 0
-			storeRow(
-				i,
-				`▶ {pass.name}`,
-				pass.desc,
-				if owned then "OWNED" elseif live then "R$ BUY" else "Coming soon",
-				if owned then C.panel elseif live then C.good else C.panel,
-				function()
-					if live and not owned then
-						MarketplaceService:PromptGamePassPurchase(player, pass.id)
-					end
-				end
-			)
-		end
-		for i, product in Config.Monetization.products do
-			local live = product.id ~= 0
-			storeRow(
-				10 + i,
-				`◆ {product.name}`,
-				"Spend them on ships, upgrades and trails",
-				if live then "R$ BUY" else "Coming soon",
-				if live then C.gold else C.panel,
-				function()
-					if live then
-						MarketplaceService:PromptProductPurchase(player, product.id)
-					end
-				end
-			)
-		end
+	------------------------------------------------------------------ store (the SHOP window)
+	-- the SHOP lives in ShopController (also opened from the hub's SHOP button)
+	local function openShop(tab: string)
+		require(script.Parent.ShopController).Open(tab)
 	end
 	Ui.button({
 		Name = "StoreButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 70),
-		Text = "STORE",
+		Text = "SHOP",
 		TextSize = 26,
 		BackgroundColor3 = C.good,
 		Parent = menu,
 	}, function()
-		UiController.Openers.Store()
+		openShop("PACKS")
 	end)
 	UiController.Openers.Store = function()
-		menu.Visible = false
-		store.Visible = true
-		renderStore()
+		openShop("PACKS")
 	end
 
 	------------------------------------------------------------------ achievements
@@ -1510,134 +1387,21 @@ function UiController:Start()
 		renderTrophies()
 	end
 
-	------------------------------------------------------------------ galaxies
-	local galaxies = Ui.new("Frame", {
-		Name = "Galaxies",
-		Size = UDim2.fromOffset(1000, 560),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = C.panel,
-		Visible = false,
-		ZIndex = 10,
-		Parent = gui,
-	}, { Ui.corner(16) })
-	Ui.stylePanel(galaxies, Color3.fromRGB(170, 110, 255))
-	Ui.label({
-		Size = UDim2.new(1, 0, 0, 56),
-		Position = UDim2.fromOffset(0, 8),
-		Text = "GALAXIES",
-		TextSize = 44,
-		Font = Ui.Fonts.title,
-		TextColor3 = Color3.fromRGB(200, 160, 255),
-		ZIndex = 11,
-		Parent = galaxies,
-	})
-	Ui.button({
-		Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.new(1, -62, 0, 12),
-		Text = "X",
-		BackgroundColor3 = C.danger,
-		ZIndex = 11,
-		Parent = galaxies,
-	}, function()
-		galaxies.Visible = false
-		menu.Visible = true
-	end)
-	local galaxyRow = Ui.new("Frame", {
-		Size = UDim2.new(1, -40, 1, -90),
-		Position = UDim2.fromOffset(20, 76),
-		BackgroundTransparency = 1,
-		ZIndex = 11,
-		Parent = galaxies,
-	}, {
-		Ui.new("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 12),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-	local function renderGalaxies()
-		for _, child in galaxyRow:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		local owned = string.split(player:GetAttribute("OwnedGalaxies") or "MilkyWay", ",")
-		local current = player:GetAttribute("Galaxy") or "MilkyWay"
-		for order, def in Config.Galaxies do
-			local has = table.find(owned, def.id) ~= nil
-				or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
-			local selected = current == def.id
-			local card = Ui.new("Frame", {
-				Name = "Card" .. def.id,
-				Size = UDim2.fromOffset(180, 450),
-				BackgroundColor3 = C.panelLight,
-				LayoutOrder = order,
-				ZIndex = 11,
-				Parent = galaxyRow,
-			}, { Ui.corner(12) })
-			Ui.new("ImageLabel", {
-				Size = UDim2.new(1, -16, 0, 230),
-				Position = UDim2.fromOffset(8, 8),
-				Image = def.sky.Ft,
-				ScaleType = Enum.ScaleType.Crop,
-				BackgroundColor3 = Color3.new(0, 0, 0),
-				ZIndex = 12,
-				Parent = card,
-			}, { Ui.corner(10) })
-			Ui.label({
-				Size = UDim2.new(1, -10, 0, 60),
-				Position = UDim2.fromOffset(5, 246),
-				Text = def.name,
-				TextSize = 26,
-				TextWrapped = true,
-				ZIndex = 12,
-				Parent = card,
-			})
-			Ui.label({
-				Size = UDim2.new(1, -10, 0, 50),
-				Position = UDim2.fromOffset(5, 306),
-				Text = if def.pass then "◆ or  game pass" else "",
-				TextSize = 18,
-				TextColor3 = C.muted,
-				ZIndex = 12,
-				Parent = card,
-			})
-			Ui.button({
-				Name = "Galaxy" .. def.id,
-				Size = UDim2.new(1, -16, 0, 64),
-				Position = UDim2.new(0, 8, 1, -72),
-				BackgroundColor3 = if selected then C.good elseif has then C.accent else C.gold,
-				Text = if selected then "SELECTED" elseif has then "SELECT" else Format.credits(def.price),
-				TextSize = 24,
-				ZIndex = 12,
-				Parent = card,
-			}, function()
-				if selected then
-					return
-				end
-				local ok, message = Remotes.Request:InvokeServer("Galaxy", def.id)
-				UiController:Toast(message, if ok then C.good else C.danger)
-				task.wait(0.2)
-				renderGalaxies()
-			end)
-		end
-	end
+	------------------------------------------------------------------ sky
+	-- the mothership's sky: picked / bought in the SHOP's SKYBOX tab
 	local galaxyButton = Ui.button({
 		Name = "GalaxyButton",
 		Size = UDim2.fromOffset(200, 60),
 		Position = UDim2.new(1, -216, 0, 210),
-		Text = "GALAXY",
+		Text = "SKY",
 		TextSize = 24,
 		BackgroundColor3 = Color3.fromRGB(140, 80, 230),
 		Parent = menu,
 	}, function()
-		UiController.Openers.Galaxies()
+		openShop("SKYBOX")
 	end)
 	UiController.Openers.Galaxies = function()
-		menu.Visible = false
-		galaxies.Visible = true
-		renderGalaxies()
+		openShop("SKYBOX")
 	end
 	local function refreshGalaxyButton()
 		galaxyButton.Text = "" .. Config.galaxy(player:GetAttribute("Galaxy")).name:upper()

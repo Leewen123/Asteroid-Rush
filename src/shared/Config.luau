@@ -255,12 +255,85 @@ Config.Monetization = {
 		{ key = "GalaxyTrail", id = 0, name = "Galaxy Trail", desc = "Exclusive animated galaxy engine trail" },
 		{ key = "PlanetsGalaxy", id = 0, name = "Planets Galaxy", desc = "Unlocks the Planets galaxy right away" },
 	},
+	-- developer products (Robux, repeatable). `robux` is the price shown until the real one loads
+	-- from MarketplaceService; a pack can also grant an asteroid style and / or a skybox.
 	products = {
-		{ key = "Credits5k", id = 0, name = "5,000 Credits", credits = 5000 },
-		{ key = "Credits25k", id = 0, name = "25,000 Credits", credits = 25000 },
-		{ key = "Credits100k", id = 0, name = "100,000 Credits", credits = 100000 },
+		{
+			key = "StarterPack",
+			id = 0,
+			name = "Starter Pack",
+			robux = 99,
+			credits = 15000,
+			rockStyle = "Magma",
+			galaxy = "Nebula",
+			desc = "15,000 credits + Magma asteroids + Nebula sky",
+			best = true,
+		},
+		{ key = "Credits5k", id = 0, name = "5,000 Credits", robux = 49, credits = 5000 },
+		{ key = "Credits25k", id = 0, name = "25,000 Credits", robux = 199, credits = 25000 },
+		{ key = "Credits100k", id = 0, name = "100,000 Credits", robux = 599, credits = 100000 },
+		{ key = "Credits300k", id = 0, name = "300,000 Credits", robux = 1499, credits = 300000 },
 	},
 }
+
+-- Asteroid styles (SHOP > ASTEROIDS): how the rocks of your races look (client side, cosmetic).
+-- Classic keeps each zone's own rock colour; the others recolour every rock (and its facets).
+--   glow : the second facet of a cluster glows in this colour (neon)
+Config.AsteroidStyles = {
+	{ id = "Classic", name = "Classic", price = 0, desc = "The zone colours" },
+	{
+		id = "Glacier",
+		name = "Glacier",
+		price = 8000,
+		color = Color3.fromRGB(170, 220, 245),
+		material = Enum.Material.Ice,
+		desc = "Frozen blue ice",
+	},
+	{
+		id = "Magma",
+		name = "Magma",
+		price = 15000,
+		color = Color3.fromRGB(62, 44, 46),
+		material = Enum.Material.Basalt,
+		glow = Color3.fromRGB(255, 120, 30),
+		desc = "Dark rock, glowing cracks",
+	},
+	{
+		id = "GoldRush",
+		name = "Gold Rush",
+		price = 25000,
+		color = Color3.fromRGB(232, 182, 62),
+		material = Enum.Material.Metal,
+		desc = "Solid gold nuggets",
+	},
+	{
+		id = "Crystal",
+		name = "Crystal",
+		price = 40000,
+		color = Color3.fromRGB(176, 120, 255),
+		material = Enum.Material.Glass,
+		glow = Color3.fromRGB(110, 230, 255),
+		desc = "Purple gems with cyan cores",
+	},
+	{
+		id = "Candy",
+		name = "Candy",
+		price = 60000,
+		color = Color3.fromRGB(255, 150, 200),
+		material = Enum.Material.SmoothPlastic,
+		glow = Color3.fromRGB(255, 255, 255),
+		desc = "Pink sweets in space",
+	},
+}
+
+function Config.asteroidStyle(id: string?)
+	for _, style in Config.AsteroidStyles do
+		if style.id == id then
+			return style
+		end
+	end
+	return Config.AsteroidStyles[1]
+end
 
 -- Achievements: stat (from the profile's lifetime stats) must reach target; paid once
 Config.Achievements = {

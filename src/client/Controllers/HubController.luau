@@ -159,6 +159,18 @@ function HubController:Start()
 	end
 	refreshXp()
 	local trophyPill, trophies = pill(hud, 2, "★", P.cyan)
+	-- SHOP: packs, skyboxes, asteroid styles, trails (ShopController)
+	Ui.button({
+		Name = "ShopButton",
+		Size = UDim2.fromOffset(190, 50),
+		Position = UDim2.new(1, -206, 0, 10 + 3 * 52),
+		Text = "SHOP",
+		TextSize = 24,
+		BackgroundColor3 = P.red,
+		Parent = hud,
+	}, function()
+		require(script.Parent.ShopController).Open()
+	end)
 
 	------------------------------------------------------------------ reward animation
 	-- Credits / trophies going up: a burst of coins (or stars) pops out of where the reward came

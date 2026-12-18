@@ -388,3 +388,14 @@
 - The skybox you own / pick (Galaxy) is now the mothership's sky in the lobby (refreshes when it changes).
 - Studio test aids: RaceCrashes (client attribute, crashes in the current race) and DevPilot (client attribute: an autopilot that sees rocks 0.25-0.9 s ahead and dodges like an average player).
 - Crash test loop: Rookie Belt 0 crashes; Inferno Rush 4 crashes -> asteroids halved again (Config.Biomes, all circuits) -> Inferno Rush 1 crash, finished 1st.
+
+## SHOP: packs, skyboxes, asteroid styles, trails
+- New ShopController: one white rounded window with four tabs of cards, opened by the SHOP button in the top-right stack (and the menu's SHOP / sky buttons, which replace the old Robux store and galaxy windows):
+  - PACKS: Robux developer products (Starter Pack = 15,000 credits + Magma asteroids + Nebula sky, "BEST VALUE"; 5k / 25k / 100k / 300k credits) and the game passes. Real prices load from MarketplaceService once the ids are set.
+  - SKYBOX: the mothership's sky (previews show the skybox).
+  - ASTEROIDS: new cosmetic, Config.AsteroidStyles (Classic, Glacier, Magma, Gold Rush, Crystal, Candy) with turning 3D previews; recolours / re-materials every rock of your races, glowing seams for Magma / Crystal / Candy.
+  - TRAILS: the engine trails, preview streak in their colours.
+- Server: profile.rockStyles / rockStyle (attributes RockStyle, OwnedRockStyles), Request "RockStyle" (buy / equip), MonetizationService:Grant (credits + bundled style / sky, used by ProcessReceipt), Studio-only "DevBuy" to test a pack's grant without a product id.
+- Coins fly from the bought pack's card into the money pill.
+- Tested: Starter Pack (Studio grant) -> +15,000, Magma + Nebula owned and equipped, lobby sky switched; Glacier bought for 8,000 (15,000 -> 7,000) and equipped; every tab rendered; a race shows the Glacier rocks.
+- Robux purchases themselves need real developer product ids (Config.Monetization, id = 0 for now).

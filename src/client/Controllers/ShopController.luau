@@ -1,0 +1,567 @@
+-- SHOP: one window, four tabs of cards (popular-game style, white and rounded like the hub).
+--   PACKS     : Robux packs (credits, the Starter Pack bundle) and game passes
+--   SKYBOX    : the mothership's sky (Config.Galaxies), bought with credits
+--   ASTEROIDS : how the rocks of your races look (Config.AsteroidStyles), bought with credits
+--   TRAILS    : engine trails (Config.Trails), bought with credits
+-- Opened by the SHOP button in the hub's top-right stack (and the menu's STORE / sky buttons).
+-- Credit purchases go through Remotes.Request; Robux ones through MarketplaceService (in Studio, a
+-- pack whose product id is still 0 is granted by the server's DevBuy test path instead).
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Ui = require(script.Parent.Parent.Ui)
+
+local ShopController = {}
+
+local player = Players.LocalPlayer
+local P = Config.Palette
+local CARD = Color3.fromRGB(238, 240, 246)
+local MUTED = Color3.fromRGB(110, 112, 128)
+
+local TABS = { "PACKS", "SKYBOX", "ASTEROIDS", "TRAILS" }
+
+local function corner(parent: Instance, radius: number)
+	Ui.new("UICorner", { CornerRadius = UDim.new(0, radius), Parent = parent })
+end
+local function stroke(parent: Instance, color: Color3, thickness: number, transparency: number?)
+	Ui.new("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = color,
+		Thickness = thickness,
+		Transparency = transparency or 0,
+		Parent = parent,
+	})
+end
+local function text(parent: Instance, props, children: { Instance }?)
+	local defaults = {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = P.charcoal,
+		TextScaled = true,
+	}
+	for k, v in props do
+		defaults[k] = v
+	end
+	defaults.Parent = parent
+	return Ui.new("TextLabel", defaults, children)
+end
+local function owns(attribute: string, id: string): boolean
+	return table.find(string.split(player:GetAttribute(attribute) or "", ","), id) ~= nil
+end
+
+-- Robux prices: the real one from MarketplaceService once a product / pass id is set
+local robuxCache: { [number]: number } = {}
+local function robuxPrice(id: number, fallback: number?, infoType: Enum.InfoType): string
+	if id ~= 0 and robuxCache[id] == nil then
+		robuxCache[id] = fallback or 0
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id, infoType)
+			if ok and info and info.PriceInRobux then
+				robuxCache[id] = info.PriceInRobux
+			end
+		end)
+	end
+	local price = if id ~= 0 then robuxCache[id] else fallback
+	return if price and price > 0 then `R$ {Format.number(price)}` else "R$"
+end
+
+function ShopController:Start()
+	local gui = Ui.new("ScreenGui", {
+		Name = "Shop",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 30, -- above the menu and the hub (modal)
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Enabled = false,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	Ui.autoScale(gui)
+	-- dim the game behind; a click outside the window closes it
+	local backdrop = Ui.new("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		Text = "",
+		AutoButtonColor = false,
+		Parent = gui,
+	})
+	local panel = Ui.new("Frame", {
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(900, 580),
+		Position = UDim2.fromScale(0.5, 0.52),
+		BackgroundColor3 = P.white,
+		Parent = gui,
+	})
+	corner(panel, 22)
+	stroke(panel, P.charcoal, 3)
+	local panelScale = Ui.new("UIScale", { Parent = panel })
+	text(panel, {
+		Size = UDim2.fromOffset(200, 48),
+		Position = UDim2.fromOffset(28, 16),
+		Text = "SHOP",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	-- your credits, next to the title
+	local wallet = Ui.new("Frame", {
+		Size = UDim2.fromOffset(200, 40),
+		Position = UDim2.fromOffset(160, 20),
+		BackgroundColor3 = CARD,
+		Parent = panel,
+	})
+	corner(wallet, 20)
+	local walletText = text(wallet, {
+		Size = UDim2.new(1, -24, 0.7, 0),
+		Position = UDim2.new(0, 12, 0.15, 0),
+		TextColor3 = P.charcoal,
+	})
+	local function refreshWallet()
+		walletText.Text = `◆ {Format.number(player:GetAttribute("Credits") or 0)}`
+	end
+	player:GetAttributeChangedSignal("Credits"):Connect(refreshWallet)
+	refreshWallet()
+	-- one-line feedback ("Magma asteroids equipped!", "You need ◆ 8,000.")
+	local message = text(panel, {
+		Size = UDim2.fromOffset(360, 26),
+		Position = UDim2.new(1, -440, 0, 28),
+		Text = "",
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	local messageId = 0
+	local function say(msg: string, good: boolean)
+		messageId += 1
+		local id = messageId
+		message.Text = msg
+		message.TextColor3 = if good then Color3.fromRGB(40, 160, 90) else P.red
+		task.delay(3, function()
+			if messageId == id then
+				message.Text = ""
+			end
+		end)
+	end
+	Ui.button({
+		Name = "Close",
+		Size = UDim2.fromOffset(52, 52),
+		Position = UDim2.new(1, -70, 0, 14),
+		Text = "X",
+		TextSize = 28,
+		BackgroundColor3 = P.red,
+		Parent = panel,
+	}, function()
+		ShopController.Close()
+	end)
+
+	-- tabs
+	local tabButtons = {}
+	local current = "PACKS"
+	local render: (() -> ())? = nil
+	for i, name in TABS do
+		tabButtons[name] = Ui.button({
+			Name = "Tab" .. name,
+			Size = UDim2.fromOffset(196, 50),
+			Position = UDim2.fromOffset(28 + (i - 1) * 212, 80),
+			Text = name,
+			TextSize = 22,
+			BackgroundColor3 = P.charcoal,
+			Parent = panel,
+		}, function()
+			current = name
+			if render then
+				render()
+			end
+		end)
+	end
+
+	local grid = Ui.new("ScrollingFrame", {
+		Name = "Grid",
+		Size = UDim2.new(1, -44, 1, -160),
+		Position = UDim2.fromOffset(24, 146),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = P.charcoal,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = panel,
+	}, {
+		Ui.new("UIGridLayout", {
+			CellSize = UDim2.fromOffset(196, 262),
+			CellPadding = UDim2.fromOffset(16, 16),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Ui.new("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 6),
+			PaddingBottom = UDim.new(0, 8),
+		}),
+	})
+
+	-- a card: preview on top, name, one line of detail, the buy / equip button
+	local spinning: { { model: Model, camera: Camera } } = {}
+	local function card(order: number, name: string, detail: string, buttonText: string, buttonColor: Color3, onBuy)
+		local frame = Ui.new("Frame", {
+			Name = "Card" .. order,
+			BackgroundColor3 = CARD,
+			LayoutOrder = order,
+			Parent = grid,
+		})
+		corner(frame, 18)
+		stroke(frame, P.charcoal, 2, 0.75)
+		local preview = Ui.new("Frame", {
+			Name = "Preview",
+			Size = UDim2.new(1, -16, 0, 122),
+			Position = UDim2.fromOffset(8, 8),
+			BackgroundColor3 = P.indigo,
+			ClipsDescendants = true,
+			Parent = frame,
+		})
+		corner(preview, 14)
+		text(frame, {
+			Size = UDim2.new(1, -16, 0, 26),
+			Position = UDim2.fromOffset(8, 138),
+			Text = name,
+		})
+		text(frame, {
+			Size = UDim2.new(1, -16, 0, 34),
+			Position = UDim2.fromOffset(8, 166),
+			Text = detail,
+			Font = Enum.Font.GothamMedium,
+			TextColor3 = MUTED,
+			TextWrapped = true,
+		}, { Ui.new("UITextSizeConstraint", { MaxTextSize = 17 }) })
+		local button = Ui.button({
+			Name = "Buy",
+			Size = UDim2.new(1, -24, 0, 46),
+			Position = UDim2.new(0, 12, 1, -56),
+			Text = buttonText,
+			TextSize = 20,
+			BackgroundColor3 = buttonColor,
+			Parent = frame,
+		}, function()
+			onBuy(frame)
+		end)
+		return frame, preview, button
+	end
+	local function ribbon(frame: Frame, label: string)
+		local tag = Ui.new("Frame", {
+			Size = UDim2.fromOffset(112, 28),
+			Position = UDim2.new(1, -104, 0, -10),
+			BackgroundColor3 = P.red,
+			ZIndex = 3,
+			Parent = frame,
+		})
+		corner(tag, 14)
+		stroke(tag, P.white, 2)
+		text(tag, {
+			Size = UDim2.new(1, -12, 0.7, 0),
+			Position = UDim2.new(0, 6, 0.15, 0),
+			Text = label,
+			TextColor3 = P.white,
+			ZIndex = 4,
+		})
+	end
+	-- a rock in an asteroid style, turning in a ViewportFrame
+	local function rockPreview(preview: Frame, style)
+		local view = Ui.new("ViewportFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = P.indigo,
+			Ambient = Color3.fromRGB(150, 150, 175),
+			LightColor = Color3.new(1, 1, 1),
+			LightDirection = Vector3.new(-1, -1, -0.6),
+			Parent = preview,
+		})
+		local model = Instance.new("Model")
+		local color = style.color or Config.Zones[1].rock
+		local function block(size: Vector3, cf: CFrame, c: Color3, material: Enum.Material)
+			local p = Instance.new("Part")
+			p.Anchored = true
+			p.Size = size
+			p.CFrame = cf
+			p.Color = c
+			p.Material = material
+			p.Parent = model
+			return p
+		end
+		local material = style.material or Enum.Material.SmoothPlastic
+		local core = block(Vector3.one * 4, CFrame.new(), color, material)
+		model.PrimaryPart = core
+		block(
+			Vector3.new(3.8, 3.4, 3.8),
+			CFrame.Angles(math.rad(45), math.rad(45), 0),
+			color:Lerp(P.white, 0.12),
+			material
+		)
+		block(
+			Vector3.one * 2,
+			CFrame.new(1.8, 1.4, -1) * CFrame.Angles(0.6, 0.4, 0),
+			style.glow or color:Lerp(P.charcoal, 0.2),
+			if style.glow then Enum.Material.Neon else material
+		)
+		model.Parent = view
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 40
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 2, 11), Vector3.zero)
+		cam.Parent = view
+		view.CurrentCamera = cam
+		table.insert(spinning, { model = model, camera = cam })
+	end
+
+	local function buyCredits(action: string, id: string)
+		local ok, msg = Remotes.Request:InvokeServer(action, id)
+		say(tostring(msg), ok == true)
+		if render then
+			render()
+		end
+	end
+	-- Robux: prompt the purchase; when it goes through, coins fly from the card into the pill
+	local function buyRobux(product, frame: Frame)
+		local hub = require(script.Parent.HubController)
+		hub.rewardFrom = frame.AbsolutePosition + frame.AbsoluteSize / 2
+		if product.id ~= 0 then
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		elseif RunService:IsStudio() then
+			-- (no product id yet: Studio grants it through the server's test path)
+			hub.claimUntil = os.clock() + 5
+			local ok, msg = Remotes.Request:InvokeServer("DevBuy", product.key)
+			say(`[Studio test] {msg}`, ok == true)
+			if render then
+				render()
+			end
+		else
+			hub.rewardFrom = nil
+			say("Coming soon!", false)
+		end
+	end
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, _, purchased)
+		if userId == player.UserId and purchased then
+			require(script.Parent.HubController).claimUntil = os.clock() + 8
+			say("Thank you! Your pack is on its way.", true)
+		end
+	end)
+
+	render = function()
+		for name, button in tabButtons do
+			local on = name == current
+			button.BackgroundColor3 = if on then P.red else Ui.role(P.charcoal)
+			local border = button:FindFirstChildOfClass("UIStroke")
+			if border then
+				border.Color = if on then P.red:Lerp(Color3.new(0, 0, 0), 0.45) else P.white
+				border.Transparency = if on then 0 else 0.75
+			end
+		end
+		table.clear(spinning)
+		for _, child in grid:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		if current == "PACKS" then
+			for i, product in Config.Monetization.products do
+				local frame, preview = card(
+					i,
+					product.name,
+					product.desc or "Spend them on ships, skies and styles",
+					robuxPrice(product.id, product.robux, Enum.InfoType.Product),
+					P.red,
+					function(f)
+						buyRobux(product, f)
+					end
+				)
+				preview.BackgroundColor3 = if product.best then P.red else P.orange
+				Ui.new("UIGradient", {
+					Rotation = 90,
+					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 185)),
+					Parent = preview,
+				})
+				text(preview, {
+					Size = UDim2.fromScale(1, 0.5),
+					Position = UDim2.fromScale(0, 0.1),
+					Text = "◆",
+					TextColor3 = P.white,
+				})
+				text(preview, {
+					Size = UDim2.new(1, -20, 0.26, 0),
+					Position = UDim2.new(0, 10, 0.62, 0),
+					Text = if product.credits then Format.number(product.credits) else "",
+					TextColor3 = P.white,
+				})
+				if product.best then
+					ribbon(frame, "BEST VALUE")
+				end
+			end
+			for i, pass in Config.Monetization.passes do
+				local owned = player:GetAttribute("Pass_" .. pass.key) == true
+				local _, preview = card(
+					20 + i,
+					pass.name,
+					pass.desc,
+					if owned then "OWNED" else robuxPrice(pass.id, nil, Enum.InfoType.GamePass),
+					if owned then P.white else P.charcoal,
+					function()
+						if owned then
+							return
+						elseif pass.id ~= 0 then
+							MarketplaceService:PromptGamePassPurchase(player, pass.id)
+						else
+							say("Coming soon!", false)
+						end
+					end
+				)
+				preview.BackgroundColor3 = P.cyan
+				text(preview, {
+					Size = UDim2.new(1, -20, 0.4, 0),
+					Position = UDim2.new(0, 10, 0.3, 0),
+					Text = "PASS",
+					TextColor3 = P.white,
+				})
+			end
+		elseif current == "SKYBOX" then
+			local selected = player:GetAttribute("Galaxy")
+			for i, def in Config.Galaxies do
+				local owned = owns("OwnedGalaxies", def.id)
+					or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
+				local label = if def.id == selected
+					then "EQUIPPED"
+					elseif owned then "EQUIP"
+					elseif def.price then `◆ {Format.number(def.price)}`
+					else "PASS"
+				local _, preview = card(
+					i,
+					def.name,
+					"The mothership's sky",
+					label,
+					if def.id == selected then P.white elseif owned then P.charcoal else P.orange,
+					function()
+						if def.id ~= selected then
+							buyCredits("Galaxy", def.id)
+						end
+					end
+				)
+				Ui.new("ImageLabel", {
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					Image = def.sky.Ft,
+					ScaleType = Enum.ScaleType.Crop,
+					Parent = preview,
+				})
+			end
+		elseif current == "ASTEROIDS" then
+			local selected = player:GetAttribute("RockStyle") or "Classic"
+			for i, style in Config.AsteroidStyles do
+				local owned = style.price == 0 or owns("OwnedRockStyles", style.id)
+				local label = if style.id == selected
+					then "EQUIPPED"
+					elseif owned then "EQUIP"
+					else `◆ {Format.number(style.price)}`
+				local _, preview = card(
+					i,
+					style.name,
+					style.desc or "",
+					label,
+					if style.id == selected then P.white elseif owned then P.charcoal else P.orange,
+					function()
+						if style.id ~= selected then
+							buyCredits("RockStyle", style.id)
+						end
+					end
+				)
+				rockPreview(preview, style)
+			end
+		else -- TRAILS
+			local selected = player:GetAttribute("Trail") or "Default"
+			for i, def in Config.Trails do
+				local owned = owns("OwnedTrails", def.id) or def.price == 0 and not def.pass
+				local viaPass = def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true
+				local label = if def.id == selected
+					then "EQUIPPED"
+					elseif owned or viaPass then "EQUIP"
+					elseif def.pass then "PASS"
+					else `◆ {Format.number(def.price)}`
+				local _, preview = card(
+					i,
+					def.name,
+					"Engine trail",
+					label,
+					if def.id == selected then P.white elseif owned or viaPass then P.charcoal else P.orange,
+					function()
+						if def.id ~= selected then
+							buyCredits("Trail", def.id)
+						end
+					end
+				)
+				-- the trail's colours as a streak across the preview
+				local colors = def.colors or { P.white, P.cyan }
+				local keys = {}
+				for k, c in colors do
+					table.insert(keys, ColorSequenceKeypoint.new((k - 1) / math.max(1, #colors - 1), c))
+				end
+				local streak = Ui.new("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.new(0.9, 0, 0, 26),
+					Position = UDim2.fromScale(0.5, 0.5),
+					BackgroundColor3 = P.white,
+					Rotation = -12,
+					Parent = preview,
+				})
+				corner(streak, 13)
+				Ui.new("UIGradient", { Color = ColorSequence.new(keys), Parent = streak })
+			end
+		end
+	end
+
+	-- the asteroid previews turn slowly while the shop is open
+	RunService.RenderStepped:Connect(function(dt)
+		if gui.Enabled then
+			for _, s in spinning do
+				if s.model.Parent and s.model.PrimaryPart then
+					s.model:PivotTo(s.model:GetPivot() * CFrame.Angles(0, dt * 0.8, dt * 0.3))
+				end
+			end
+		end
+	end)
+	-- owned / equipped items can change from the server (purchases, packs)
+	for _, attribute in { "OwnedGalaxies", "Galaxy", "OwnedRockStyles", "RockStyle", "OwnedTrails", "Trail" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if gui.Enabled and render then
+				render()
+			end
+		end)
+	end
+
+	function ShopController.Open(tab: string?)
+		if workspace:FindFirstChild("Run") or player:GetAttribute("InRace") then
+			return -- not during a race
+		end
+		current = if tab and table.find(TABS, tab) then tab else current
+		gui.Enabled = true
+		if render then
+			render()
+		end
+		panelScale.Scale = 0.85
+		TweenService:Create(panelScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	end
+	function ShopController.Close()
+		gui.Enabled = false
+		table.clear(spinning)
+	end
+	backdrop.Activated:Connect(ShopController.Close)
+	-- a race starting closes it
+	RunService.Heartbeat:Connect(function()
+		if gui.Enabled and (workspace:FindFirstChild("Run") or player:GetAttribute("InRace")) then
+			ShopController.Close()
+		end
+	end)
+end
+
+return ShopController
