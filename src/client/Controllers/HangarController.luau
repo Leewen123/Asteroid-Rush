@@ -520,6 +520,18 @@ function HangarController:RaceIntro(data, seconds: number)
 	screen.CFrame = CFrame.new(0, H.bayHeight + 7, bayZ + 1)
 	screen.Color = Color3.fromRGB(10, 12, 25)
 	screen.Parent = folder
+	-- an energy curtain across the bay door in the circuit's colour (blue / green / purple / red):
+	-- the whole show and the launch already tell which circuit this is
+	local curtain = Instance.new("Part")
+	curtain.Name = "BayCurtain"
+	curtain.Anchored, curtain.CanCollide, curtain.CanQuery, curtain.CastShadow = true, false, false, false
+	curtain.Size = Vector3.new(H.bayWidth, H.bayHeight, 0.4)
+	curtain.CFrame = CFrame.new(0, H.bayHeight / 2, bayZ - 1)
+	curtain.Color = (circuit.fog or Config.Palette.cyan):Lerp(Color3.new(1, 1, 1), 0.15)
+	curtain.Material = Enum.Material.Neon
+	curtain.Transparency = 0.72 -- (the stars still show through it)
+	curtain:SetAttribute("StyleKeep", true)
+	curtain.Parent = folder
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Back
 	sg.CanvasSize = Vector2.new(700, 120)
@@ -838,6 +850,7 @@ function HangarController:RaceIntro(data, seconds: number)
 	end
 	host:Destroy()
 	screen:Destroy()
+	curtain:Destroy()
 	for _, lamp in lamps do
 		lamp:Destroy()
 	end

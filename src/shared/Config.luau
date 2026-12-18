@@ -552,10 +552,11 @@ Config.Hangar = {
 Config.Circuits = {
 	{
 		id = "Rookie",
-		-- each circuit has its own sky, fog and colour grade (races and the pre-race show)
+		-- each circuit has its own sky, fog and colour grade (races and the pre-race show), one clear
+		-- colour each: Rookie blue, Comet green, Nebula purple, Inferno red
 		galaxy = "Indigo",
-		fog = Color3.fromRGB(52, 50, 140),
-		tint = Color3.fromRGB(242, 240, 255),
+		fog = Color3.fromRGB(26, 56, 190),
+		tint = Color3.fromRGB(196, 214, 255),
 		shape = "Oval", -- Track.Shapes
 		laps = 2,
 		name = "Rookie Belt",
@@ -570,8 +571,8 @@ Config.Circuits = {
 	{
 		id = "Comet",
 		galaxy = "MilkyWay",
-		fog = Color3.fromRGB(14, 34, 66),
-		tint = Color3.fromRGB(215, 238, 255),
+		fog = Color3.fromRGB(16, 120, 58),
+		tint = Color3.fromRGB(190, 255, 200),
 		shape = "Eight", -- Track.Shapes
 		laps = 2, -- (long laps: a figure-8 needs room for wide turns)
 		name = "Comet Alley",
@@ -586,8 +587,8 @@ Config.Circuits = {
 	{
 		id = "Nebula",
 		galaxy = "Nebula",
-		fog = Color3.fromRGB(70, 22, 92),
-		tint = Color3.fromRGB(250, 222, 255),
+		fog = Color3.fromRGB(120, 26, 160),
+		tint = Color3.fromRGB(236, 190, 255),
 		shape = "Corkscrew", -- Track.Shapes
 		laps = 3,
 		name = "Nebula Gauntlet",
@@ -602,8 +603,8 @@ Config.Circuits = {
 	{
 		id = "Inferno",
 		galaxy = "DeepSpace",
-		fog = Color3.fromRGB(110, 28, 14),
-		tint = Color3.fromRGB(255, 196, 168),
+		fog = Color3.fromRGB(160, 28, 16),
+		tint = Color3.fromRGB(255, 180, 165),
 		shape = "Hairpin", -- Track.Shapes
 		laps = 2,
 		name = "Inferno Rush",

@@ -399,3 +399,9 @@
 - Coins fly from the bought pack's card into the money pill.
 - Tested: Starter Pack (Studio grant) -> +15,000, Magma + Nebula owned and equipped, lobby sky switched; Glacier bought for 8,000 (15,000 -> 7,000) and equipped; every tab rendered; a race shows the Glacier rocks.
 - Robux purchases themselves need real developer product ids (Config.Monetization, id = 0 for now).
+
+## One clear colour per circuit
+- Circuits recoloured so they can't be confused: Rookie Belt blue, Comet Alley green, Nebula Gauntlet purple, Inferno Rush red (fog colour + colour grade in Config.Circuits).
+- Dark skyboxes ignored the grade, so races now get a "sky wash": six thin, half see-through panels boxed around the camera just past the fog end (they render in the fog colour) that tint the whole sky in the circuit's colour (Atmosphere.setWash; removed back in the lobby).
+- Pre-race show: a translucent neon curtain in the circuit's colour across the bay door, so the countdown and the launch already show the colour.
+- Tested in Studio: Comet Alley bay door and race green; Inferno Rush bay door and race red; Nebula Gauntlet race purple; no seams.

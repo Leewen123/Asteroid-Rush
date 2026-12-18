@@ -5,6 +5,7 @@
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -65,9 +66,62 @@ local function base()
 	dof.FarIntensity, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity = 0.35, 40, 30, 0
 end
 
+-- Circuit colour wash: a box of six big panels around the camera, just past the fog end, so they
+-- render in the fog colour; half see-through, they tint the whole sky in the circuit's colour (dark
+-- skyboxes can't be tinted by the colour grade alone)
+local wash: Model? = nil
+local washConn: RBXScriptConnection? = nil
+local function setWash(color: Color3?, distance: number)
+	if washConn then
+		washConn:Disconnect()
+		washConn = nil
+	end
+	if wash then
+		wash:Destroy()
+		wash = nil
+	end
+	if not color then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "SkyWash"
+	local d = math.min(distance, 1000)
+	local span = d * 2 + 0.2 -- (edges meet with a sub-pixel overlap: no visible seams)
+	local center = Instance.new("Part")
+	center.Name = "Center"
+	center.Anchored, center.CanCollide, center.CanQuery, center.CanTouch = true, false, false, false
+	center.Transparency = 1
+	center.Size = Vector3.one
+	center.Parent = model
+	model.PrimaryPart = center
+	for _, axis in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local panel = Instance.new("Part")
+		panel.Name = "Panel"
+		panel.Anchored, panel.CanCollide, panel.CanQuery, panel.CanTouch, panel.CastShadow =
+			true, false, false, false, false
+		panel.Size = Vector3.new(
+			if axis.X ~= 0 then 0.2 else span,
+			if axis.Y ~= 0 then 0.2 else span,
+			if axis.Z ~= 0 then 0.2 else span
+		)
+		panel.CFrame = CFrame.new(axis * d)
+		panel.Color = color
+		panel.Transparency = 0.45
+		panel.Material = Enum.Material.SmoothPlastic
+		panel:SetAttribute("StyleKeep", true)
+		panel.Parent = model
+	end
+	model.Parent = workspace
+	wash = model
+	washConn = RunService.RenderStepped:Connect(function()
+		model:PivotTo(CFrame.new(workspace.CurrentCamera.CFrame.Position))
+	end)
+end
+
 -- The mothership: space seen through the bay door, in the player's own sky (bought in the SHOP)
 function Atmosphere.lobby()
 	base()
+	setWash(nil, 0)
 	setSky(Config.galaxy(Players.LocalPlayer:GetAttribute("Galaxy") or "Indigo").sky)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
@@ -107,6 +161,7 @@ function Atmosphere.race(galaxyId: string?, viewDistance: number, circuit: any?)
 		grade.TintColor = circuit.tint
 	end
 	Lighting.FogStart, Lighting.FogEnd = viewDistance * 0.45, viewDistance
+	setWash(circuit and circuit.fog or nil, viewDistance * 1.3)
 end
 
 -- The pre-race show aboard the mothership: the circuit's sky through the bay door and its colour
