@@ -974,17 +974,103 @@ function UiController:Start()
 	end)
 
 	-- end of a race: Galaxia News front page, then a fade back to the lobby with the results
-	-- (menu mode: no news, straight back to the menu with the results)
+	-- Menu mode: no news and no report. Your rank fills the screen (FIRST!, 2ND...), then back to
+	-- the menu, where what you earned flies into the pills (HubController.Collect).
+	local rankBanner = Ui.new("Frame", {
+		Name = "RankBanner",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 30,
+		Parent = gui,
+	})
+	local rankScale = Ui.new("UIScale", { Parent = rankBanner })
+	local rankTitle = Ui.label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(1, 0, 0, 150),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Text = "",
+		TextSize = 140,
+		Font = Ui.Fonts.title,
+		ZIndex = 31,
+		Parent = rankBanner,
+	})
+	Ui.new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 6, Parent = rankTitle })
+	local rankSub = Ui.label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromScale(0.5, 0.56),
+		Text = "",
+		TextSize = 36,
+		TextColor3 = Color3.new(1, 1, 1),
+		ZIndex = 31,
+		Parent = rankBanner,
+	})
+	Ui.new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 3, Parent = rankSub })
+	local lastOver = nil -- the server's race result (Remotes.Race "Over")
+	local function showRank(): boolean
+		local over = lastOver
+		if not over then
+			return false
+		end
+		local words = { "FIRST!", "SECOND!", "THIRD!" }
+		local place = over.place or 0
+		if over.finished then
+			rankTitle.Text = words[place] or `{place}TH`
+			rankTitle.TextColor3 = if place == 1
+				then C.gold
+				elseif place == 2 then Color3.fromRGB(220, 228, 240)
+				elseif place == 3 then Color3.fromRGB(230, 150, 90)
+				else Color3.new(1, 1, 1)
+		else
+			rankTitle.Text = "DIDN'T FINISH"
+			rankTitle.TextColor3 = C.danger
+		end
+		local mine
+		for _, r in over.standings or {} do
+			if r.place == place then
+				mine = r
+			end
+		end
+		rankSub.Text = string.upper(over.circuit or "")
+			.. (if mine and mine.state == "done" then string.format("   ·   %.1f s", mine.time or 0) else "")
+			.. `   ·   {place} / {#(over.standings or {})}`
+		rankBanner.Visible = true
+		rankScale.Scale = 2.2
+		TweenService:Create(rankScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+		return true
+	end
 	FlightController.RaceOver.Event:Connect(function(data, log, podium, racerDef)
 		if not Config.MenuMode then
 			RaceShow.news(data, log, podium, FlightController.buildShip, racerDef)
+		else
+			-- the rank, over the race, for a moment
+			local t0 = os.clock()
+			while not lastOver and os.clock() - t0 < 2 do
+				task.wait(0.1)
+			end
+			if showRank() then
+				task.wait(2.6)
+			end
 		end
 		RaceShow.fade(function()
 			FlightController.CleanupRace()
 			player:SetAttribute("InRace", false)
 			hud.Visible = false
 			UiController.Music(false)
-			results.Visible = true
+			rankBanner.Visible = false
+			lastOver = nil
+			if Config.MenuMode then
+				-- back at the menu (no report to close): the earnings fly in
+				menu.Visible = true
+				task.delay(0.6, function()
+					require(script.Parent.HubController).Collect()
+				end)
+			else
+				results.Visible = true
+			end
 		end)
 	end)
 
@@ -1128,6 +1214,7 @@ function UiController:Start()
 				UiController:Toast(`Team race: you fly for team {mine.name}`, mine.color)
 			end
 		elseif kind == "Over" then
+			lastOver = data
 			local lines = {
 				`\n{data.circuit}{if data.training then " (training)" else ""}: {if data.finished
 					then "you finished"
@@ -1160,7 +1247,7 @@ function UiController:Start()
 			)
 			resultText.Text = resultText.Text:gsub("\n\n⏳ Waiting for the other racers%.%.%.", "")
 				.. table.concat(lines, "\n")
-			if data.place == 1 and data.finished then
+			if data.place == 1 and data.finished and not Config.MenuMode then
 				UiController:Toast(" YOU WON THE RACE!", C.gold)
 			end
 		end

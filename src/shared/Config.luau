@@ -938,6 +938,9 @@ Config.Run = {
 	-- `at` = fraction of the lap where the fork starts, `length` in studs. Same spots every lap.
 	-- (long forks: each route is a path of its own for a while, not a quick dodge)
 	splits = { { at = 0.2, length = 1300 }, { at = 0.6, length = 1200 } },
+	-- one path only: no fork; the fork spots become a stretch of glowing frames with a weaving chain
+	-- of boost rings along the one track (players found the two routes took the racing away)
+	singlePath = true,
 	splitSpreadX = 75, -- each route's sideways offset at full split (kept moderate: tight turns fold wide offsets)
 	splitSpreadY = 150, -- each route's height offset (the two tubes are far apart)
 	splitWeave = 34, -- how far each route wanders off its line while apart (BOOST climbs / dips, SAFE swings)

@@ -454,3 +454,9 @@
 ## Branch menu-ui: PLAY hover plays a race, GARAGE hover shows paints
 - New client/RaceBroadcast.luau: a button-sized version of the old lobby screen's 2D onboard broadcast (indigo tube, rocks rushing in, cyan brackets bending through turns, streaks, two rivals, your ship weaving). It plays behind PLAY on hover, replacing the Planets sky picture.
 - GARAGE hover: the 3D ship read as a blob in a 52 px strip, so it's now a row of every paint job's colour chip (with its glow outline) sliding past right of the label.
+
+## Branch menu-ui: one path, crash camera, rank banner, rewards fly in at the menu
+- One path (Config.Race.singlePath): no more forks. The fork spots are now decoration on the one track: a stretch of cyan neon frames and a weaving chain of orange boost rings to thread. No signs, no route popups, nothing pulls the ship sideways.
+- Crash slow motion was hidden in menu mode: while it played the run was briefly "not running" and the main menu's camera took over (you saw your ship in the bay). The menu camera now waits while you're in a race.
+- End of a race (menu mode): no report window. Your rank fills the screen over the race (FIRST! gold, SECOND! silver, THIRD! bronze, 4TH..., DIDN'T FINISH), with circuit, time and place, then a fade back to the main menu, where the credits / trophies earned fly into their pills with the claim animation and a "+1,328" beside the pill. The pills hold their old value during the race so the gain is visible.
+- Tested in Studio: rank banner, back to the menu, coins and "+N" fly in. Not seen on screen: a crash (the Rookie field is now so sparse a straight line or held steering never hit a rock).

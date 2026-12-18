@@ -223,6 +223,34 @@ function HubController:Start()
 		HubController.rewardFrom = nil
 		local count = math.clamp(math.ceil(amount / (if kind == "credits" then 60 else 1)), 5, 16)
 		local landed = 0
+		-- "+913" pops up left of the pill and drifts up as the coins land
+		local gain = text(fx, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Size = UDim2.fromOffset(200, 40),
+			Position = UDim2.fromOffset(
+				entry.pill.AbsolutePosition.X - 40, -- (left of the pill's round icon)
+				entry.pill.AbsolutePosition.Y + entry.pill.AbsoluteSize.Y / 2
+			),
+			Text = `+{Format.number(amount)}`,
+			TextSize = 34,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = if kind == "credits" then P.orange else P.cyan,
+			TextTransparency = 1,
+		})
+		Ui.new("UIStroke", { Color = P.charcoal, Thickness = 3, Transparency = 1, Parent = gain })
+		task.delay(0.35, function()
+			local outline = gain:FindFirstChildOfClass("UIStroke") :: UIStroke
+			TweenService:Create(gain, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+			TweenService:Create(outline, TweenInfo.new(0.2), { Transparency = 0 }):Play()
+			task.wait(1.6)
+			TweenService:Create(gain, TweenInfo.new(0.6), {
+				TextTransparency = 1,
+				Position = gain.Position - UDim2.fromOffset(0, 30),
+			}):Play()
+			TweenService:Create(outline, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+			task.wait(0.6)
+			gain:Destroy()
+		end)
 		for i = 1, count do
 			local coin = Ui.new("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -280,10 +308,28 @@ function HubController:Start()
 	end
 	-- the animation plays only for a CLAIM (HubController.claimUntil, set by the claim button);
 	-- every other change (race pay, purchases...) just updates the number
-	for kind, attribute in { credits = "Credits", trophies = "Trophies" } do
+	local attributes = { credits = "Credits", trophies = "Trophies" }
+	-- Menu mode: what a race earns is held back until you're back at the menu, then flies in
+	-- (HubController.Collect, called by UiController after the race)
+	function HubController.Collect()
+		for kind, attribute in attributes do
+			local value = player:GetAttribute(attribute) or 0
+			local entry = shown[kind]
+			if value > entry.value then
+				HubController.Reward(kind, value - entry.value, value)
+			else
+				entry.value = value
+				entry.label.Text = Format.number(value)
+			end
+		end
+	end
+	for kind, attribute in attributes do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			local value = player:GetAttribute(attribute) or 0
 			local entry = shown[kind]
+			if Config.MenuMode and player:GetAttribute("InRace") and value > entry.value then
+				return -- (shown by Collect once back at the menu)
+			end
 			if value > entry.value and os.clock() < (HubController.claimUntil or 0) then
 				HubController.claimUntil = nil
 				HubController.Reward(kind, value - entry.value, value)

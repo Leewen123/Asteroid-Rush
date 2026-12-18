@@ -1057,8 +1057,8 @@ function FlightController:Run(
 		return math.min(sp.length, track.lapLength * 0.3)
 	end
 	local function splitAt(sz: number)
-		if not circuit then
-			return nil
+		if not circuit or R.singlePath then
+			return nil -- (one path: forks are only decoration, see buildDecor)
 		end
 		local lap = track.lapLength
 		local s = sz % lap
@@ -2021,8 +2021,89 @@ function FlightController:Run(
 		end
 		return parts
 	end
+	-- One path (R.singlePath): the fork spots become a stretch of cyan neon frames around the track
+	-- with a weaving chain of orange boost rings to thread
+	local function buildDecor(s0: number, length: number)
+		local Pal = Config.Palette
+		local parts = {}
+		local hx, hy = R.tubeX * 0.92, R.tubeY * 0.92
+		for along = length * 0.1, length * 0.9, 60 do
+			local base = F(0, 0, s0 + along)
+			for _, bar in
+				{
+					{ Vector3.new(hx * 2, 0.8, 0.8), Vector3.new(0, hy, 0) },
+					{ Vector3.new(hx * 2, 0.8, 0.8), Vector3.new(0, -hy, 0) },
+					{ Vector3.new(0.8, hy * 2, 0.8), Vector3.new(hx, 0, 0) },
+					{ Vector3.new(0.8, hy * 2, 0.8), Vector3.new(-hx, 0, 0) },
+				}
+			do
+				local seg = part({
+					Name = "RouteFrame",
+					Size = bar[1],
+					CFrame = base * CFrame.new(bar[2]),
+					Color = Pal.cyan,
+					Material = Enum.Material.Neon,
+					Transparency = 0.35,
+					CanQuery = false,
+					Parent = folder,
+				})
+				seg:SetAttribute("StyleKeep", true)
+				table.insert(parts, seg)
+			end
+		end
+		for along = length * 0.15, length * 0.85, R.splitRingEvery * 2 do
+			local rx = math.sin(along / 160) * R.tubeX * 0.45
+			local ry = math.sin(along / 110) * R.tubeY * 0.4
+			local rz = s0 + along
+			local ringParts = {}
+			for k = 0, 11 do
+				local a = k / 12 * math.pi * 2
+				local seg = part({
+					Name = "Ring",
+					Size = Vector3.new(3.4, 0.6, 0.6),
+					CFrame = F(rx, ry, rz)
+						* CFrame.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
+						* CFrame.Angles(0, 0, a + math.pi / 2),
+					Color = Pal.orange,
+					Material = Enum.Material.Neon,
+					Parent = folder,
+				})
+				seg:SetAttribute("StyleReward", true)
+				table.insert(ringParts, seg)
+			end
+			local entry = { part = ringParts[1], lumps = {}, x = rx, y = ry, z = rz }
+			for k = 2, #ringParts do
+				table.insert(entry.lumps, { part = ringParts[k] })
+			end
+			table.insert(rings, entry) -- passing it gives the usual ring burst
+		end
+		return parts
+	end
+
 	local function updateSplits()
 		if not circuit then
+			return
+		end
+		if R.singlePath then
+			local lap = track.lapLength
+			for lapIndex = math.floor(z / lap), math.floor((z + R.viewDistance + 120) / lap) do
+				for i, sp in R.splits do
+					local s0 = lapIndex * lap + sp.at * lap
+					local key = `{lapIndex}:{i}`
+					local length = splitLength(sp)
+					if s0 + length > z and s0 - 120 < z + R.viewDistance and not splitBuilt[key] then
+						splitBuilt[key] = { to = s0 + length, parts = buildDecor(s0, length) }
+					end
+				end
+			end
+			for _, built in splitBuilt do
+				if built.parts and built.to < z - 30 then
+					for _, p in built.parts do
+						p:Destroy()
+					end
+					built.parts = nil
+				end
+			end
 			return
 		end
 		local lap = track.lapLength

@@ -661,8 +661,13 @@ function MenuController:Start()
 			and not GarageController:IsOpen()
 			and not player:GetAttribute("InRace")
 	end
+	-- (in a race the camera is the race's, also while a crash plays in slow motion and the run is
+	-- briefly not "running")
 	local function cameraFree(): boolean
-		return not FlightController:IsRunning() and not HangarController:IsBusy() and not GarageController:IsOpen()
+		return not FlightController:IsRunning()
+			and not HangarController:IsBusy()
+			and not GarageController:IsOpen()
+			and not player:GetAttribute("InRace")
 	end
 	local t = 0
 	RunService:BindToRenderStep("MainMenuCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
