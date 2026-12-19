@@ -3,7 +3,10 @@
 --
 --   MAIN : logo, PLAY / GARAGE / UPGRADES / SHOP down the left, daily missions on the right
 --   PLAY : the 4 circuits as big cards (each in its own sky and colour, locked ones say how many
---          trophies they need), then RACE (online queue) or TRAIN (bots, straight away)
+--          trophies they need), then RANKED (online, trophies), PRIVATE RACE or TRAIN (bots)
+--   PRIVATE : open a room and give its code to friends, or enter a friend's code
+--
+-- New players fly the tutorial first (Tutorial.luau); HOW TO PLAY starts it again.
 --
 -- The race flow, garage, upgrades and shop are the existing ones (UiController, GarageController,
 -- ShopController). UiController's old menu still tracks "at the menu": while its `Menu` frame is
@@ -22,6 +25,8 @@ local FlightController = require(script.Parent.FlightController)
 local GarageController = require(script.Parent.GarageController)
 local HangarController = require(script.Parent.HangarController)
 local UiController = require(script.Parent.UiController)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Tutorial = require(script.Parent.Parent.Tutorial)
 local RaceBroadcast = require(script.Parent.Parent.RaceBroadcast)
 
 local player = Players.LocalPlayer
@@ -103,6 +108,7 @@ function MenuController:Start()
 	})
 
 	local screens = {}
+	local room = nil -- the private room we are in (server's "Room" event)
 	local function show(name: string)
 		for id, frame in screens do
 			frame.Visible = id == name
@@ -473,9 +479,9 @@ function MenuController:Start()
 	local function fitRow()
 		local guiScale = (gui:FindFirstChildOfClass("UIScale") :: UIScale).Scale
 		local width = workspace.CurrentCamera.ViewportSize.X / guiScale
-		local room = width - 24 - 236
-		rowScale.Scale = math.min(1, room / row.Size.X.Offset)
-		local centre = math.min(width / 2 - 60, 24 + room / 2)
+		local space = width - 24 - 236
+		rowScale.Scale = math.min(1, space / row.Size.X.Offset)
+		local centre = math.min(width / 2 - 60, 24 + space / 2)
 		row.Position = UDim2.new(0, centre, 0.5, 0)
 	end
 	fitRow()
@@ -498,7 +504,7 @@ function MenuController:Start()
 			card.best.Text = if best then `BEST  {string.format("%.1f s", best)}` else "NO TIME YET"
 		end
 		local c = Config.circuit(selected)
-		raceButton.Text = `RACE  {string.upper(c.name)}`
+		raceButton.Text = `RANKED  {string.upper(c.name)}`
 	end
 	for i, c in Config.Circuits do
 		local galaxy = Config.galaxy(c.galaxy)
@@ -608,43 +614,52 @@ function MenuController:Start()
 			refreshCards()
 		end)
 	end
-	-- RACE (online queue) / TRAIN (bots) / BACK
-	raceButton = Ui.button({
-		Name = "Race",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(420, 74),
-		Position = UDim2.new(0.5, -110, 0.5, CARD_H / 2 + 34),
-		Text = "RACE",
-		TextSize = 32,
-		BackgroundColor3 = P.red,
-		Parent = play,
-	}, function()
+	-- RANKED (online queue) / PRIVATE RACE (room with a code) / TRAIN (bots) / BACK
+	local modesY = CARD_H / 2 + 34
+	local function mode(
+		name: string,
+		label: string,
+		x: number,
+		width: number,
+		color: Color3,
+		size: number,
+		run: () -> ()
+	)
+		return Ui.button({
+			Name = name,
+			Size = UDim2.fromOffset(width, 74),
+			Position = UDim2.new(0.5, x - 60, 0.5, modesY),
+			Text = label,
+			TextSize = size,
+			BackgroundColor3 = color,
+			Parent = play,
+		}, run)
+	end
+	raceButton = mode("Race", "RANKED", -440, 400, P.red, 30, function()
 		UiController.SelectCircuit(selected)
 		show("Main")
 		UiController.Play()
 	end)
-	Ui.button({
-		Name = "Train",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(200, 74),
-		Position = UDim2.new(0.5, 220, 0.5, CARD_H / 2 + 34),
-		Text = "TRAIN",
-		TextSize = 28,
-		BackgroundColor3 = P.charcoal,
-		Parent = play,
-	}, function()
+	mode("Private", "PRIVATE RACE", -24, 270, P.charcoal, 26, function()
+		show("Private")
+	end)
+	mode("Train", "TRAIN", 262, 178, P.charcoal, 26, function()
 		UiController.SelectCircuit(selected)
 		show("Main")
 		UiController.Train()
 	end)
-	text(play, {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(640, 20),
-		Position = UDim2.new(0.5, 0, 0.5, CARD_H / 2 + 118),
-		Font = Ui.Fonts.body or Enum.Font.GothamBold,
-		Text = "RACE: online, win trophies   ·   TRAIN: right away against bots, no trophies",
-		TextColor3 = P.white:Lerp(P.indigo, 0.3),
-	})
+	local function caption(x: number, width: number, line: string)
+		text(play, {
+			Size = UDim2.fromOffset(width, 18),
+			Position = UDim2.new(0.5, x - 60, 0.5, modesY + 82),
+			Font = Ui.Fonts.body,
+			Text = line,
+			TextColor3 = P.white:Lerp(P.indigo, 0.3),
+		})
+	end
+	caption(-440, 400, "Online, win trophies")
+	caption(-24, 270, "Invite friends with a code")
+	caption(262, 178, "Alone against bots")
 	Ui.button({
 		Name = "Back",
 		Size = UDim2.fromOffset(150, 52),
@@ -662,8 +677,274 @@ function MenuController:Start()
 	end
 	refreshCards()
 
-	screens = { Main = main, Play = play }
+	------------------------------------------------------------------ PRIVATE (room with a code)
+	local private = Ui.new("Frame", {
+		Name = "Private",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = P.charcoal,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = gui,
+	})
+	text(private, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(700, 52),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Text = "PRIVATE RACE",
+	})
+	Ui.button({
+		Name = "Back",
+		Size = UDim2.fromOffset(150, 52),
+		Position = UDim2.fromOffset(44, 70),
+		Text = "◀ BACK",
+		TextSize = 22,
+		BackgroundColor3 = P.charcoal,
+		Parent = private,
+	}, function()
+		if room then
+			Remotes.Request:InvokeServer("RoomLeave")
+		end
+		show("Play")
+	end)
+	local function panel(name: string, size: UDim2, position: UDim2)
+		local frame = Ui.new("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = size,
+			Position = position,
+			BackgroundColor3 = P.charcoal,
+			Parent = private,
+		}, { Ui.corner(14) })
+		Ui.stylePanel(frame, P.cyan)
+		return frame
+	end
+	local function line(parent: Instance, y: number, height: number, content: string, color: Color3?)
+		return text(parent, {
+			Size = UDim2.new(1, -48, 0, height),
+			Position = UDim2.fromOffset(24, y),
+			Text = content,
+			TextColor3 = color or P.white,
+		})
+	end
+	-- the server's answer: a message only when it went wrong (a "Room" event follows when it worked)
+	local asking = false
+	local function ask(action: string, arg: any?)
+		if asking then
+			return
+		end
+		asking = true
+		local called, ok, message = pcall(Remotes.Request.InvokeServer, Remotes.Request, action, arg)
+		asking = false
+		if not called then
+			UiController:Toast("No answer from the server. Try again.", P.red)
+		elseif not ok then
+			UiController:Toast(tostring(message), P.red)
+		elseif action == "RoomJoin" and not room and message ~= "" then
+			UiController:Toast(message, P.cyan)
+		end
+	end
+
+	-- not in a room: open one, or enter a code
+	local create = panel("Create", UDim2.fromOffset(400, 300), UDim2.new(0.5, -216, 0.5, 10))
+	line(create, 26, 34, "START A ROOM")
+	line(create, 72, 20, "You get a code to give to your friends", P.white:Lerp(P.indigo, 0.3))
+	local createCircuit = line(create, 122, 30, "", P.cyan)
+	Ui.button({
+		Name = "CreateRoom",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -48, 0, 74),
+		Position = UDim2.new(0.5, 0, 1, -26),
+		Text = "CREATE ROOM",
+		TextSize = 28,
+		BackgroundColor3 = P.red,
+		Parent = create,
+	}, function()
+		ask("RoomCreate", selected)
+	end)
+	local join = panel("Join", UDim2.fromOffset(400, 300), UDim2.new(0.5, 216, 0.5, 10))
+	line(join, 26, 34, "JOIN A FRIEND")
+	line(join, 72, 20, "Enter the code they gave you", P.white:Lerp(P.indigo, 0.3))
+	local codeBox = Ui.new("TextBox", {
+		Name = "Code",
+		Size = UDim2.new(1, -48, 0, 70),
+		Position = UDim2.fromOffset(24, 108),
+		BackgroundColor3 = P.indigo,
+		Font = Ui.Fonts.title,
+		PlaceholderText = "CODE",
+		PlaceholderColor3 = P.white:Lerp(P.indigo, 0.6),
+		Text = "",
+		TextColor3 = P.white,
+		TextSize = 44,
+		ClearTextOnFocus = false,
+		Parent = join,
+	}, { Ui.corner(8) })
+	codeBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local clean = codeBox.Text:upper():gsub("[^A-Z]", ""):sub(1, 5)
+		if codeBox.Text ~= clean then
+			codeBox.Text = clean
+		end
+	end)
+	local function joinCode()
+		ask("RoomJoin", codeBox.Text)
+	end
+	codeBox.FocusLost:Connect(function(enter)
+		if enter then
+			joinCode()
+		end
+	end)
+	Ui.button({
+		Name = "JoinRoom",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, -48, 0, 74),
+		Position = UDim2.new(0.5, 0, 1, -26),
+		Text = "JOIN",
+		TextSize = 28,
+		BackgroundColor3 = P.red,
+		Parent = join,
+	}, joinCode)
+
+	-- in a room: the code, who is there, the circuit, START for the host
+	local lobby = panel("Room", UDim2.fromOffset(760, 470), UDim2.new(0.5, 0, 0.5, 40))
+	line(lobby, 20, 20, "GIVE THIS CODE TO YOUR FRIENDS", P.white:Lerp(P.indigo, 0.3))
+	local codeLabel = line(lobby, 44, 76, "", P.orange)
+	codeLabel.Name = "CodeLabel"
+	local countLabel = line(lobby, 130, 22, "", P.cyan)
+	local names = Ui.new("Frame", {
+		Size = UDim2.new(1, -60, 0, 180),
+		Position = UDim2.fromOffset(30, 162),
+		BackgroundTransparency = 1,
+		Parent = lobby,
+	}, {
+		Ui.new("UIGridLayout", {
+			CellSize = UDim2.fromOffset(222, 38),
+			CellPadding = UDim2.fromOffset(16, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local function nextCircuit()
+		local index = 1
+		for i, c in Config.Circuits do
+			if room and c.id == room.circuit then
+				index = i
+			end
+		end
+		for k = 1, #Config.Circuits do
+			local c = Config.Circuits[(index + k - 1) % #Config.Circuits + 1]
+			if (player:GetAttribute("Trophies") or 0) >= c.trophies or player:GetAttribute("DevUnlock") then
+				ask("RoomCircuit", c.id)
+				return
+			end
+		end
+	end
+	local circuitButton = Ui.button({
+		Name = "Circuit",
+		AnchorPoint = Vector2.new(0, 1),
+		Size = UDim2.fromOffset(330, 74),
+		Position = UDim2.new(0, 30, 1, -26),
+		Text = "",
+		TextSize = 22,
+		BackgroundColor3 = P.charcoal,
+		Parent = lobby,
+	}, function()
+		if room and room.isHost then
+			nextCircuit()
+		end
+	end)
+	local startButton = Ui.button({
+		Name = "StartRoom",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(350, 74),
+		Position = UDim2.new(1, -30, 1, -26),
+		Text = "START RACE",
+		TextSize = 30,
+		BackgroundColor3 = P.red,
+		Parent = lobby,
+	}, function()
+		ask("RoomStart")
+	end)
+	local waitLabel = text(lobby, {
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(350, 26),
+		Position = UDim2.new(1, -30, 1, -50),
+		Text = "WAITING FOR THE HOST...",
+		TextColor3 = P.cyan,
+	})
+	local function refreshRoom()
+		create.Visible, join.Visible, lobby.Visible = room == nil, room == nil, room ~= nil
+		createCircuit.Text = `CIRCUIT: {string.upper(Config.circuit(selected).name)}`
+		if not room then
+			return
+		end
+		codeLabel.Text = room.code:gsub(".", "%0 "):sub(1, -2)
+		countLabel.Text = `{#room.players} / {Config.Race.racers} PILOTS  ·  NO BOTS  ·  NO TROPHIES`
+		for _, child in names:GetChildren() do
+			if child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+		for i, name in room.players do
+			local tag = text(names, {
+				BackgroundTransparency = 0,
+				BackgroundColor3 = if i == 1 then P.orange:Lerp(P.charcoal, 0.45) else P.indigo,
+				LayoutOrder = i,
+				Text = name,
+			})
+			Ui.corner(6).Parent = tag
+			Ui.new("UIPadding", {
+				PaddingTop = UDim.new(0, 9),
+				PaddingBottom = UDim.new(0, 9),
+				PaddingLeft = UDim.new(0, 8),
+				PaddingRight = UDim.new(0, 8),
+				Parent = tag,
+			})
+		end
+		local name = string.upper(Config.circuit(room.circuit).name)
+		circuitButton.Text = if room.isHost then `CIRCUIT: {name}  ▶` else `CIRCUIT: {name}`
+		startButton.Visible, waitLabel.Visible = room.isHost, not room.isHost
+	end
+	private:GetPropertyChangedSignal("Visible"):Connect(refreshRoom)
+	Remotes.Race.OnClientEvent:Connect(function(kind: string, data)
+		if kind == "Room" then
+			room = data
+			refreshRoom()
+			if room then
+				show("Private")
+			end
+		end
+	end)
+
+	screens = { Main = main, Play = play, Private = private }
 	show("Main")
+
+	-- first launch: the tutorial comes before the menu. Then, if a friend's code brought us to this
+	-- server, straight into their room
+	Ui.button({
+		Name = "HowToPlay",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(200, 50),
+		Position = UDim2.new(1, -28, 1, -28),
+		Text = "HOW TO PLAY",
+		TextSize = 20,
+		BackgroundColor3 = P.charcoal,
+		Parent = main,
+	}, function()
+		Tutorial.run()
+	end)
+	task.spawn(function()
+		while player:GetAttribute("TutorialDone") == nil or playerGui:FindFirstChild("Loading") do
+			task.wait(0.1)
+		end
+		if not player:GetAttribute("TutorialDone") and not player:GetAttribute("InRace") then
+			if Tutorial.run() then
+				Remotes.Request:InvokeServer("TutorialDone")
+			end
+		end
+		local ok, message = Remotes.Request:InvokeServer("RoomArrive")
+		if not ok and message ~= "" then
+			UiController:Toast(message, P.red)
+		end
+	end)
 
 	------------------------------------------------------------------ camera + visibility
 	-- the menu shows while UiController's menu would ("at the menu"), never in a race, the race
@@ -687,7 +968,7 @@ function MenuController:Start()
 	RunService:BindToRenderStep("MainMenuCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		gui.Enabled = atMenu()
 		if not gui.Enabled then
-			show("Main") -- (back on the main screen next time)
+			show(if room then "Private" else "Main") -- (where we are next time)
 		end
 		if not cameraFree() then
 			return

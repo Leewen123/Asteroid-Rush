@@ -1216,7 +1216,7 @@ function UiController:Start()
 		elseif kind == "Over" then
 			lastOver = data
 			local lines = {
-				`\n{data.circuit}{if data.training then " (training)" else ""}: {if data.finished
+				`\n{data.circuit}{if data.private then " (private)" elseif data.training then " (training)" else ""}: {if data.finished
 					then "you finished"
 					else "you didn't finish"}`,
 			}

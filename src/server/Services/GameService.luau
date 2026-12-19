@@ -273,10 +273,20 @@ function GameService:Start()
 		if not self.services.DataService:Get(player) then
 			return false, "Loading..."
 		end
-		if action == "StartRun" then
+		if action == "TutorialDone" then
+			local data = self.services.DataService
+			data:Get(player).tutorial = true
+			data:Sync(player)
+			return true, ""
+		elseif action == "StartRun" then
 			self:BeginRun(player, arg)
 			return true, Config.ship(self.services.DataService:Get(player).ship).id
-		elseif action == "JoinRace" or action == "LeaveRace" or action == "TrainRace" then
+		elseif
+			action == "JoinRace"
+			or action == "LeaveRace"
+			or action == "TrainRace"
+			or (typeof(action) == "string" and string.sub(action, 1, 4) == "Room")
+		then
 			return self.services.RaceService:Request(player, action, arg)
 		elseif action == "PadSettings" or action == "PadLaunch" then
 			return self.services.PadService:Request(player, action, arg)

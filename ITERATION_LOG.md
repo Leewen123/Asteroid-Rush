@@ -478,3 +478,16 @@
 - Bots stay around the leading player (Config.Race.packSpread / packBoost): before, a boosting player was alone in front.
 - Phones: menu and circuit cards fit small screens, smaller item slot and names.
 - Tested in Studio, autopilot flying through the rings: Rookie 7th, 3 crashes, 62 s; Comet 5th, 3, 92 s; Nebula 4th, 1, 85 s; Inferno 4th, 1, 77 s; 8 to 10 items per race, 60 fps, no script errors. iPhone 7 simulator: menu, steering, BOOST, item tap. Not tested: two real players in one race.
+
+## Branch menu-ui: realistic asteroids that explode
+- client/RockMesh.luau carves the shapes at start (GeometryService: blocks cut along random planes, craters scooped out): 7 boulders, 4 faceted, 3 soft. Each asteroid is one resized, turned copy with a real rock material. Classic = Rock / Slate, Glacier = cut ice, Magma = cracked lava, Gold Rush = hammered foil, Crystal = clear facets with a glowing gem inside, Candy = soft lumps. Giant meteorites and the shop cards use the same shapes.
+- EditableMesh was tried first: it works in the editor but running games block it unless the experience's "Allow Mesh / Image APIs" setting is on.
+- RockFx.shatter: asteroids burst into chunks of their own rock, dust and grit when a ship crashes into them, when a shield smashes them, and when a giant meteorite, missile, bolt or mine (anyone's) touches or explodes next to them.
+- The look of a rock no longer changes the random field: every racer has the same one whatever their style.
+- Tested in Studio: Rookie on autopilot, 59.6 fps with Classic, 59.5 with Crystal (up to 338 rock parts), 3 and 1 crashes, no script errors.
+
+## Branch menu-ui: ranked / private / train, first-flight tutorial
+- PLAY: RANKED (online, trophies), PRIVATE RACE, TRAIN (bots).
+- Private race (server/PrivateRaces.luau): create a room, give the 5-letter code, the host picks the circuit and starts. Only the people in the room race: no bots, no trophies. The room stays open after the race. Codes are also in a MemoryStore so a friend on another server is teleported to the host's.
+- Tutorial (client/Tutorial.luau) before the menu on the first launch: STEER, BOOST, ROLL (keyboard only), ITEMS, DODGE. Each step waits for the real input. Saved in the profile (`tutorial`); players with earlier runs skip it; HOW TO PLAY starts it again.
+- Tested in Studio: tutorial finished with the keyboard and by touch (phone simulator), room created and raced, wrong codes / locked circuits refused, phone layout. Not tested: two real players in a room, and the teleport between servers (only works once published).

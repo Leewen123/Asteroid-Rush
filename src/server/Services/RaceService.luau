@@ -2,7 +2,8 @@
 -- finish line. A crash blows the ship up and it flies on as a slow ghost for the respawn cooldown. Bots fill the empty seats (shown with a ).
 --
 -- Two kinds of race:
---   free-for-all  public queue (RACE) and training (TRAIN, bots only, no rewards)
+--   free-for-all  public queue (RANKED), private rooms with a code (PrivateRaces: no bots, no trophies) and
+--                 training (TRAIN, bots only, no rewards)
 --   team race     launch-pad squads: each squad is a team, bot teams fill the rest. A crashed
 --                 racer only respawns if a teammate is still flying when the cooldown ends,
 --                 otherwise they are out. Team score = points by finishing place, summed.
@@ -27,6 +28,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
+local PrivateRaces = require(script.Parent.Parent.PrivateRaces)
 local RaceItems = require(script.Parent.Parent.RaceItems)
 
 local RACE = Config.Race
@@ -61,7 +63,8 @@ type Race = {
 	startAt: number,
 	racers: { Racer },
 	over: boolean,
-	training: boolean, -- alone against bots: no trophies, no prize
+	training: boolean, -- alone against bots, or with friends: no trophies, no prize
+	private: boolean?, -- a private room's race
 	teams: { any }?, -- team race: { {name, color} } indexed by Racer.team
 	firstFinishAt: number?,
 	playersDoneAt: number?, -- when the last player stopped racing (bots get botsGrace more)
@@ -171,15 +174,22 @@ function RaceService:_launch(race: Race, galaxyFor: (Player) -> string?)
 	end
 end
 
--- Free-for-all: these players plus bots up to Config.Race.racers
-function RaceService:StartRace(circuitId: string, players: { Player }, galaxy: string?, training: boolean?)
+-- Free-for-all: these players plus bots up to Config.Race.racers (no bots in a private race)
+function RaceService:StartRace(
+	circuitId: string,
+	players: { Player },
+	galaxy: string?,
+	training: boolean?,
+	private: boolean?
+)
 	local race = newRace(circuitId, training)
+	race.private = private
 	for _, player in players do
 		table.insert(race.racers, playerRacer(player))
 	end
 	local rng = Random.new(race.seed)
 	local names = table.clone(RACE.botNames)
-	while #race.racers < RACE.racers do
+	while not private and #race.racers < RACE.racers do -- (a private race is only the people in the room)
 		table.insert(race.racers, newBot(race, rng, names))
 	end
 	self:_launch(race, function(player)
@@ -350,6 +360,7 @@ function RaceService:_finishRace(race: Race)
 				credits = credits,
 				circuit = race.circuit.name,
 				training = race.training,
+				private = race.private,
 				teams = teamRows,
 				myTeam = r.team,
 			})
@@ -425,26 +436,56 @@ local function comeBack(race: Race, r: Racer)
 	end
 end
 
-function RaceService:Request(player: Player, action: string, arg: any): (boolean, any)
-	if action == "JoinRace" or action == "TrainRace" then
-		local circuit = Config.circuit(arg)
-		if circuit.id ~= arg then
-			return false, "Unknown circuit."
+-- May this player race on this circuit? (exists, and unlocked with trophies)
+function RaceService:Unlocked(player: Player, circuitId: any): (boolean, string)
+	local circuit = Config.circuit(circuitId)
+	if circuit.id ~= circuitId then
+		return false, "Unknown circuit."
+	end
+	local profile = self.services.DataService:Get(player)
+	local devUnlock = RunService:IsStudio() and player:GetAttribute("DevUnlock") -- (Studio test switch)
+	if profile.trophies < circuit.trophies and not devUnlock then
+		return false, `{circuit.name} needs {circuit.trophies} ★`
+	end
+	return true, circuit.id
+end
+
+local function leaveQueues(player: Player)
+	for _, queue in queues do
+		local i = table.find(queue.players, player)
+		if i then
+			table.remove(queue.players, i)
 		end
-		local profile = self.services.DataService:Get(player)
-		local devUnlock = RunService:IsStudio() and player:GetAttribute("DevUnlock") -- (Studio test switch)
-		if profile.trophies < circuit.trophies and not devUnlock then
-			return false, ` {circuit.name} needs {circuit.trophies} ★`
+	end
+end
+
+function RaceService:Request(player: Player, action: string, arg: any): (boolean, any)
+	if string.sub(action, 1, 4) == "Room" then
+		return PrivateRaces.request(player, action, arg, {
+			unlocked = function(p, circuitId)
+				return self:Unlocked(p, circuitId)
+			end,
+			racing = function(p)
+				return raceOf[p] ~= nil
+			end,
+			start = function(circuitId, players)
+				for _, p in players do
+					leaveQueues(p)
+				end
+				self:StartRace(circuitId, players, nil, true, true)
+			end,
+		})
+	elseif action == "JoinRace" or action == "TrainRace" then
+		local ok, message = self:Unlocked(player, arg)
+		if not ok then
+			return false, message
 		end
 		if raceOf[player] then
 			return false, "Already racing."
 		end
-		for _, queue in queues do
-			local i = table.find(queue.players, player)
-			if i then
-				table.remove(queue.players, i)
-			end
-		end
+		local circuit = Config.circuit(arg)
+		leaveQueues(player)
+		PrivateRaces.leave(player)
 		if action == "TrainRace" then
 			-- training: straight away, just you and the bots
 			self:StartRace(circuit.id, { player }, nil, true)
@@ -459,12 +500,7 @@ function RaceService:Request(player: Player, action: string, arg: any): (boolean
 		table.insert(queue.players, player)
 		return true, queue.startsAt
 	elseif action == "LeaveRace" then
-		for _, queue in queues do
-			local i = table.find(queue.players, player)
-			if i then
-				table.remove(queue.players, i)
-			end
-		end
+		leaveQueues(player)
 		return true, "Left the queue."
 	end
 	return false, "Unknown race action."
@@ -553,12 +589,7 @@ function RaceService:Start()
 		self:_onClient(player, kind, x, y, z)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		for _, queue in queues do
-			local i = table.find(queue.players, player)
-			if i then
-				table.remove(queue.players, i)
-			end
-		end
+		leaveQueues(player)
 		local race = raceOf[player]
 		local r = race and racerOf(race, player)
 		if r and (r.state == "flying" or r.state == "down") then

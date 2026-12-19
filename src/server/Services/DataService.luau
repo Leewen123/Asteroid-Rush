@@ -47,6 +47,7 @@ local function default()
 		life = { totalDistance = 0, totalCrystals = 0, bestCombo = 0, totalPowerups = 0, bestHardcore = 0 },
 		trail = "Default",
 		receipts = {}, -- the last Robux purchases already given (PurchaseId list)
+		tutorial = false, -- the first flight is done
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
 end
@@ -63,6 +64,9 @@ local function migrate(data)
 	-- best times only count for the circuit lengths they were set on
 	if data.raceVersion ~= Config.Race.version then
 		data.raceBests, data.raceVersion = {}, Config.Race.version
+	end
+	if data.tutorial == nil then
+		data.tutorial = (data.runs or 0) > 0 -- (pilots from before the tutorial know how to fly)
 	end
 	for key, value in default() do
 		if data[key] == nil then
@@ -190,6 +194,7 @@ function DataService:Sync(player: Player)
 	end
 	player:SetAttribute("OwnedGalaxies", table.concat(galaxies, ","))
 	player:SetAttribute("RockStyle", profile.rockStyle)
+	player:SetAttribute("TutorialDone", profile.tutorial)
 	local rockStyles = {}
 	for id in profile.rockStyles do
 		table.insert(rockStyles, id)
