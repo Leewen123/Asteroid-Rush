@@ -469,3 +469,12 @@
 - Robux receipts: the content and the purchase id are stored in the same save before Roblox is told "granted".
 - Phones: drag anywhere to steer, BOOST button, landscape, Roblox's own thumbstick hidden (client/TouchControls.luau).
 - Tested in Studio: ProfileStore against a simulated data store (9 checks: lock, release, outage, take-over); autopilot races on every circuit (0 to 2 crashes, 58 to 92 s, 60 fps, before the last density bump); crash slow motion seen on screen. Real saving can't be tested in Studio until API access is on.
+
+## Branch menu-ui: race items, ghost crash, bots that keep up
+- Blue "?" rings (rows of 4 across the track, 2 or 3 rows per lap, no rocks around them) give an item; orange rings give speed (now x1.35 on top of the boost, they did nothing while already boosting).
+- A casino reel in the bottom right corner rolls for 1.8 s and lands on the item. F, right click or a tap uses it. Five items (Config.Items): HOMING MISSILE (chases the racer ahead), PLASMA BOLT (straight, also blows up rocks), SPACE MINE (dropped behind, also destroys a missile on your tail), NOVA SHIELD, HYPERDRIVE. The further back you are, the stronger the draw.
+- server/RaceItems.luau decides the items, the shots and the hits; client/RaceItems.luau draws them (reel, shots, "MISSILE 240 M" warning with a beep that speeds up). Bots use items too, one missile at a time on a real player.
+- Crash (free-for-all races): no more slow motion or stop. The ship explodes and flies on at once as a slow ghost (35% speed, passes through rocks) for 3 s (was 4 s stopped), then bursts back to full speed. Missile, bolt and mine hits do the same. Rivals explode and turn ghost too. Team races keep the old crash.
+- Bots stay around the leading player (Config.Race.packSpread / packBoost): before, a boosting player was alone in front.
+- Phones: menu and circuit cards fit small screens, smaller item slot and names.
+- Tested in Studio, autopilot flying through the rings: Rookie 7th, 3 crashes, 62 s; Comet 5th, 3, 92 s; Nebula 4th, 1, 85 s; Inferno 4th, 1, 77 s; 8 to 10 items per race, 60 fps, no script errors. iPhone 7 simulator: menu, steering, BOOST, item tap. Not tested: two real players in one race.

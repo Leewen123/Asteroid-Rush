@@ -722,10 +722,13 @@ Config.Race = {
 	eliminated = 0,
 	winCredits = 1, -- x the circuit's `credits` for 1st, half for 2nd and 3rd
 	botSpeed = { 105, 150 }, -- cruise speeds (Scout 140, Nova 200; boosting goes faster)
+	packSpread = 700, -- studs: bots spread out this far around the leading player...
+	packBoost = 1.6, -- ...and fly up to this much faster to catch up (a boosting player does x1.5)
 	botCrash = { Rookie = 1.2, Comet = 1.5, Nebula = 2.5, Inferno = 3.5 }, -- average crashes per bot per race
 	-- respawns (Mario Kart style): a crash costs `respawnCooldown` seconds, then you fly on from where
 	-- you crashed. In team races you only come back if a teammate is still flying at that moment.
-	respawnCooldown = 4,
+	-- (free-for-all: no stop, the ship explodes and flies on as a slow ghost for that long)
+	respawnCooldown = 3,
 	respawnInvulnerable = 2,
 	finishGrace = 45, -- after the first racer crosses the line, the others have this long (then DNF)
 	botsGrace = 4, -- once every real player is done, the result shows after this long (no waiting for bots)
@@ -964,6 +967,9 @@ Config.Run = {
 	ringRadius = 6,
 	ringCredits = 25,
 	ringBurstSeconds = 1.5,
+	ghostSpeed = 0.35, -- after a crash or a hit: x cruise speed while the ship is a ghost
+	ghostBurst = 0.9, -- seconds of burst when it comes back
+	burstSpeed = 1.35, -- rings and hyperdrive: extra speed on top of the boost
 	holePull = 70, -- sideways pull (studs/s) at the edge of the core, fading out to holeRadius
 	holeRadius = 45,
 	holeCore = 4,
@@ -1007,6 +1013,43 @@ Config.Powerups = {
 	Double = { icon = "x2", color = Config.Palette.orange, text = "DOUBLE CREDITS" },
 	Phase = { icon = "PHASE", color = Config.Palette.white, text = "PHASE: fly through rocks" },
 }
+
+-- Race items: fly through a blue ring, the slot rolls, fire with F / right click / tap.
+-- `first` / `last` = chance weight when leading / when last (the server draws in between).
+Config.Items = {
+	list = {
+		{ id = "Homing", name = "HOMING MISSILE", color = Config.Palette.red, first = 0, last = 4 }, -- chases the racer ahead
+		{ id = "Bolt", name = "PLASMA BOLT", color = Config.Palette.cyan, first = 3, last = 2.5 }, -- flies straight
+		{ id = "Mine", name = "SPACE MINE", color = Config.Palette.orange, first = 4, last = 1 }, -- dropped behind you
+		{ id = "Shield", name = "NOVA SHIELD", color = Config.Palette.cyan, first = 4, last = 1.5 },
+		{ id = "Hyper", name = "HYPERDRIVE", color = Config.Palette.orange, first = 1.5, last = 5 },
+	},
+	rollSeconds = 1.8, -- the casino reel
+	rowX = { -48, -16, 16, 48 }, -- a row of blue rings across the track
+	ringRadius = 8,
+	homingSpeed = 330, -- studs/s (racers cruise at 105-200, x1.5 boosting)
+	homingRange = 900, -- how far ahead it can pick its target
+	boltSpeed = 380,
+	hitRadius = 11, -- bolts and mines hit this close
+	shotSeconds = 5,
+	mineSeconds = 45,
+	shieldSeconds = 8,
+	hyperSeconds = 2.5,
+	hitSafeSeconds = 6, -- can't be hit again for this long
+	botPickup = 0.45, -- chance that a bot takes a ring of each row
+}
+
+-- Where the rows of blue rings stand along a circuit (distance flown)
+function Config.itemRows(circuit): { number }
+	local rows = {}
+	local lap = circuit.length / circuit.laps
+	for lapIndex = 0, circuit.laps - 1 do
+		for _, at in if lap > 2600 then { 0.12, 0.54, 0.93 } else { 0.12, 0.54 } do
+			table.insert(rows, (lapIndex + at) * lap)
+		end
+	end
+	return rows
+end
 
 -- Permanent upgrades (credits). price = base * (level + 1) for the next level.
 Config.Upgrades = {

@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local RockFx = require(script.Parent.Parent.RockFx)
 local TouchControls = require(script.Parent.Parent.TouchControls)
+local RaceItems = require(script.Parent.Parent.RaceItems)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local Atmosphere = require(script.Parent.Parent.Atmosphere)
@@ -1140,6 +1141,13 @@ function FlightController:Run(
 	local comets = {} -- rocks that move across the field
 	local rings = {}
 	local burstUntil = 0 -- speed burst after a ring
+	-- race items: the hub (slot + shots), the rows of blue rings still to build, our spin-out
+	local race = {
+		items = nil :: any,
+		rows = if circuit then Config.itemRows(circuit) else {},
+		rowsAll = if circuit then Config.itemRows(circuit) else nil,
+		ghostUntil = 0, -- after a crash or a hit: a slow ghost until then
+	}
 	local boostAuraUntil = 0 -- golden aura while the ring burst makes you invulnerable
 	local lastBoosting = false
 	local holes = {}
@@ -1221,6 +1229,11 @@ function FlightController:Run(
 		end
 		-- one asteroid (random shape) at (rx, ry, rz) in run space
 		local function makeRock(rx: number, ry: number, rz: number, radius: number)
+			for _, itemZ in race.rowsAll or {} do
+				if math.abs(rz - itemZ) < 35 then
+					return -- (clear space around the blue rings)
+				end
+			end
 			-- route fork: rocks only in the two route tubes (the gap between them stays clear), sparse
 			-- on the SAFE route
 			local split = splitAt(rz)
@@ -1624,10 +1637,11 @@ function FlightController:Run(
 					CFrame = F(rx0, ry0, rowZ)
 						* CFrame.new(math.cos(a) * R.ringRadius, math.sin(a) * R.ringRadius, 0)
 						* CFrame.Angles(0, 0, a + math.pi / 2),
-					Color = Color3.fromRGB(90, 230, 255),
+					Color = Config.Palette.orange, -- (orange = speed, blue = item)
 					Material = Enum.Material.Neon,
 					Parent = folder,
 				})
+				seg:SetAttribute("StyleReward", true)
 				table.insert(ringParts, seg)
 			end
 			local entry = { part = ringParts[1], lumps = {}, x = rx0, y = ry0, z = rowZ }
@@ -2273,6 +2287,17 @@ function FlightController:Run(
 		line.Parent = folder
 		finishLine = line
 		raceConn = Remotes.Race.OnClientEvent:Connect(function(kind: string, list)
+			if race.items and race.items.event(kind, list) then
+				return
+			end
+			if kind == "Wreck" then
+				if list.name ~= player.DisplayName then
+					raceLog.crashes[list.name] = (raceLog.crashes[list.name] or 0) + 1
+					FlightController.Popup:Fire(`{list.name} crashed`, Color3.fromRGB(255, 140, 90))
+					race.wreckRival(list.name)
+				end
+				return
+			end
 			if kind == "Over" then
 				overData = list
 				if ended then
@@ -2320,7 +2345,8 @@ function FlightController:Run(
 								end
 							end
 							local tag = Instance.new("BillboardGui")
-							tag.Size = UDim2.fromOffset(160, 30)
+							local fit = math.clamp(camera.ViewportSize.Y / 700, 0.5, 1) -- (phones: smaller names)
+							tag.Size = UDim2.fromOffset(160 * fit, 30 * fit)
 							tag.StudsOffset = Vector3.new(0, 4, 0)
 							tag.MaxDistance = 400
 							local text = Instance.new("TextLabel")
@@ -2553,6 +2579,7 @@ function FlightController:Run(
 			stationsReact(z, "A test pilot")
 		end
 		updateStations(now)
+		race.buildRows()
 		for gname, g in ghosts do
 			if g.model then
 				local k = math.min(1, dt * 6)
@@ -2561,7 +2588,18 @@ function FlightController:Run(
 				g.z = g.sz + g.vz * math.min(now - g.st, 0.6)
 				-- at a fork each rival takes a route (half of them each way, by name)
 				local ox, oy = routeCentre(g.z, if string.byte(gname, 1) % 2 == 0 then 1 else -1)
-				FlightController.placeShip(g.model, F(g.x + ox, g.y + oy, g.z))
+				local cf = F(g.x + ox, g.y + oy, g.z)
+				-- blown up: a faint ghost until it's back in the race
+				local faint = now < (g.ghostUntil or 0)
+				if faint ~= (g.faint == true) then
+					g.faint = faint
+					for _, d in g.model:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.LocalTransparencyModifier = if faint then 0.65 else 0
+						end
+					end
+				end
+				FlightController.placeShip(g.model, cf)
 			end
 		end
 		if finishLine then
@@ -2612,7 +2650,269 @@ function FlightController:Run(
 		end)
 	end
 
+	if circuit then
+		-- rows of blue rings across the track, built as they come into view
+		race.buildRows = function()
+			for i = #race.rows, 1, -1 do
+				local rowZ = race.rows[i]
+				if rowZ - z > R.viewDistance then
+					continue
+				end
+				table.remove(race.rows, i)
+				for n, rx in Config.Items.rowX do
+					local ry = math.sin(rowZ + n * 1.7) * 14
+					local radius = Config.Items.ringRadius
+					local centre = part({
+						Name = "ItemRing",
+						Size = Vector3.one,
+						CFrame = F(rx, ry, rowZ),
+						Transparency = 1,
+						Parent = folder,
+					})
+					local mark = Instance.new("BillboardGui")
+					mark.Size = UDim2.fromScale(9, 9) -- studs
+					mark.LightInfluence = 0
+					local text = Instance.new("TextLabel")
+					text.Size = UDim2.fromScale(1, 1)
+					text.BackgroundTransparency = 1
+					text.Font = Enum.Font.GothamBlack
+					text.TextScaled = true
+					text.TextColor3 = Config.Palette.cyan
+					text.Text = "?"
+					text.Parent = mark
+					mark.Parent = centre
+					local entry = { part = centre, lumps = {}, x = rx, y = ry, z = rowZ, item = true }
+					for k = 0, 13 do
+						local a = k / 14 * math.pi * 2
+						local seg = part({
+							Name = "ItemRing",
+							Size = Vector3.new(3.8, 0.9, 0.9),
+							CFrame = F(rx, ry, rowZ)
+								* CFrame.new(math.cos(a) * radius, math.sin(a) * radius, 0)
+								* CFrame.Angles(0, 0, a + math.pi / 2),
+							Color = Config.Palette.cyan,
+							Material = Enum.Material.Neon,
+							Parent = folder,
+						})
+						table.insert(entry.lumps, { part = seg })
+					end
+					table.insert(rings, entry)
+				end
+			end
+		end
+		race.items = RaceItems.new({
+			folder = folder,
+			frame = F,
+			popup = function(text: string, color: Color3)
+				FlightController.Popup:Fire(text, color)
+			end,
+			locate = function(name: string?)
+				if not name then
+					if running then
+						return x, y, z
+					end
+					return nil
+				end
+				local g = ghosts[name]
+				if g and g.model and g.state == "flying" then
+					return g.x, g.y, g.z
+				end
+				return nil
+			end,
+			blast = function(sx: number, sy: number, sz: number): boolean
+				local any = false
+				for _, rock in rocks do
+					if
+						not rock.dead
+						and math.abs(rock.z - sz) < rock.radius + 5
+						and Vector2.new(rock.x - sx, rock.y - sy).Magnitude < rock.radius + 3
+					then
+						kill(rock)
+						rock.dead = true
+						any = true
+					end
+				end
+				return any
+			end,
+			onSelf = function(kind: string)
+				local now = os.clock()
+				sfx.powerup:Play()
+				if kind == "Shield" then
+					active.Bubble = now + Config.Items.shieldSeconds
+				else
+					burstUntil = now + Config.Items.hyperSeconds
+					invulnerableUntil = math.max(invulnerableUntil, burstUntil)
+					boostAuraUntil = burstUntil
+					Juice.kick(14)
+				end
+			end,
+			onHit = function(): boolean
+				local now = os.clock()
+				if (active.Bubble or 0) > now then
+					active.Bubble = 0 -- the shield is spent
+					shieldFlash()
+					return true
+				elseif now < invulnerableUntil or (active.Phase or 0) > now or devGod() then
+					return true
+				elseif shields > 0 then
+					shields -= 1
+					shieldFlash()
+					return true
+				end
+				race.wreck()
+				player:SetAttribute("ItemHits", (player:GetAttribute("ItemHits") or 0) + 1) -- (client only)
+				return false
+			end,
+			onRivalHit = function(name: string)
+				race.wreckRival(name)
+			end,
+			wrecked = function(): boolean
+				return os.clock() < race.ghostUntil
+			end,
+			onScore = function()
+				bonusCredits += R.ringCredits
+			end,
+		})
+		race.stepConn = RunService.RenderStepped:Connect(race.items.step)
+	end
+
+	-- A ship blows up: its parts fly apart around a fireball (and the rock it hit shatters). The
+	-- real ship isn't touched, so the race goes on at once.
+	local function explode(model: Model, velocity: Vector3, rock)
+		local core = model.PrimaryPart
+		if not core then
+			return
+		end
+		local centre = core.Position
+		local pieces = {}
+		local function throw(p: BasePart, from: Vector3, force: number, push: Vector3)
+			local away = p.Position - from
+			away = if away.Magnitude > 0.1 then away.Unit else rng:NextUnitVector()
+			p:SetAttribute("StyleKeep", true)
+			p.Parent = folder
+			table.insert(pieces, {
+				part = p,
+				velocity = push + away * force * rng:NextNumber(0.7, 1.3) + rng:NextUnitVector() * force * 0.4,
+				spin = CFrame.Angles(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8)),
+			})
+		end
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 and p.Name ~= "BubbleFx" and p.Name ~= "BoostAura" then
+				local piece = p:Clone()
+				for _, child in piece:GetChildren() do
+					if not child:IsA("DataModelMesh") then
+						child:Destroy()
+					end
+				end
+				piece.Name = "WreckPart"
+				piece.LocalTransparencyModifier = 0
+				throw(piece, centre, 32, velocity)
+			end
+		end
+		if rock and rock.center then
+			local r = rock.radius
+			for _ = 1, 9 do
+				local chunk = part({
+					Name = "RockChunk",
+					Size = Vector3.new(rng:NextNumber(0.35, 0.7), rng:NextNumber(0.3, 0.6), rng:NextNumber(0.35, 0.7))
+						* r,
+					Position = rock.center + rng:NextUnitVector() * r * 0.4,
+					Color = rock.part.Color,
+				})
+				throw(chunk, rock.center, 24, velocity * 0.2)
+			end
+		end
+		local ball = part({
+			Name = "Fireball",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 3,
+			Position = centre,
+			Color = Color3.fromRGB(255, 140, 40),
+			Material = Enum.Material.Neon,
+			Parent = folder,
+		})
+		ball:SetAttribute("StyleKeep", true)
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = ball.Color, 50, 12
+		light.Parent = ball
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Color = ColorSequence.new(Color3.fromRGB(255, 190, 80), Color3.fromRGB(90, 80, 75))
+		smoke.Size = NumberSequence.new(2, 8)
+		smoke.Transparency = NumberSequence.new(0.2, 1)
+		smoke.Lifetime = NumberRange.new(0.6, 1.2)
+		smoke.Speed = NumberRange.new(8, 20)
+		smoke.SpreadAngle = Vector2.new(180, 180)
+		smoke.Rate = 0
+		smoke.Parent = ball
+		smoke:Emit(30)
+		TweenService:Create(ball, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.one * 17,
+			Transparency = 1,
+		}):Play()
+		TweenService:Create(light, TweenInfo.new(0.6), { Brightness = 0 }):Play()
+		Debris:AddItem(ball, 1.5)
+		local t = 0
+		local conn
+		conn = RunService.Heartbeat:Connect(function(dt)
+			t += dt
+			for _, piece in pieces do
+				if t >= 1.3 then
+					piece.part:Destroy()
+				else
+					piece.part.CFrame = (piece.part.CFrame + piece.velocity * dt)
+						* piece.spin:Lerp(CFrame.new(), 1 - dt)
+					piece.part.LocalTransparencyModifier = math.clamp((t - 0.7) / 0.6, 0, 1)
+				end
+			end
+			if t >= 1.3 then
+				conn:Disconnect()
+			end
+		end)
+	end
+
+	-- Our ship crashed or was hit (races): it explodes and is back at once as a slow ghost that flies
+	-- through everything; when the cooldown ends it boosts back to full speed (see `step`)
+	local function wreck(hitRock)
+		local now = os.clock()
+		local forward = (F(x, y, z + 1).Position - F(x, y, z).Position).Unit
+		explode(ship, forward * speed * 0.6, hitRock)
+		if hitRock then
+			kill(hitRock)
+			hitRock.dead = true
+		end
+		race.ghostUntil = now + Config.Race.respawnCooldown
+		invulnerableUntil = race.ghostUntil + 1
+		burstUntil, boostAuraUntil = 0, 0
+		vx, vy = 0, 0
+		combo = 0
+		stationsReact(z, player.DisplayName, W(x, y, z))
+		sfx.boom.PlaybackSpeed = 1
+		sfx.boom.TimePosition = 0
+		sfx.boom:Play()
+		Juice.pulse(Config.Palette.red, 0.7, 0.9)
+		Juice.shake(1, 0.6)
+	end
+
+	-- A rival blew up (crash or item hit)
+	local function wreckRival(name: string)
+		local g = ghosts[name]
+		if g and g.model and g.model.Parent then
+			explode(g.model, (F(0, 0, g.z + 1).Position - F(0, 0, g.z).Position).Unit * 60)
+			g.ghostUntil = os.clock() + Config.Race.respawnCooldown
+			stationsReact(g.z, name, W(g.x, g.y, g.z))
+		end
+	end
+	race.wreck, race.wreckRival = wreck, wreckRival
+
 	local function finish(hitRock)
+		if circuit and not (opts and opts.teams) then
+			raceLog.crashes[player.DisplayName] = (raceLog.crashes[player.DisplayName] or 0) + 1
+			player:SetAttribute("RaceCrashes", (player:GetAttribute("RaceCrashes") or 0) + 1) -- (client only)
+			Remotes.Race:FireServer("Crash", z)
+			wreck(hitRock)
+			return
+		end
+		-- (endless runs and team races, where a crash can end your run: the slow-motion crash)
 		running = false
 		local crashAt = os.clock()
 		if circuit then
@@ -2919,6 +3219,10 @@ function FlightController:Run(
 		if raceConn then
 			raceConn:Disconnect()
 		end
+		if race.items then
+			race.stepConn:Disconnect()
+			race.items.destroy()
+		end
 		folder:Destroy()
 		Juice.streaks(false)
 		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = savedFog[1], savedFog[2], savedFog[3]
@@ -3182,7 +3486,25 @@ function FlightController:Run(
 			or touchBoost
 			or os.clock() < burstUntil
 		local doubled = (active.Double or 0) > os.clock()
-		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
+		if race.ghostUntil > 0 then
+			if os.clock() < race.ghostUntil then
+				boosting = false
+				speed = def.maxSpeed * R.ghostSpeed
+			else
+				-- back to a real ship, with a burst up to full speed
+				race.ghostUntil = 0
+				speed = def.maxSpeed
+				burstUntil = os.clock() + R.ghostBurst
+				boosting = true
+				Juice.kick(12)
+				sfx.powerup:Play()
+				FlightController.Popup:Fire("BACK IN THE RACE!", Color3.fromRGB(90, 220, 130))
+			end
+		end
+		local flown = speed
+			* (if boosting then R.boostMultiplier else 1)
+			* (if os.clock() < burstUntil then R.burstSpeed else 1)
+			* dt
 		z += flown
 		if circuit then
 			raceStep(dt)
@@ -3258,8 +3580,16 @@ function FlightController:Run(
 				away = if away.Magnitude > 0.1 then away.Unit else Vector2.new(1, 0)
 				tvx, tvy = away.X * def.handling, away.Y * def.handling
 			else
-				tvx = math.clamp((routeCx - x) / 30, -0.5, 0.5) * def.handling
-				tvy = math.clamp((routeCy - y) / 30, -0.5, 0.5) * def.handling
+				local goalX, goalY = routeCx, routeCy
+				local nearest = math.huge
+				for _, ring in rings do -- (aims for the closest blue ring of the next row)
+					local off = math.abs(ring.x - x)
+					if ring.item and not ring.dead and ring.z > z and ring.z < z + 400 and off < nearest then
+						goalX, goalY, nearest = ring.x, ring.y, off
+					end
+				end
+				tvx = math.clamp((goalX - x) / 10, -0.6, 0.6) * def.handling
+				tvy = math.clamp((goalY - y) / 10, -0.6, 0.6) * def.handling
 			end
 		end
 		-- roll with Q / E; screen-space steering is turned into the rolled view's directions
@@ -3405,6 +3735,13 @@ function FlightController:Run(
 			local ring = rings[i]
 			if ring.dead then
 				table.remove(rings, i)
+			elseif ring.z < z and ring.item then
+				if Vector2.new(ring.x - x, ring.y - y).Magnitude < Config.Items.ringRadius and race.items.ring() then
+					sfx.crystal:Play()
+					Juice.pulse(Config.Palette.cyan, 0.35, 0.4)
+				end
+				kill(ring)
+				table.remove(rings, i)
 			elseif ring.z < z then
 				if Vector2.new(ring.x - x, ring.y - y).Magnitude < R.ringRadius - 1 then
 					bonusCredits += R.ringCredits
@@ -3412,16 +3749,16 @@ function FlightController:Run(
 					-- a moment of invulnerability while the burst kicks in (golden aura)
 					invulnerableUntil = math.max(invulnerableUntil, os.clock() + R.ringInvulnerable)
 					boostAuraUntil = os.clock() + R.ringInvulnerable
-					FlightController.Popup:Fire(`RING! +{R.ringCredits}`, Config.Palette.cyan)
+					FlightController.Popup:Fire(`SPEED! +{R.ringCredits}`, Config.Palette.orange)
 					sfx.powerup:Play()
-					-- shockwave: a cyan disc that grows and fades around the ring, plus an FOV kick
+					-- shockwave: an orange disc that grows and fades around the ring, plus an FOV kick
 					Juice.kick(8)
 					local wave = part({
 						Name = "RingWave",
 						Shape = Enum.PartType.Cylinder,
 						Size = Vector3.new(0.2, R.ringRadius * 2, R.ringRadius * 2),
 						CFrame = F(ring.x, ring.y, ring.z) * CFrame.Angles(0, math.rad(90), 0),
-						Color = Config.Palette.cyan,
+						Color = Config.Palette.orange,
 						Material = Enum.Material.ForceField,
 						Parent = folder,
 					})
@@ -3519,7 +3856,9 @@ function FlightController:Run(
 		local routeTilt = CFrame.Angles(math.atan((ay - by) / 6), -math.atan((ax - bx) / 6), 0)
 		local shipCf = F(x, y, z) * routeTilt * rollCf
 		FlightController.placeShip(ship, shipCf * bank)
-		local blink = os.clock() < invulnerableUntil
+		local wrecked = race.ghostUntil - os.clock() -- (> 0: exploded, flying as a ghost)
+		local blink = wrecked <= 0
+			and os.clock() < invulnerableUntil
 			and os.clock() >= boostAuraUntil
 			and math.floor(os.clock() * 10) % 2 == 0
 		-- phasing: see-through ghost ship (flickers in its last 2 seconds)
@@ -3527,7 +3866,12 @@ function FlightController:Run(
 		local ghost = phaseLeft > 0 and (phaseLeft > 2 or math.floor(os.clock() * 8) % 2 == 0)
 		for _, p in ship:GetChildren() do
 			if p:IsA("BasePart") then
-				p.LocalTransparencyModifier = if blink then 0.7 elseif ghost then 0.6 else 0
+				p.LocalTransparencyModifier = if wrecked > Config.Race.respawnCooldown - 0.35
+					then 1 -- (only the explosion)
+					elseif wrecked > 0 then 0.72 + math.sin(os.clock() * 9) * 0.1
+					elseif blink then 0.7
+					elseif ghost then 0.6
+					else 0
 			end
 		end
 
@@ -3570,7 +3914,12 @@ function FlightController:Run(
 						task.spawn(finish, rock)
 						return
 					end
-				elseif gap < R.shipRadius + R.nearMiss and not rock.passed and (active.Phase or 0) <= now then
+				elseif
+					gap < R.shipRadius + R.nearMiss
+					and not rock.passed
+					and (active.Phase or 0) <= now
+					and wrecked <= 0
+				then
 					rock.passed = true
 					combo += 1
 					bestCombo = math.max(bestCombo, combo)

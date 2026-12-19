@@ -468,6 +468,20 @@ function MenuController:Start()
 		BackgroundTransparency = 1,
 		Parent = play,
 	})
+	-- narrow screens (phones): shrink the cards so they end before the pill stack on the right
+	local rowScale = Ui.new("UIScale", { Parent = row })
+	local function fitRow()
+		local guiScale = (gui:FindFirstChildOfClass("UIScale") :: UIScale).Scale
+		local width = workspace.CurrentCamera.ViewportSize.X / guiScale
+		local room = width - 24 - 236
+		rowScale.Scale = math.min(1, room / row.Size.X.Offset)
+		local centre = math.min(width / 2 - 60, 24 + room / 2)
+		row.Position = UDim2.new(0, centre, 0.5, 0)
+	end
+	fitRow()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		task.defer(fitRow) -- (after Ui.autoScale)
+	end)
 	local raceButton
 	local function refreshCards()
 		local trophies = player:GetAttribute("Trophies") or 0

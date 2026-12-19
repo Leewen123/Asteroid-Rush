@@ -1,6 +1,5 @@
 -- Races on the 4 circuits (Config.Circuits). Racers fly the same seeded asteroid field to the
--- finish line. A crash costs a respawn cooldown (Mario Kart style), then you fly on from where you
--- crashed. Bots fill the empty seats (shown with a ).
+-- finish line. A crash blows the ship up and it flies on as a slow ghost for the respawn cooldown. Bots fill the empty seats (shown with a ).
 --
 -- Two kinds of race:
 --   free-for-all  public queue (RACE) and training (TRAIN, bots only, no rewards)
@@ -15,6 +14,7 @@
 --                   Remotes.Race:FireServer("Pos", x, y, z)   (5 Hz while flying)
 --                   Remotes.Race:FireServer("Crash", z)       (crashed: start the cooldown)
 --                   Remotes.Race:FireServer("SkipVote")       (skip the pre-race show)
+--                   Remotes.Race:FireServer("ItemRing") / ("UseItem", x, y, z)   (see RaceItems)
 -- Server -> client: Remotes.Race "Start" {seed, circuit, galaxy, racers, teams?, team?, startIn}
 --                   "Pos" {racers}, "Respawn" {}, "Out" {}, "TimeUp" {}, "Votes", "Skip",
 --                   "Over" {standings, place, finished, trophies, credits, teams?, myTeam?}
@@ -26,6 +26,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local RaceItems = require(script.Parent.Parent.RaceItems)
 
 local RACE = Config.Race
 
@@ -141,6 +143,7 @@ local function newRace(circuitId: string, training: boolean?): Race
 end
 
 function RaceService:_launch(race: Race, galaxyFor: (Player) -> string?)
+	RaceItems.start(race)
 	table.insert(races, race)
 	local list = {}
 	for _, r in race.racers do
@@ -256,7 +259,7 @@ function RaceService:_finishRace(race: Race)
 	for _, r in race.racers do
 		if r.state == "flying" or r.state == "down" then
 			if not r.player and r.speed then
-				local ideal = race.circuit.length / r.speed + #(r.crashPoints or {}) * (RACE.respawnCooldown + 1)
+				local ideal = now - race.startAt + (race.circuit.length - r.z) / (r.speed * 1.2)
 				if ideal <= now - race.startAt + 5 then
 					r.state, r.z, r.time = "done", race.circuit.length, ideal
 				else
@@ -508,11 +511,22 @@ function RaceService:_onClient(player: Player, kind: string, x: any, y: any, z: 
 	if not r then
 		return
 	end
-	if kind == "Crash" and r.state == "flying" then
+	if kind == "ItemRing" then
+		RaceItems.collect(race, r)
+	elseif kind == "UseItem" then
+		local function number(v: any): number?
+			return if typeof(v) == "number" and v == v then v else nil
+		end
+		RaceItems.use(race, r, number(x), number(y), number(z))
+	elseif kind == "Crash" and r.state == "flying" then
 		if typeof(x) == "number" then
 			r.z = math.clamp(x, 0, race.circuit.length)
 		end
-		goDown(r, os.clock())
+		if race.teams then
+			goDown(r, os.clock())
+		elseif os.clock() >= (r.slowUntil or 0) then
+			RaceItems.wreck(race, r, os.clock())
+		end
 	elseif kind == "Pos" and r.state == "flying" then
 		if typeof(x) ~= "number" or typeof(y) ~= "number" or typeof(z) ~= "number" then
 			return
@@ -521,6 +535,17 @@ function RaceService:_onClient(player: Player, kind: string, x: any, y: any, z: 
 		local cap = math.max(0, os.clock() - race.startAt) * 200 * Config.Run.boostMultiplier * 1.15 + 40
 		r.x, r.y, r.z = math.clamp(x, -1e4, 1e4), math.clamp(y, -1e4, 1e4), math.clamp(z, 0, cap)
 	end
+end
+
+-- Bots keep the race together: each one aims for its own spot around the leading player (fast bots
+-- ahead, slow ones behind) and speeds up or eases off to get there
+local function packPace(r: Racer, leadZ: number?): number
+	if not leadZ then
+		return 1
+	end
+	local low, high = RACE.botSpeed[1], RACE.botSpeed[2]
+	local spot = leadZ + (((r.speed :: number) - low) / (high - low) - 0.6) * RACE.packSpread
+	return math.clamp(1 + (spot - r.z) / 500, 0.85, RACE.packBoost)
 end
 
 function RaceService:Start()
@@ -582,6 +607,12 @@ function RaceService:Start()
 			local length = race.circuit.length
 			local playersRacing = false
 			local anyRacing = false
+			local leadZ: number? = nil -- the best placed real player still flying
+			for _, r in race.racers do
+				if r.player and r.state == "flying" and r.z > (leadZ or -1) then
+					leadZ = r.z
+				end
+			end
 			for _, r in race.racers do
 				if r.state == "flying" or r.state == "down" then
 					anyRacing = true
@@ -595,19 +626,26 @@ function RaceService:Start()
 					end
 				elseif r.state == "flying" and t > 0 then
 					-- bots fly at cruise speed with a gentle weave, crash at their crash points
-					r.z += (r.speed :: number) * dt
+					r.z += (r.speed :: number) * RaceItems.botPace(r, now) * packPace(r, leadZ) * dt
 					local w = r.wobble :: number
 					r.x = math.sin(t * 0.7 + w) * 25
 					r.y = math.cos(t * 0.5 + w * 2) * 15
 					local points = r.crashPoints :: { number }
 					if points[1] and r.z >= points[1] then
 						table.remove(points, 1)
-						goDown(r, now)
+						if race.teams then
+							goDown(r, now)
+						else
+							RaceItems.wreck(race, r, now)
+						end
 					elseif r.z >= length then
 						r.state, r.z, r.time = "done", length, t
 						race.firstFinishAt = race.firstFinishAt or now
 					end
 				end
+			end
+			if t > 0 and not race.over then
+				RaceItems.update(race, dt, now)
 			end
 			local timeUp = race.firstFinishAt ~= nil and now - race.firstFinishAt > RACE.finishGrace
 			if timeUp and playersRacing then
