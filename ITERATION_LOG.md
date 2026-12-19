@@ -512,3 +512,9 @@
 - Known: the hangar's light still settles a few seconds after the menu opens. Roblox doesn't tell when, hiding it means waiting again.
 - Loading tips about the old forks replaced.
 - Tested in Studio: normal launch, simulated first launch into the tutorial, then a full race. Not tested: a real phone or a slow connection.
+
+## Branch menu-ui: shop trail preview, real saving, icons
+- Fixed: the Galaxy Trail preview in the SHOP showed a ship without its nose, wings and engine (its parts were never put in place).
+- Saving checked with Studio's API access on: tutorial skipped, left, came back: still done and not shown again. Not tested yet: credits and purchases between two visits.
+- icons/: the game icon and the 9 Robux item icons (512x512), made from the game's own ship, asteroids, coins and sky. Nothing uploaded yet.
+- Not seen in the running shop yet: Studio crashed before the trail preview could be checked.

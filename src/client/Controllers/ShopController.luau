@@ -382,12 +382,13 @@ function ShopController:Start()
 		})
 		local world = Instance.new("WorldModel")
 		world.Parent = view
+		local FlightController = require(script.Parent.FlightController)
 		local ok, ship = pcall(function()
-			return require(script.Parent.FlightController).buildShip(Config.Ships[1], world)
+			return FlightController.buildShip(Config.Ships[1], world)
 		end)
 		local nozzle = Vector3.new(0, 0, 3.6)
 		if ok and ship then
-			ship:PivotTo(CFrame.new())
+			FlightController.placeShip(ship, CFrame.new())
 			for _, d in ship:GetDescendants() do
 				if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
 					d.Enabled = false
