@@ -17,6 +17,17 @@ do
 	workspace.ChildAdded:Connect(check)
 end
 
+-- phones: the game is played in landscape, and Roblox's own thumbstick and jump button would sit on
+-- top of the race controls (TouchControls) and the menu
+do
+	local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local playerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+	playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	if require(shared:WaitForChild("Config")).MenuMode then
+		game:GetService("GuiService").TouchControlsEnabled = false
+	end
+end
+
 local Controllers = script:WaitForChild("Controllers")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 for _, name in

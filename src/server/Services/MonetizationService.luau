@@ -4,12 +4,13 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local MonetizationService = {}
 
-local granted: { [string]: boolean } = {} -- receipt ids already handled this server
+local RECEIPTS_KEPT = 100 -- purchase ids remembered in a profile
 
 function MonetizationService:HasPass(player: Player, key: string): boolean
 	return player:GetAttribute("Pass_" .. key) == true
@@ -73,22 +74,39 @@ function MonetizationService:Start()
 			end
 		end
 	end)
+	-- A purchase only counts once its content AND its id are stored in the same save. Until then
+	-- Roblox keeps the purchase open and calls this again (next join at the latest); the id in the
+	-- profile stops it from being given twice.
 	MarketplaceService.ProcessReceipt = function(receipt)
-		if granted[receipt.PurchaseId] then
-			return Enum.ProductPurchaseDecision.PurchaseGranted
-		end
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
 		local data = self.services.DataService
+		local deadline = os.clock() + 60
+		while player and player.Parent and not data:Get(player) and os.clock() < deadline do
+			task.wait(0.5) -- still loading
+		end
 		local profile = player and data:Get(player)
-		if not profile then
+		local testing = RunService:IsStudio() -- (test purchases; Studio usually can't save)
+		if not profile or not (data:CanSave(player) or testing) then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-		for _, product in Config.Monetization.products do
-			if product.id == receipt.ProductId then
-				self:Grant(player :: Player, product.key)
-				granted[receipt.PurchaseId] = true
-				return Enum.ProductPurchaseDecision.PurchaseGranted
+		if not table.find(profile.receipts, receipt.PurchaseId) then
+			local given = false
+			for _, product in Config.Monetization.products do
+				if product.id ~= 0 and product.id == receipt.ProductId then
+					given = self:Grant(player, product.key)
+					break
+				end
 			end
+			if not given then
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+			table.insert(profile.receipts, receipt.PurchaseId)
+			while #profile.receipts > RECEIPTS_KEPT do
+				table.remove(profile.receipts, 1)
+			end
+		end
+		if data:Save(player) or testing then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end

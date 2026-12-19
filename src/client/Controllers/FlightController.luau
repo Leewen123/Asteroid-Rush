@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local RockFx = require(script.Parent.Parent.RockFx)
+local TouchControls = require(script.Parent.Parent.TouchControls)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RaceShow = require(script.Parent.Parent.RaceShow)
 local Atmosphere = require(script.Parent.Parent.Atmosphere)
@@ -3175,8 +3176,10 @@ function FlightController:Run(
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
 		speed = math.min(def.maxSpeed, speed + def.accel * dt)
+		local touchSteer, touchBoost = TouchControls.poll() -- (nil unless on a phone or tablet)
 		local boosting = UserInputService:IsKeyDown(Enum.KeyCode.Space)
-			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+			or (not touchSteer and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
+			or touchBoost
 			or os.clock() < burstUntil
 		local doubled = (active.Double or 0) > os.clock()
 		local flown = speed * (if boosting then R.boostMultiplier else 1) * dt
@@ -3219,7 +3222,10 @@ function FlightController:Run(
 		end
 		lastMouse = mouse
 		local tvx, tvy
-		if useMouse then
+		if touchSteer then
+			useMouse = false
+			tvx, tvy = touchSteer.X * def.handling, touchSteer.Y * def.handling
+		elseif useMouse then
 			local size = camera.ViewportSize
 			local nx = math.clamp((mouse.X / size.X - 0.5) * 2, -1, 1)
 			local ny = math.clamp((mouse.Y / size.Y - 0.5) * 2, -1, 1)

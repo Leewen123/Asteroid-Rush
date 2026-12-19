@@ -461,6 +461,10 @@ function ShopController:Start()
 	end
 	-- Robux: prompt the purchase; when it goes through, coins fly from the card into the pill
 	local function buyRobux(product, frame: Frame)
+		if player:GetAttribute("SaveError") and not RunService:IsStudio() then
+			say("Purchases are paused: your progress can't be saved right now.", false)
+			return
+		end
 		local hub = require(script.Parent.HubController)
 		hub.rewardFrom = frame.AbsolutePosition + frame.AbsoluteSize / 2
 		if product.id ~= 0 then

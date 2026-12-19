@@ -635,10 +635,10 @@ Config.Circuits = {
 		fog = Color3.fromRGB(26, 56, 190),
 		tint = Color3.fromRGB(196, 214, 255),
 		shape = "Oval", -- Track.Shapes
-		laps = 2,
+		laps = 4,
 		name = "Rookie Belt",
 		icon = "●",
-		length = 4000,
+		length = 8000, -- (keep length / laps a multiple of 4: Track samples every 4 studs)
 		from = 0,
 		to = 0.8,
 		trophies = 0,
@@ -651,10 +651,10 @@ Config.Circuits = {
 		fog = Color3.fromRGB(16, 120, 58),
 		tint = Color3.fromRGB(190, 255, 200),
 		shape = "Eight", -- Track.Shapes
-		laps = 2, -- (long laps: a figure-8 needs room for wide turns)
+		laps = 3, -- (long laps: a figure-8 needs room for wide turns)
 		name = "Comet Alley",
 		icon = "●",
-		length = 8500,
+		length = 12720,
 		from = 0.5,
 		to = 1.7,
 		trophies = 40,
@@ -667,10 +667,10 @@ Config.Circuits = {
 		fog = Color3.fromRGB(120, 26, 160),
 		tint = Color3.fromRGB(236, 190, 255),
 		shape = "Corkscrew", -- Track.Shapes
-		laps = 3,
+		laps = 5,
 		name = "Nebula Gauntlet",
 		icon = "●",
-		length = 7000,
+		length = 11700,
 		from = 1.2,
 		to = 2.6,
 		trophies = 120,
@@ -683,10 +683,10 @@ Config.Circuits = {
 		fog = Color3.fromRGB(160, 28, 16),
 		tint = Color3.fromRGB(255, 180, 165),
 		shape = "Hairpin", -- Track.Shapes
-		laps = 2,
+		laps = 4,
 		name = "Inferno Rush",
 		icon = "●",
-		length = 5500,
+		length = 11040,
 		from = 2,
 		to = 3.6,
 		trophies = 250,
@@ -711,22 +711,24 @@ function Config.circuitFieldZ(circuit, z: number): number
 end
 
 Config.Race = {
-	racers = 6, -- bots fill every race up to this many racers
+	racers = 12, -- bots fill every race up to this many racers
+	version = 2, -- bump when circuit lengths change: saved best times are then cleared
 	queueSeconds = 12, -- matchmaking wait for real players (3 in Studio); starts early when full
 	launchDelay = 2.8, -- the launch cutscene before everyone starts flying
 	introSeconds = 9, -- the pre-race show aboard the mothership (presenter, grid, countdown)
 	trainingIntroSeconds = 5,
 	-- trophies by finishing place (1st, 2nd, ...); eliminated racers get `eliminated`
-	trophies = { 12, 8, 6, 4, 3, 2, 1, 1 },
+	trophies = { 15, 12, 10, 8, 6, 5, 4, 3, 2, 1, 1, 1 },
 	eliminated = 0,
 	winCredits = 1, -- x the circuit's `credits` for 1st, half for 2nd and 3rd
 	botSpeed = { 105, 150 }, -- cruise speeds (Scout 140, Nova 200; boosting goes faster)
-	botCrash = { Rookie = 0.6, Comet = 1, Nebula = 1.5, Inferno = 2 }, -- average crashes per bot per race
+	botCrash = { Rookie = 1.2, Comet = 1.5, Nebula = 2.5, Inferno = 3.5 }, -- average crashes per bot per race
 	-- respawns (Mario Kart style): a crash costs `respawnCooldown` seconds, then you fly on from where
 	-- you crashed. In team races you only come back if a teammate is still flying at that moment.
 	respawnCooldown = 4,
 	respawnInvulnerable = 2,
-	finishGrace = 30, -- after the first racer crosses the line, the others have this long (then DNF)
+	finishGrace = 45, -- after the first racer crosses the line, the others have this long (then DNF)
+	botsGrace = 4, -- once every real player is done, the result shows after this long (no waiting for bots)
 	-- team races (launch-pad squads): squads race as teams; bot teams fill the rest
 	teamRacers = 8,
 	points = { 15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 1 }, -- by finishing place, summed per team
@@ -750,6 +752,10 @@ Config.Race = {
 		"QuasarQ",
 		"VoidRider",
 		"SkyRook",
+		"TurboTara",
+		"IonIvy",
+		"DriftDuke",
+		"RocketRen",
 	},
 }
 
@@ -1043,12 +1049,13 @@ Config.Missions = {
 -- Biome 3 matches the old difficulty of the start. After biome 5 it keeps climbing by `loopRamp`.
 -- (halved after playtests: with the track tube and bigger rocks the old density was far too hard;
 -- asteroids halved three more times for every circuit after the beta playtests: Inferno Rush must
--- be finishable with fewer than 3 crashes by the Studio DevPilot)
+-- be finishable with fewer than 3 crashes by the Studio DevPilot; then doubled again, more on the
+-- last circuits: you could win without steering)
 Config.Biomes = {
-	{ rocks = 0.125, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
-	{ rocks = 0.2125, walls = 0.00075, pillars = 0.0015, comets = 0.0025, gates = 0.01, holes = 0, giants = 0 },
+	{ rocks = 0.25, walls = 0, pillars = 0, comets = 0, gates = 0, holes = 0, giants = 0 },
+	{ rocks = 0.5, walls = 0.00075, pillars = 0.0015, comets = 0.0025, gates = 0.01, holes = 0, giants = 0 },
 	{
-		rocks = 0.3125,
+		rocks = 0.8,
 		walls = 0.0015,
 		pillars = 0.00275,
 		comets = 0.004375,
@@ -1056,8 +1063,8 @@ Config.Biomes = {
 		holes = 0.006,
 		giants = 0.000375,
 	},
-	{ rocks = 0.4, walls = 0.0025, pillars = 0.004, comets = 0.00625, gates = 0.03, holes = 0.012, giants = 0.00075 },
-	{ rocks = 0.5, walls = 0.00375, pillars = 0.00525, comets = 0.0075, gates = 0.035, holes = 0.018, giants = 0.001 },
+	{ rocks = 1.05, walls = 0.0025, pillars = 0.004, comets = 0.00625, gates = 0.03, holes = 0.012, giants = 0.00075 },
+	{ rocks = 1.3, walls = 0.00375, pillars = 0.00525, comets = 0.0075, gates = 0.035, holes = 0.018, giants = 0.001 },
 }
 Config.BiomeLoopRamp = 0.12 -- +12% on every value for each full loop past biome 5
 

@@ -558,6 +558,10 @@ function HangarController:RaceIntro(data, seconds: number)
 	-- the grid: every racer's ship side by side in front of the bay, with name tags
 	local grid = {}
 	local n = #data.racers
+	-- big grids stand in two staggered rows; the first racers (the real players) get the back row,
+	-- so the launch camera behind them has the rest of the field ahead
+	local rows = if n > 6 then 2 else 1
+	local perRow = math.ceil(n / rows)
 	for i, r in data.racers do
 		local def = table.clone(Config.ship(r.ship))
 		def.paint, def.decor, def.build = r.paint, r.decor, r.build
@@ -565,7 +569,12 @@ function HangarController:RaceIntro(data, seconds: number)
 		FlightController.placeShip(model, CFrame.new())
 		model:ScaleTo(2.6)
 		local drop, width = underside(model)
-		local pos = Vector3.new((i - (n + 1) / 2) * 24, drop + 2.5, bayZ + 59) -- in front of the bay, on cradles
+		local back = rows == 2 and i <= perRow
+		local column = (i - 1) % perRow + 1
+		local stagger = if rows == 2 then (if back then -6 else 6) else 0
+		-- in front of the bay, on cradles
+		local pos =
+			Vector3.new((column - (perRow + 1) / 2) * 24 + stagger, drop + 2.5, bayZ + 59 + (if back then 30 else 0))
 		model:PivotTo(CFrame.new(pos))
 		local stand = cradle(folder, pos - Vector3.new(0, drop, 0), width)
 		local tag = Instance.new("BillboardGui")
@@ -702,9 +711,11 @@ function HangarController:RaceIntro(data, seconds: number)
 				-- shot 2: dolly along the grid, each name lights up as the camera passes it
 				local u = (k - 0.4) / 0.6
 				say(lines[2], u)
-				local first, last = grid[1].pos, grid[n].pos
+				local half = (perRow - 1) * 12 + 6
+				local first = Vector3.new(-half, grid[n].pos.Y, grid[n].pos.Z)
+				local last = Vector3.new(half, first.Y, first.Z)
 				local focus = first:Lerp(last, u)
-				camera.CFrame = CFrame.lookAt(focus + Vector3.new(-8, 12, -34), focus) -- from the bay side, ships facing us
+				camera.CFrame = CFrame.lookAt(focus + Vector3.new(-8, if rows == 2 then 18 else 12, -34), focus) -- from the bay side, ships facing us
 				for _, g in grid do
 					if math.abs(g.pos.X - focus.X) < 14 or u > 0.98 then
 						if not g.revealed then
@@ -721,7 +732,10 @@ function HangarController:RaceIntro(data, seconds: number)
 		end
 		-- countdown shot: wide on the bay door, the lights go red one by one, then green
 		hint.Text = ""
-		local wide = CFrame.lookAt(Vector3.new(0, 18, bayZ + 80), Vector3.new(0, 14, bayZ))
+		local wide = CFrame.lookAt(
+			Vector3.new(0, if rows == 2 then 30 else 18, bayZ + (if rows == 2 then 122 else 80)),
+			Vector3.new(0, 14, bayZ)
+		)
 		-- Mario Kart-style countdown: each number slams in big and settles (with a beep and the
 		-- next light flashing on), GO! is green, higher-pitched, with a shockwave and sparks
 		local scale = Instance.new("UIScale")

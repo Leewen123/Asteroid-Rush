@@ -62,7 +62,7 @@ type Race = {
 	training: boolean, -- alone against bots: no trophies, no prize
 	teams: { any }?, -- team race: { {name, color} } indexed by Racer.team
 	firstFinishAt: number?,
-	playersDoneAt: number?, -- when the last player stopped racing (bots get finishGrace more)
+	playersDoneAt: number?, -- when the last player stopped racing (bots get botsGrace more)
 	votes: { [Player]: boolean }?, -- skip-the-show votes
 	skipped: boolean?,
 }
@@ -619,12 +619,12 @@ function RaceService:Start()
 				end
 				playersRacing = false
 			end
-			-- players who are done spectate while the bots finish (up to the grace time)
+			-- players who are done spectate for a moment, the bots still flying are then classified
 			if not playersRacing then
 				race.playersDoneAt = race.playersDoneAt or now
 			end
 			local botsDone = not anyRacing
-				or (race.playersDoneAt ~= nil and now - race.playersDoneAt > RACE.finishGrace)
+				or (race.playersDoneAt ~= nil and now - race.playersDoneAt > RACE.botsGrace)
 				or timeUp
 			if not playersRacing and botsDone and not race.over then
 				self:_finishRace(race)

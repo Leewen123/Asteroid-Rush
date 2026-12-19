@@ -460,3 +460,12 @@
 - Crash slow motion was hidden in menu mode: while it played the run was briefly "not running" and the main menu's camera took over (you saw your ship in the bay). The menu camera now waits while you're in a race.
 - End of a race (menu mode): no report window. Your rank fills the screen over the race (FIRST! gold, SECOND! silver, THIRD! bronze, 4TH..., DIDN'T FINISH), with circuit, time and place, then a fade back to the main menu, where the credits / trophies earned fly into their pills with the claim animation and a "+1,328" beside the pill. The pills hold their old value during the race so the gain is visible.
 - Tested in Studio: rank banner, back to the menu, coins and "+N" fly in. Not seen on screen: a crash (the Rookie field is now so sparse a straight line or held steering never hit a rock).
+
+## Branch menu-ui: longer races, 12 racers, safe saves, phones
+- Laps: Rookie 2 to 4 (8,000 m), Comet 2 to 3 (12,720), Nebula 3 to 5 (11,700), Inferno 2 to 4 (11,040). Saved best times are cleared once (Config.Race.version): they were set on shorter races.
+- 12 racers (4 new bot names, trophies for 12 places). Start grid in two staggered rows, players at the back with the field ahead of their launch camera. The result shows 4 s after the last real player is done instead of up to 30 s.
+- Asteroids doubled (a bit more on the last circuits): a race could be finished without steering.
+- Saves: new server/ProfileStore.luau (UpdateAsync + session lock). A profile that fails to load is never saved, so an outage can't wipe progress; two servers can't overwrite each other; the player is told when progress can't be saved.
+- Robux receipts: the content and the purchase id are stored in the same save before Roblox is told "granted".
+- Phones: drag anywhere to steer, BOOST button, landscape, Roblox's own thumbstick hidden (client/TouchControls.luau).
+- Tested in Studio: ProfileStore against a simulated data store (9 checks: lock, release, outage, take-over); autopilot races on every circuit (0 to 2 crashes, 58 to 92 s, 60 fps, before the last density bump); crash slow motion seen on screen. Real saving can't be tested in Studio until API access is on.

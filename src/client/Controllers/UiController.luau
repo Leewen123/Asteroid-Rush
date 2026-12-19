@@ -1253,6 +1253,15 @@ function UiController:Start()
 		end
 	end)
 
+	-- progress that can't be saved (Roblox data outage): say so instead of losing it silently
+	local function saveWarning()
+		if player:GetAttribute("SaveError") and not RunService:IsStudio() then
+			UiController:Toast("Your progress can't be saved right now. Please rejoin later.", C.danger)
+		end
+	end
+	player:GetAttributeChangedSignal("SaveError"):Connect(saveWarning)
+	task.delay(8, saveWarning) -- (once the loading screen is gone)
+
 	-- popular-game look for the windows
 	Ui.stylePanel(hangar, C.accent)
 	Ui.stylePanel(upgrades, C.gold)

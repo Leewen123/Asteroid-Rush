@@ -1,4 +1,6 @@
--- Player profiles (DataStore, session-only fallback) mirrored to attributes and leaderstats.
+-- Player profiles mirrored to attributes and leaderstats. Saved through ProfileStore (session lock).
+-- If a profile can't be loaded the player gets a temporary one that is NEVER saved (attribute
+-- SaveError), so an outage can't wipe real progress.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -7,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ProfileStore = require(script.Parent.Parent.ProfileStore)
 
 local STORE = "SpaceData_v1"
 
@@ -43,20 +46,24 @@ local function default()
 		ach = {}, -- [achievementId] = true
 		life = { totalDistance = 0, totalCrystals = 0, bestCombo = 0, totalPowerups = 0, bestHardcore = 0 },
 		trail = "Default",
+		receipts = {}, -- the last Robux purchases already given (PurchaseId list)
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
 end
 
-local function load(player: Player)
-	if not store then
-		return default()
+local sessions: { [Player]: string } = {} -- lock token of each profile we may save
+local pending = 0 -- saves in progress (the server waits for them when it shuts down)
+
+local function keyOf(player: Player): string
+	return "p_" .. player.UserId
+end
+
+-- Fill in what older saves don't have
+local function migrate(data)
+	-- best times only count for the circuit lengths they were set on
+	if data.raceVersion ~= Config.Race.version then
+		data.raceBests, data.raceVersion = {}, Config.Race.version
 	end
-	local ok, data = pcall(store.GetAsync, store, "p_" .. player.UserId)
-	if not ok then
-		warn("[DataService] load failed:", data)
-		return default()
-	end
-	data = data or default()
 	for key, value in default() do
 		if data[key] == nil then
 			data[key] = value
@@ -69,14 +76,74 @@ local function load(player: Player)
 	return data
 end
 
-local function save(player: Player)
-	local profile = profiles[player]
-	if store and profile then
-		local ok, err = pcall(store.SetAsync, store, "p_" .. player.UserId, profile)
-		if not ok then
-			warn("[DataService] save failed:", err)
+-- The saved profile and its lock token; no token = temporary profile. nil = another server still
+-- holds the profile after a long wait.
+local function load(player: Player): (any, string?)
+	if not store then
+		return default(), nil
+	end
+	local token = HttpService:GenerateGUID(false)
+	local errors, waits = 0, 0
+	while true do
+		local status, data = ProfileStore.load(store, keyOf(player), player.UserId, token, default())
+		if status == "ok" then
+			return migrate(data), token
+		elseif status == "locked" then
+			-- the last server is still saving: it lets go within seconds
+			waits += 1
+			if waits > 12 or not player.Parent then
+				return nil, nil
+			end
+			task.wait(math.min(1 + waits, 5))
+		else
+			errors += 1
+			warn("[DataService] load failed:", data)
+			if RunService:IsStudio() or errors >= 5 or not player.Parent then
+				return default(), nil
+			end
+			task.wait(2 ^ (errors - 1))
 		end
 	end
+end
+
+-- Write the profile; true once it is really stored. `release` = last save, gives the lock back
+local function save(player: Player, release: boolean?): boolean
+	local profile, token = profiles[player], sessions[player]
+	if not store or not profile or not token then
+		return false
+	end
+	if release then
+		sessions[player] = nil -- (no other save may start after the last one)
+	end
+	pending += 1
+	local status, err
+	for attempt = 1, 4 do
+		status, err = ProfileStore.save(store, keyOf(player), player.UserId, token, profile, release)
+		if status ~= "error" then
+			break
+		end
+		warn("[DataService] save failed:", err)
+		if attempt < 4 then
+			task.wait(2 ^ (attempt - 1))
+		end
+	end
+	pending -= 1
+	if status == "lost" and sessions[player] == token then
+		-- another server owns this profile now: what happens here can't be saved any more
+		sessions[player] = nil
+		player:SetAttribute("SaveError", true)
+	end
+	return status == "ok"
+end
+
+-- Save right now (Robux purchases): true only once the profile is stored
+function DataService:Save(player: Player): boolean
+	return save(player)
+end
+
+-- Can this player's progress be saved at all?
+function DataService:CanSave(player: Player): boolean
+	return sessions[player] ~= nil
 end
 
 function DataService:Get(player: Player)
@@ -152,7 +219,18 @@ end
 
 function DataService:Start()
 	local function added(player: Player)
-		profiles[player] = load(player)
+		local profile, token = load(player)
+		if not profile then
+			player:Kick("Your progress is still being saved by your last server. Please rejoin in a minute.")
+			return
+		end
+		profiles[player], sessions[player] = profile, token
+		if not player.Parent then -- left while loading: give the lock back
+			save(player, true)
+			profiles[player] = nil
+			return
+		end
+		player:SetAttribute("SaveError", token == nil)
 		local stats = Instance.new("Folder")
 		stats.Name = "leaderstats"
 		Instance.new("IntValue", stats).Name = "Best"
@@ -165,15 +243,17 @@ function DataService:Start()
 		task.spawn(added, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		save(player)
+		save(player, true)
 		profiles[player] = nil
 	end)
 	game:BindToClose(function()
+		-- all at once (30 s at most), then wait for the saves PlayerRemoving started too
 		for _, player in Players:GetPlayers() do
-			save(player)
+			task.spawn(save, player, true)
 		end
-		if RunService:IsStudio() then
-			task.wait(1)
+		local deadline = os.clock() + 25
+		while pending > 0 and os.clock() < deadline do
+			task.wait()
 		end
 	end)
 	task.spawn(function()
