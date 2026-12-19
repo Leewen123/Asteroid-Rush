@@ -497,3 +497,10 @@
 - SKIP button (top right). Skipping counts as done.
 - Once per account (`tutorial` in the profile). When the profile couldn't be loaded (always in Studio without API access) the tutorial isn't forced; HOW TO PLAY still replays it.
 - Tested in Studio: simulated first launch on the phone layout, SKIP by click, replay from HOW TO PLAY, a race starting in the middle of the tutorial. Not tested: the real save between two visits.
+
+## Branch menu-ui: nothing you buy helps you win
+- Upgrades removed (head start, extra shield, power-up duration, magnet range) with their window and menu button. Engine trails were already in the SHOP.
+- All ships fly the same (Config.Flight, the old Scout numbers: 140 km/s, no shields). They cost credits, and credits can be bought: ships are looks only now.
+- VIP: no more shield. A gold "VIP" name in races (it was promised but didn't exist) and 1,000 more credits a day, claimed in FREE GIFTS (Config.VipDaily).
+- Starter Pack: one per player (`once`, profile.packs), then shown as OWNED behind the other packs.
+- Tested in Studio: pack granted once and shown OWNED, VIP bonus claimed once and refused the second time, upgrade requests refused, Rookie on autopilot with the Nova (140 km/s, 0 shields, 8th of 12, 1 crash, 59.7 fps), VIP name on a simulated rival. Not tested: a real purchase.

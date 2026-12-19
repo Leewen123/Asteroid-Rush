@@ -1033,10 +1033,6 @@ function FlightController:Run(
 	local routeKey: string? = nil
 	local routeSide = 0
 	local routeCx, routeCy = 0, 0
-	-- Permanent upgrades
-	local function up(id: string): number
-		return player:GetAttribute("Up_" .. id) or 0
-	end
 	local circuit = if opts and opts.circuit then Config.circuit(opts.circuit) else nil
 	-- track space -> world (Track.luau): x right, y up, z = distance flown along the circuit.
 	-- Races fly closed loops over laps; other runs fly a straight line.
@@ -1120,8 +1116,7 @@ function FlightController:Run(
 		end
 		return { { 0, 0 } }
 	end
-	-- no head start in races (everyone starts on the same line)
-	local headStart = if circuit then 0 else up("HeadStart") * Config.HeadStartPerLevel
+	local headStart = 0
 	-- Studio test switch: DevStartDistance starts the run further (never in live games)
 	if RunService:IsStudio() and player:GetAttribute("DevStartDistance") then
 		headStart = player:GetAttribute("DevStartDistance")
@@ -1130,8 +1125,8 @@ function FlightController:Run(
 	local bestDistance = if circuit then 0 else player:GetAttribute("Best_" .. mode.id) or 0
 	local recordBeaten = bestDistance <= 0
 	local recordLine: BasePart? = nil
-	local powerupSeconds = R.powerupSeconds + up("Duration")
-	local magnetRange = 30 + up("Magnet") * 8
+	local powerupSeconds = R.powerupSeconds
+	local magnetRange = 30
 	-- Studio test switch: the player attribute DevMagnet keeps the magnet on (never in live games)
 	local devMagnet = RunService:IsStudio() and player:GetAttribute("DevMagnet") == true
 	-- Studio test switch: DevGod = invincible (rocks and lasers are smashed instead of killing you)
@@ -1159,7 +1154,7 @@ function FlightController:Run(
 	local x, y = 0, 0
 	local vx, vy = 0, 0
 	local speed = def.speed
-	local shields = def.shields + up("Shield") + (if player:GetAttribute("Pass_VIP") then 1 else 0)
+	local shields = def.shields
 	local invulnerableUntil = 0
 	local crystals, nearMissCredits, combo, bestCombo = 0, 0, 0, 0
 	local bonusCredits = 0 -- extra from boosting and Double (sent with nearMissCredits)
@@ -2146,6 +2141,7 @@ function FlightController:Run(
 	for _, r in (opts and opts.racers) or {} do
 		local d = table.clone(Config.ship(r.ship))
 		d.paint, d.decor, d.build = r.paint, r.decor, r.build
+		d.vip = r.vip
 		racerDefs[r.name] = d
 	end
 	local stationsReact: (number, string?, Vector3?) -> () -- crowd gasps at a crash (defined below)
@@ -2331,6 +2327,13 @@ function FlightController:Run(
 								else Color3.new(1, 1, 1)
 							text.TextStrokeTransparency = 0.3
 							text.Text = if teams and r.team and r.team == opts.team then `{r.name} (team)` else r.name
+							if racerDefs[r.name] and racerDefs[r.name].vip then
+								-- VIP pass: a gold name
+								text.Text = `VIP  {text.Text}`
+								if not teams then
+									text.TextColor3 = Config.Palette.orange
+								end
+							end
 							text.Parent = tag
 							tag.Parent = model.PrimaryPart
 							g.model = model
@@ -3918,7 +3921,7 @@ function FlightController:Run(
 				pu.part:Destroy()
 				table.remove(powerups, i)
 			elseif math.abs(pu.z - z) < 4 and Vector2.new(pu.x - x, pu.y - y).Magnitude < 5 then
-				active[pu.id] = now + (if pu.id == "Phase" then R.phaseSeconds + up("Duration") else powerupSeconds)
+				active[pu.id] = now + (if pu.id == "Phase" then R.phaseSeconds else powerupSeconds)
 				powerupsTaken += 1
 				sfx.powerup:Play()
 				local info = Config.Powerups[pu.id]

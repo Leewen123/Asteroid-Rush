@@ -118,7 +118,7 @@ local TIPS = {
 	"Tip: the BOOST route is faster, the SAFE route has fewer rocks.",
 	"Tip: grab crystals for credits, shields save you from one hit.",
 	"Tip: come back every day for a bigger free gift.",
-	"Tip: upgrade your ship in the hangar to climb the trophy road.",
+	"Tip: every ship flies the same. Pick the one you like best.",
 }
 local tip = new("TextLabel", {
 	Size = UDim2.new(1, -40, 0, 24),

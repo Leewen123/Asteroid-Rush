@@ -36,7 +36,12 @@ function MonetizationService:Grant(player: Player, key: string): (boolean, strin
 	end
 	for _, product in Config.Monetization.products do
 		if product.key == key then
+			-- (a one-per-player pack is no longer offered once bought; if a second purchase slips
+			-- through anyway it was paid for, so its credits are still given)
 			profile.credits += product.credits or 0
+			if product.once then
+				profile.packs[key] = true
+			end
 			if product.rockStyle then
 				profile.rockStyles[product.rockStyle] = true
 				profile.rockStyle = product.rockStyle

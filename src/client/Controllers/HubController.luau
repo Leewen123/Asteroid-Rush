@@ -374,7 +374,7 @@ function HubController:Start()
 	local panel = Ui.new("Frame", {
 		Name = "GiftsPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(700, 470),
+		Size = UDim2.fromOffset(700, 540),
 		Position = UDim2.fromScale(0.5, 0.52),
 		BackgroundColor3 = P.white,
 		Visible = false,
@@ -414,7 +414,7 @@ function HubController:Start()
 	corner(close, 10)
 	stroke(close, P.charcoal, 2)
 	local grid = Ui.new("Frame", {
-		Size = UDim2.new(1, -48, 1, -110),
+		Size = UDim2.new(1, -48, 1, -180),
 		Position = UDim2.fromOffset(24, 94),
 		BackgroundTransparency = 1,
 		ZIndex = 11,
@@ -489,6 +489,48 @@ function HubController:Start()
 		cards[i] = { card = card, amount = amount, status = status, shade = shade }
 	end
 
+	-- VIP pass: more credits every day (without the pass: what it gives, and the way to the shop)
+	local vipBar = Ui.new("Frame", {
+		Name = "VipBar",
+		Size = UDim2.new(1, -60, 0, 58),
+		Position = UDim2.new(0, 24, 1, -78),
+		BackgroundColor3 = P.orange,
+		ZIndex = 11,
+		Parent = panel,
+	})
+	corner(vipBar, 14)
+	stroke(vipBar, P.charcoal, 2.5)
+	text(vipBar, {
+		Size = UDim2.new(1, -220, 0, 26),
+		Position = UDim2.new(0, 18, 0.5, -13),
+		Text = `VIP BONUS   ◆ {Format.number(Config.VipDaily)} every day`,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 12,
+	})
+	local vipButton
+	vipButton = Ui.button({
+		Name = "VipClaim",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(170, 42),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Text = "GET VIP",
+		TextSize = 20,
+		BackgroundColor3 = P.charcoal,
+		ZIndex = 12,
+		Parent = vipBar,
+	}, function()
+		if not player:GetAttribute("Pass_VIP") then
+			HubController.ToggleGifts(false)
+			require(script.Parent.ShopController).Open("PACKS")
+		elseif player:GetAttribute("VipReady") then
+			HubController.rewardFrom = vipButton.AbsolutePosition + vipButton.AbsoluteSize / 2
+			HubController.claimUntil = os.clock() + 5
+			if not Remotes.Request:InvokeServer("ClaimVip") then
+				HubController.claimUntil, HubController.rewardFrom = nil, nil
+			end
+		end
+	end)
+
 	local open = false
 	function HubController.ToggleGifts(force: boolean?)
 		open = if force ~= nil then force else not open
@@ -535,7 +577,10 @@ function HubController:Start()
 		end
 		local left = (player:GetAttribute("GiftNextAt") or 0) - os.time()
 		claimable = if isReady then claimed + 1 else 0
-		local ready = if isReady then 1 else 0
+		local vip = player:GetAttribute("Pass_VIP") == true
+		local vipReady = vip and player:GetAttribute("VipReady") == true
+		vipButton.Text = if not vip then "GET VIP" elseif vipReady then "CLAIM!" else `in {HubController.duration(left)}`
+		local ready = (if isReady then 1 else 0) + (if vipReady then 1 else 0)
 		for i, c in cards do
 			if i <= claimed then
 				c.card.BackgroundColor3 = Color3.fromRGB(205, 208, 215)

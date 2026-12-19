@@ -42,6 +42,7 @@ type Racer = {
 	paint: string?,
 	decor: string?,
 	build: string?, -- JSON of the modular parts
+	vip: boolean?, -- VIP pass: gold name tag
 	team: number?,
 	x: number,
 	y: number,
@@ -125,6 +126,7 @@ local function playerRacer(player: Player, team: number?): Racer
 		paint = player:GetAttribute("Paint"),
 		decor = player:GetAttribute("Decor"),
 		build = player:GetAttribute("Build"),
+		vip = player:GetAttribute("Pass_VIP") == true,
 		team = team,
 		x = 0,
 		y = 0,
@@ -150,10 +152,15 @@ function RaceService:_launch(race: Race, galaxyFor: (Player) -> string?)
 	table.insert(races, race)
 	local list = {}
 	for _, r in race.racers do
-		table.insert(
-			list,
-			{ name = r.name, ship = r.ship, paint = r.paint, decor = r.decor, build = r.build, team = r.team }
-		)
+		table.insert(list, {
+			name = r.name,
+			ship = r.ship,
+			paint = r.paint,
+			decor = r.decor,
+			build = r.build,
+			team = r.team,
+			vip = r.vip,
+		})
 	end
 	for _, r in race.racers do
 		local player = r.player

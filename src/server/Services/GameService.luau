@@ -29,8 +29,7 @@ function GameService:_endRun(player: Player, result)
 	local ship = Config.ship(profile.ship)
 	local mode = Config.mode(run.mode)
 	local topSpeed = ship.maxSpeed * mode.speed * R.boostMultiplier
-	local headStart = (profile.upgrades.HeadStart or 0) * Config.HeadStartPerLevel
-	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50 + headStart)
+	local distance = math.clamp(tonumber(result.distance) or 0, 0, duration * topSpeed * 1.1 + 50)
 	local crystals = math.clamp(math.floor(tonumber(result.crystals) or 0), 0, math.floor(distance / R.slab) + 1)
 	local nearMisses = math.clamp(math.floor(tonumber(result.nearMissCredits) or 0), 0, math.floor(distance / 4))
 
@@ -204,32 +203,6 @@ function GameService:_achievements(player: Player, profile): { string }
 		self.services.DataService:Sync(player)
 	end
 	return reached
-end
-
-function GameService:_upgrade(player: Player, id: string)
-	local data = self.services.DataService
-	local profile = data:Get(player)
-	local def
-	for _, d in Config.Upgrades do
-		if d.id == id then
-			def = d
-		end
-	end
-	if not def then
-		return false, "Unknown upgrade."
-	end
-	local level = profile.upgrades[id] or 0
-	if level >= def.max then
-		return false, "Already maxed."
-	end
-	local price = Config.upgradePrice(def, level)
-	if profile.credits < price then
-		return false, `You need {Format.credits(price)}.`
-	end
-	profile.credits -= price
-	profile.upgrades[id] = level + 1
-	data:Sync(player)
-	return true, `{def.name} upgraded to level {level + 1}!`
 end
 
 function GameService:_buy(player: Player, id: string)
@@ -442,8 +415,6 @@ function GameService:Start()
 		elseif action == "DevBuy" and RunService:IsStudio() and typeof(arg) == "string" then
 			-- Studio only: grant a Robux pack as if it was bought (tests the receipt grant)
 			return self.services.MonetizationService:Grant(player, arg)
-		elseif action == "Upgrade" and typeof(arg) == "string" then
-			return self:_upgrade(player, arg)
 		elseif action == "DevCredits" and RunService:IsStudio() then
 			local profile = self.services.DataService:Get(player)
 			profile.credits += 50000
@@ -453,6 +424,8 @@ function GameService:Start()
 			return self:_buy(player, arg)
 		elseif action == "ClaimGift" then
 			return self.services.GiftService:Claim(player)
+		elseif action == "ClaimVip" then
+			return self.services.GiftService:ClaimVip(player)
 		end
 		return false, "Unknown request."
 	end

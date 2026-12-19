@@ -3,6 +3,7 @@
 -- restarts at Day 1; after the last day it loops. Saved in the profile (profile.daily).
 -- Player attributes for the panel: GiftStreak (gifts claimed in the current streak),
 -- GiftReady (today's gift can be claimed), GiftNextAt (unix time of the next day).
+-- VIP pass: Config.VipDaily more credits a day, with its own button (VipReady, profile.daily.vipDay).
 -- (Replaces the old automatic daily login reward.)
 
 local Players = game:GetService("Players")
@@ -39,6 +40,7 @@ function GiftService:_publish(player: Player)
 	local devGifts = RunService:IsStudio() and player:GetAttribute("DevGifts")
 	player:SetAttribute("GiftStreak", liveStreak(profile))
 	player:SetAttribute("GiftReady", devGifts or (profile.daily.day or 0) < today())
+	player:SetAttribute("VipReady", (profile.daily.vipDay or 0) < today())
 	player:SetAttribute("GiftNextAt", (today() + 1) * 86400)
 end
 
@@ -75,6 +77,22 @@ function GiftService:Claim(player: Player): (boolean, string)
 	end
 	self:_publish(player)
 	return true, `Day {slot}: +{reward} credits`
+end
+
+function GiftService:ClaimVip(player: Player): (boolean, string)
+	local profile = self.services.DataService:Get(player)
+	if not profile then
+		return false, "Loading..."
+	elseif not self.services.MonetizationService:HasPass(player, "VIP") then
+		return false, "This bonus comes with the VIP pass."
+	elseif (profile.daily.vipDay or 0) >= today() then
+		return false, "Come back tomorrow!"
+	end
+	profile.daily.vipDay = today()
+	profile.credits += Config.VipDaily
+	self.services.DataService:Sync(player)
+	self:_publish(player)
+	return true, `VIP bonus: +{Config.VipDaily} credits`
 end
 
 return GiftService

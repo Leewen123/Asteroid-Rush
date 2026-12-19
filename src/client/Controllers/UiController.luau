@@ -141,7 +141,7 @@ function UiController:Start()
 	Ui.button({
 		Name = "Play",
 		Size = UDim2.fromOffset(320, 84),
-		Position = UDim2.new(0.5, -160, 0.55, 0), -- centred above HANGAR / UPGRADES
+		Position = UDim2.new(0.5, -160, 0.55, 0), -- centred above HANGAR
 		Text = "▶ RACE",
 		TextSize = 42,
 		BackgroundColor3 = C.good,
@@ -179,16 +179,6 @@ function UiController:Start()
 		Parent = menu,
 	}, function()
 		UiController.OpenHangar()
-	end)
-	Ui.button({
-		Name = "UpgradesButton",
-		Size = UDim2.fromOffset(320, 66),
-		Position = UDim2.new(0.5, -160, 0.55, 176),
-		Text = "UPGRADES",
-		BackgroundColor3 = C.panelLight,
-		Parent = menu,
-	}, function()
-		UiController.OpenUpgrades()
 	end)
 
 	-- Daily missions (right side of the menu)
@@ -537,16 +527,6 @@ function UiController:Start()
 				TextSize = 30,
 				Parent = card,
 			})
-			Ui.label({
-				Size = UDim2.new(1, -20, 0, 160),
-				Position = UDim2.fromOffset(10, 268),
-				Text = `Speed  {def.maxSpeed}\nHandling  {def.handling}\nShields  {def.shields}`,
-				TextSize = 23,
-				TextColor3 = C.muted,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				Font = Ui.Fonts.body,
-				Parent = card,
-			})
 			local has = table.find(owned, def.id) ~= nil
 			local selected = current == def.id
 			Ui.button({
@@ -578,170 +558,6 @@ function UiController:Start()
 		menu.Visible = false
 		hangar.Visible = true
 		renderHangar()
-	end
-
-	------------------------------------------------------------------ upgrades
-	local upgrades = Ui.new("Frame", {
-		Name = "Upgrades",
-		Size = UDim2.fromOffset(760, 700),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = C.panel,
-		Visible = false,
-		Parent = gui,
-	}, { Ui.corner(14) })
-	Ui.label({
-		Size = UDim2.new(1, 0, 0, 50),
-		Text = "UPGRADES",
-		TextSize = 38,
-		TextColor3 = C.gold,
-		Parent = upgrades,
-	})
-	Ui.button({
-		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(1, -50, 0, 10),
-		Text = "X",
-		BackgroundColor3 = C.danger,
-		Parent = upgrades,
-	}, function()
-		upgrades.Visible = false
-		menu.Visible = true
-	end)
-	local upgradeRows = Ui.new("Frame", {
-		Size = UDim2.new(1, -30, 1, -70),
-		Position = UDim2.fromOffset(15, 60),
-		BackgroundTransparency = 1,
-		Parent = upgrades,
-	}, { Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
-
-	local function renderUpgrades()
-		for _, child in upgradeRows:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		for order, def in Config.Upgrades do
-			local level = player:GetAttribute("Up_" .. def.id) or 0
-			local row = Ui.new("Frame", {
-				Size = UDim2.new(1, 0, 0, 92),
-				BackgroundColor3 = C.panelLight,
-				LayoutOrder = order,
-				Parent = upgradeRows,
-			}, { Ui.corner(10) })
-			Ui.label({
-				Size = UDim2.new(0.62, 0, 0, 30),
-				Position = UDim2.fromOffset(14, 6),
-				Text = `{def.icon} {def.name}`,
-				TextSize = 26,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = row,
-			})
-			Ui.label({
-				Size = UDim2.new(0.62, 0, 0, 24),
-				Position = UDim2.fromOffset(14, 40),
-				Text = `{def.desc} · level {level}/{def.max}  {string.rep("■", level)}{string.rep(
-					"□",
-					def.max - level
-				)}`,
-				TextSize = 21,
-				TextColor3 = C.muted,
-				Font = Ui.Fonts.body,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = row,
-			})
-			local maxed = level >= def.max
-			Ui.button({
-				Name = "Up" .. def.id,
-				Size = UDim2.new(0.32, 0, 0, 64),
-				Position = UDim2.new(0.66, 0, 0, 14),
-				BackgroundColor3 = if maxed then C.panel else C.gold,
-				Text = if maxed then "MAX" else Format.credits(Config.upgradePrice(def, level)),
-				Parent = row,
-			}, function()
-				if maxed then
-					return
-				end
-				local ok, message = Remotes.Request:InvokeServer("Upgrade", def.id)
-				UiController:Toast(message, if ok then C.good else C.danger)
-				task.wait(0.2)
-				renderUpgrades()
-			end)
-		end
-		-- engine trails (cosmetic)
-		local trailRow = Ui.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 150),
-			BackgroundTransparency = 1,
-			LayoutOrder = 100,
-			Parent = upgradeRows,
-		})
-		Ui.label({
-			Size = UDim2.new(1, 0, 0, 26),
-			Text = "ENGINE TRAILS",
-			TextColor3 = C.gold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = trailRow,
-		})
-		local buttons = Ui.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 104),
-			Position = UDim2.fromOffset(0, 30),
-			BackgroundTransparency = 1,
-			Parent = trailRow,
-		}, {
-			Ui.new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		})
-		local ownedTrails = string.split(player:GetAttribute("OwnedTrails") or "Default", ",")
-		for order, def in Config.Trails do
-			local has = table.find(ownedTrails, def.id) ~= nil
-				or (def.pass ~= nil and player:GetAttribute("Pass_" .. def.pass) == true)
-			local equipped = (player:GetAttribute("Trail") or "Default") == def.id
-			local colors = def.colors or { C.accent }
-			local button = Ui.button({
-				Name = "Trail" .. def.id,
-				-- (the buttons share the row: they always fit, however many trails there are)
-				Size = UDim2.new(1 / #Config.Trails, -8 * (#Config.Trails - 1) / #Config.Trails, 0, 104),
-				LayoutOrder = order,
-				BackgroundColor3 = colors[1],
-				TextSize = 18,
-				TextWrapped = true,
-				Text = if equipped
-					then `{def.name}\n✓`
-					elseif has then def.name
-					elseif def.pass then `{def.name}\n PASS`
-					else `{def.name}\n◆{Format.number(def.price)}`,
-				Parent = buttons,
-			}, function()
-				if equipped then
-					return
-				end
-				local ok, message = Remotes.Request:InvokeServer("Trail", def.id)
-				UiController:Toast(message, if ok then C.good else C.danger)
-				task.wait(0.2)
-				renderUpgrades()
-			end)
-			-- show the trail's gradient on the button
-			if #colors > 1 then
-				local keys = {}
-				for i, color in colors do
-					table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), color))
-				end
-				button:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new(keys)
-				button:FindFirstChildOfClass("UIGradient").Rotation = 0
-			end
-			if equipped then
-				button:FindFirstChildOfClass("UIStroke").Color = Color3.new(1, 1, 1)
-				button:FindFirstChildOfClass("UIStroke").Thickness = 4
-			end
-		end
-	end
-
-	function UiController.OpenUpgrades()
-		menu.Visible = false
-		upgrades.Visible = true
-		renderUpgrades()
 	end
 
 	------------------------------------------------------------------ HUD
@@ -1264,7 +1080,6 @@ function UiController:Start()
 
 	-- popular-game look for the windows
 	Ui.stylePanel(hangar, C.accent)
-	Ui.stylePanel(upgrades, C.gold)
 	Ui.stylePanel(results, C.danger)
 	Ui.stylePanel(missionsPanel, C.gold)
 
@@ -1945,9 +1760,6 @@ function UiController:Start()
 
 	UiController.Openers.Hangar = function()
 		UiController.OpenHangar()
-	end
-	UiController.Openers.Upgrades = function()
-		UiController.OpenUpgrades()
 	end
 	-- lobby terminals: a ProximityPrompt with an "Opens" attribute opens that window
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)

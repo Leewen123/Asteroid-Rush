@@ -1,14 +1,14 @@
 -- The main menu (menu mode, Config.MenuMode): no walkable lobby. A full-screen menu over your ship,
 -- parked on its platform in the launch bay with space behind it, the camera slowly drifting.
 --
---   MAIN : logo, PLAY / GARAGE / UPGRADES / SHOP down the left, daily missions on the right
+--   MAIN : logo, PLAY / GARAGE / SHOP down the left, daily missions on the right
 --   PLAY : the 4 circuits as big cards (each in its own sky and colour, locked ones say how many
 --          trophies they need), then RANKED (online, trophies), PRIVATE RACE or TRAIN (bots)
 --   PRIVATE : open a room and give its code to friends, or enter a friend's code
 --
 -- New players fly the tutorial first (Tutorial.luau); HOW TO PLAY starts it again.
 --
--- The race flow, garage, upgrades and shop are the existing ones (UiController, GarageController,
+-- The race flow, garage and shop are the existing ones (UiController, GarageController,
 -- ShopController). UiController's old menu still tracks "at the menu": while its `Menu` frame is
 -- visible (no window open, no race) this menu shows and drives the camera.
 
@@ -116,7 +116,7 @@ function MenuController:Start()
 	end
 
 	-- Hover art: on mouse-over a picture fades in behind the button's text (PLAY: the Planets sky,
-	-- GARAGE: your ship, UPGRADES: an engine at full burst, SHOP: a pile of credits)
+	-- GARAGE: paint chips, SHOP: a pile of credits)
 	local function hoverArt(button: TextButton, build: (CanvasGroup) -> ((number) -> ())?)
 		local group = Ui.new("CanvasGroup", {
 			Name = "HoverArt",
@@ -174,40 +174,6 @@ function MenuController:Start()
 		return label
 	end
 
-	-- a ViewportFrame with your ship in it (paint and decorations included)
-	local function shipView(parent: Instance, camCf: CFrame): (ViewportFrame, Model?)
-		local view = Ui.new("ViewportFrame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = P.indigo,
-			Ambient = Color3.fromRGB(160, 160, 185),
-			LightColor = Color3.new(1, 1, 1),
-			LightDirection = Vector3.new(-1, -1, -0.4),
-			Parent = parent,
-		})
-		local world = Instance.new("WorldModel")
-		world.Parent = view
-		local ok, ship = pcall(function()
-			local def = table.clone(Config.ship(player:GetAttribute("Ship") or "Scout"))
-			def.paint = player:GetAttribute("Paint")
-			def.decor = player:GetAttribute("Decor")
-			return FlightController.buildShip(def, world)
-		end)
-		if ok and ship then
-			ship:PivotTo(CFrame.new())
-			for _, d in ship:GetDescendants() do
-				if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
-					d.Enabled = false
-				end
-			end
-		end
-		local cam = Instance.new("Camera")
-		cam.FieldOfView = 40
-		cam.CFrame = camCf
-		cam.Parent = view
-		view.CurrentCamera = cam
-		return view, if ok then ship else nil
-	end
-
 	local hoverBuilders = {
 		PlayButton = function(group)
 			-- a race on board: the old lobby screen's broadcast, the action right of the label
@@ -251,38 +217,6 @@ function MenuController:Start()
 					local x = width * 0.66 + c.x
 					c.frame.Position = UDim2.fromOffset(x, group.Parent.Size.Y.Offset / 2 + math.sin(c.x / 30 + i) * 3)
 					c.frame.Visible = x < width + 20
-				end
-			end
-			step(0)
-			return step
-		end,
-		UpgradesButton = function(group)
-			-- the engine at full burst, seen from behind
-			-- (side view: the ship on the right, its exhaust streaming left behind the label)
-			local view = shipView(group, CFrame.lookAt(Vector3.new(4, 0.6, 4.6), Vector3.new(0, 0.15, 4.6)))
-			local world = view:FindFirstChildOfClass("WorldModel")
-			local rng = Random.new()
-			local puffs = {}
-			for i = 1, 16 do
-				local part = Instance.new("Part")
-				part.Anchored = true
-				part.Material = Enum.Material.Neon
-				part.Parent = world
-				puffs[i] = { part = part, age = i / 16 * 0.6, off = rng:NextUnitVector() * 0.3 }
-			end
-			local function step(dt)
-				for _, puff in puffs do
-					puff.age += dt
-					if puff.age > 0.6 then
-						puff.age -= 0.6
-						puff.off = rng:NextUnitVector() * 0.3
-					end
-					local k = puff.age / 0.6
-					local spread = puff.off * (1 + k * 3)
-					puff.part.Size = Vector3.one * (1.2 * (1 - k) + 0.1)
-					puff.part.CFrame = CFrame.new(spread.X, spread.Y, 3.6 + k * 10) * CFrame.Angles(k * 4, k * 3, 0)
-					puff.part.Color = Color3.fromRGB(120, 230, 255):Lerp(P.orange, k)
-					puff.part.Transparency = k * 0.7
 				end
 			end
 			step(0)
@@ -353,13 +287,6 @@ function MenuController:Start()
 			end,
 		},
 		{
-			"UpgradesButton",
-			"UPGRADES",
-			function()
-				UiController.OpenUpgrades()
-			end,
-		},
-		{
 			"ShopButton",
 			"SHOP",
 			function()
@@ -370,8 +297,8 @@ function MenuController:Start()
 	for i, item in navItems do
 		local button = Ui.button({
 			Name = item[1],
-			Size = UDim2.fromOffset(NAV_W, 52),
-			Position = UDim2.fromOffset(NAV_X, 290 + (i - 1) * 62),
+			Size = UDim2.fromOffset(NAV_W, 60),
+			Position = UDim2.fromOffset(NAV_X, 290 + (i - 1) * 72),
 			Text = item[2],
 			TextSize = 26,
 			BackgroundColor3 = P.charcoal,

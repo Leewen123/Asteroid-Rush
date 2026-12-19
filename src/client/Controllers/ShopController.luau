@@ -491,14 +491,17 @@ function ShopController:Start()
 		end
 		if current == "PACKS" then
 			for i, product in Config.Monetization.products do
+				local owned = product.once == true and owns("OwnedPacks", product.key)
 				local frame, preview = card(
-					i,
+					if owned then 10 else i, -- (a bought one-time pack moves behind the others)
 					product.name,
 					product.desc or "Spend them on ships, skies and styles",
-					robuxPrice(product.id, product.robux, Enum.InfoType.Product),
-					P.red,
+					if owned then "OWNED" else robuxPrice(product.id, product.robux, Enum.InfoType.Product),
+					if owned then P.white else P.red,
 					function(f)
-						buyRobux(product, f)
+						if not owned then
+							buyRobux(product, f)
+						end
 					end
 				)
 				preview.BackgroundColor3 = if product.best then P.red else P.orange
@@ -544,7 +547,7 @@ function ShopController:Start()
 					ZIndex = 20,
 				})
 				Ui.new("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.4, Parent = amount })
-				if product.best then
+				if product.best and not owned then
 					ribbon(frame, "BEST VALUE")
 				end
 			end
@@ -708,7 +711,11 @@ function ShopController:Start()
 		end
 	end)
 	-- owned / equipped items can change from the server (purchases, packs)
-	for _, attribute in { "OwnedGalaxies", "Galaxy", "OwnedRockStyles", "RockStyle", "OwnedTrails", "Trail" } do
+	local watched = { "OwnedGalaxies", "Galaxy", "OwnedRockStyles", "RockStyle", "OwnedTrails", "Trail", "OwnedPacks" }
+	for _, pass in Config.Monetization.passes do
+		table.insert(watched, "Pass_" .. pass.key)
+	end
+	for _, attribute in watched do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if gui.Enabled and render then
 				render()

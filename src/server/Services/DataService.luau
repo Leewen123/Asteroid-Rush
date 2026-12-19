@@ -27,7 +27,6 @@ local function default()
 		bests = {}, -- [modeId] = best distance
 		runs = 0,
 		crystals = 0,
-		upgrades = {}, -- [upgradeId] = level
 		trails = { Default = true },
 		trophies = 0,
 		paints = { Factory = true },
@@ -47,6 +46,7 @@ local function default()
 		life = { totalDistance = 0, totalCrystals = 0, bestCombo = 0, totalPowerups = 0, bestHardcore = 0 },
 		trail = "Default",
 		receipts = {}, -- the last Robux purchases already given (PurchaseId list)
+		packs = {}, -- [packKey] = true: one-per-player Robux packs already bought
 		tutorial = false, -- the first flight is done
 		missions = nil, -- { day, list = { { id, progress, done } } }
 	}
@@ -206,9 +206,11 @@ function DataService:Sync(player: Player)
 	end
 	player:SetAttribute("OwnedTrails", table.concat(trails, ","))
 	player:SetAttribute("OwnedShips", table.concat(owned, ","))
-	for id, level in profile.upgrades do
-		player:SetAttribute("Up_" .. id, level)
+	local packs = {}
+	for key in profile.packs do
+		table.insert(packs, key)
 	end
+	player:SetAttribute("OwnedPacks", table.concat(packs, ","))
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Best.Value = math.floor(profile.best)

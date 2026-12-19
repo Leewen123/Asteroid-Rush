@@ -17,20 +17,12 @@ Config.Palette = {
 	white = Color3.fromRGB(244, 246, 250), -- #F4F6FA text, decals
 }
 
--- Ships (hangar). The game never speeds up: maxSpeed is the ship's constant cruise speed, reached
--- ~2 s after launch (speed = launch speed, accel = studs/s gained per second during that ramp);
--- difficulty comes from the asteroid patterns (Config.Biomes),
--- handling: sideways studs/s, shields: hits survived per run.
+-- Ships (garage): looks only, see Config.Flight below.
 Config.Ships = {
 	{
 		id = "Scout",
 		name = "Scout",
 		price = 0,
-		speed = 70,
-		maxSpeed = 140,
-		accel = 40,
-		handling = 48,
-		shields = 0,
 		color = Color3.fromRGB(255, 42, 42), -- the hero ship: racing red (ART_DIRECTION.md)
 		glow = Color3.fromRGB(63, 224, 240),
 	},
@@ -38,11 +30,6 @@ Config.Ships = {
 		id = "Dart",
 		name = "Dart",
 		price = 2500,
-		speed = 78,
-		maxSpeed = 155,
-		accel = 45,
-		handling = 56,
-		shields = 0,
 		color = Color3.fromRGB(244, 246, 250),
 		glow = Color3.fromRGB(63, 224, 240),
 	},
@@ -51,11 +38,6 @@ Config.Ships = {
 		base = "Dart", -- built on the Dart's model
 		name = "Blaze",
 		price = 6000,
-		speed = 82,
-		maxSpeed = 162,
-		accel = 48,
-		handling = 60,
-		shields = 0,
 		color = Color3.fromRGB(255, 165, 31),
 		glow = Color3.fromRGB(255, 120, 20),
 	},
@@ -63,11 +45,6 @@ Config.Ships = {
 		id = "Viper",
 		name = "Viper",
 		price = 10000,
-		speed = 85,
-		maxSpeed = 170,
-		accel = 50,
-		handling = 64,
-		shields = 1,
 		color = Color3.fromRGB(63, 224, 240),
 		glow = Color3.fromRGB(244, 246, 250),
 	},
@@ -76,11 +53,6 @@ Config.Ships = {
 		base = "Phantom", -- built on the Phantom's model
 		name = "Specter",
 		price = 25000,
-		speed = 90,
-		maxSpeed = 178,
-		accel = 52,
-		handling = 70,
-		shields = 1,
 		color = Color3.fromRGB(225, 235, 245),
 		glow = Color3.fromRGB(90, 230, 255),
 	},
@@ -88,11 +60,6 @@ Config.Ships = {
 		id = "Phantom",
 		name = "Phantom",
 		price = 40000,
-		speed = 92,
-		maxSpeed = 185,
-		accel = 55,
-		handling = 74,
-		shields = 1,
 		color = Color3.fromRGB(30, 31, 38),
 		glow = Color3.fromRGB(255, 42, 42),
 	},
@@ -101,11 +68,6 @@ Config.Ships = {
 		base = "Nova", -- built on the Nova's model
 		name = "Titan",
 		price = 90000,
-		speed = 96,
-		maxSpeed = 190,
-		accel = 56,
-		handling = 80,
-		shields = 3,
 		color = Color3.fromRGB(160, 28, 36),
 		glow = Color3.fromRGB(255, 165, 31),
 	},
@@ -113,15 +75,21 @@ Config.Ships = {
 		id = "Nova",
 		name = "Nova",
 		price = 150000,
-		speed = 100,
-		maxSpeed = 200,
-		accel = 60,
-		handling = 88,
-		shields = 2,
 		color = Color3.fromRGB(80, 78, 170),
 		glow = Color3.fromRGB(255, 165, 31),
 	},
 }
+
+-- Every ship flies the same: credits can be bought with Robux, so nothing they buy may win a race.
+-- The game never speeds up: maxSpeed is the constant cruise speed, reached ~2 s after launch
+-- (speed = launch speed, accel = studs/s gained per second during that ramp); difficulty comes
+-- from the asteroid patterns (Config.Biomes). handling: sideways studs/s.
+Config.Flight = { speed = 70, maxSpeed = 140, accel = 40, handling = 48, shields = 0 }
+for _, ship in Config.Ships do
+	for stat, value in Config.Flight do
+		(ship :: any)[stat] = value
+	end
+end
 
 function Config.ship(id: string?)
 	for _, ship in Config.Ships do
@@ -249,7 +217,7 @@ function Config.xpForLevel(level: number): number
 	return math.floor(100 * level ^ 1.4)
 end
 
--- Robux store. ids stay 0 until the passes / products are created in Creator Hub; the store
+-- Robux store: looks and credits only, nothing that helps in a race. ids stay 0 until the passes / products are created in Creator Hub; the store
 -- shows "Coming soon" for those.
 Config.Monetization = {
 	-- (`robux`: the planned price, shown until the real one loads once the pass exists)
@@ -261,7 +229,13 @@ Config.Monetization = {
 			name = "x2 Credits",
 			desc = "Double credits from every run, forever",
 		},
-		{ key = "VIP", id = 0, robux = 199, name = "VIP", desc = "+1 shield every run and a VIP tag" },
+		{
+			key = "VIP",
+			id = 0,
+			robux = 199,
+			name = "VIP",
+			desc = "+1,000 credits every day and a gold VIP tag in races",
+		},
 		{
 			key = "GalaxyTrail",
 			id = 0,
@@ -288,7 +262,8 @@ Config.Monetization = {
 			credits = 15000,
 			rockStyle = "Magma",
 			galaxy = "Nebula",
-			desc = "15,000 credits + Magma asteroids + Nebula sky",
+			once = true, -- one per player (profile.packs)
+			desc = "15,000 credits, Magma asteroids, Nebula sky. One per player",
 			best = true,
 		},
 		{ key = "Credits5k", id = 0, name = "5,000 Credits", robux = 49, credits = 5000 },
@@ -1001,7 +976,7 @@ Config.Run = {
 	powerupChance = 0.04, -- per row
 	powerupSeconds = 8,
 	ringInvulnerable = 1, -- seconds of invulnerability after flying through a ring
-	phaseSeconds = 10, -- the Phase power-up lasts longer (+ the Duration upgrade)
+	phaseSeconds = 10, -- the Phase power-up lasts longer
 	-- asteroid patterns (chances per cell in Config.Biomes)
 	wallSpacing = 9, -- rock lattice of a wall; too tight to fly through except at its gap
 	wallGap = 11, -- radius of the hole in a wall
@@ -1052,19 +1027,6 @@ function Config.itemRows(circuit): { number }
 		end
 	end
 	return rows
-end
-
--- Permanent upgrades (credits). price = base * (level + 1) for the next level.
-Config.Upgrades = {
-	{ id = "Duration", name = "Power-up Duration", icon = "●", max = 5, base = 600, desc = "+1s per level" },
-	{ id = "Magnet", name = "Magnet Range", icon = "●", max = 5, base = 500, desc = "+8 studs per level" },
-	{ id = "Shield", name = "Extra Shield", icon = "●", max = 2, base = 4000, desc = "+1 shield per run" },
-	{ id = "HeadStart", name = "Head Start", icon = "▲", max = 3, base = 2500, desc = "start 400 m further" },
-}
-Config.HeadStartPerLevel = 400
-
-function Config.upgradePrice(def, level: number): number
-	return def.base * (level + 1)
 end
 
 -- Daily missions: 3 per UTC day from this pool. kind: "run" = best single-run value,
@@ -1161,5 +1123,8 @@ Config.Zones = {
 -- Daily gifts (GiftService): Day 1..9, one claim per day, the streak restarts if you miss a
 -- day, loops after Day 9 (credits)
 Config.Gifts = { 200, 350, 500, 750, 1000, 1500, 2000, 3000, 6000 }
+
+-- VIP pass: this many more credits every day, claimed in the same window
+Config.VipDaily = 1000
 
 return Config

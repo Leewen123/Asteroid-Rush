@@ -308,7 +308,7 @@ function LobbyService:_build(folder: Folder)
 	end
 end
 
--- The two rooms behind the back wall. Lounge (x < 0): terminals for customize, upgrades,
+-- The two rooms behind the back wall. Lounge (x < 0): terminals for customize,
 -- galaxies, store and trophies, couches and plants. Ship Shop (x > 0): the showroom floor (the
 -- client parks every ship there) and the shop counter. Terminals are ProximityPrompts whose
 -- "Opens" attribute names the menu window the client opens.
@@ -923,7 +923,6 @@ function LobbyService:_buildRooms(folder: Folder)
 	end
 	local leftX, rightX = -hw + 8, hw - 8
 	kiosk("TROPHIES", "Trophies", Vector3.new(leftX, 0, fzc - 15), Vector3.new(0, 0, fzc - 15), ORANGE)
-	kiosk("UPGRADES", "Upgrades", Vector3.new(leftX, 0, fzc + 15), Vector3.new(0, 0, fzc + 15), CYAN)
 	kiosk("HANGAR", "Hangar", Vector3.new(rightX, 0, fzc - 15), Vector3.new(0, 0, fzc - 15), RED)
 	kiosk("CUSTOMIZE", "Customize", Vector3.new(rightX, 0, fzc + 15), Vector3.new(0, 0, fzc + 15), CYAN)
 	-- lamp posts along the main lane, planters and benches around the centrepieces

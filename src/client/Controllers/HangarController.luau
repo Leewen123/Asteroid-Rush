@@ -958,13 +958,7 @@ function HangarController:BuildShowroom()
 			l.Parent = sg
 		end
 		text(def.name:upper(), 10, 48, P.white, Enum.Font.GothamBlack)
-		text(
-			`SPEED {def.maxSpeed}   HANDLING {def.handling}   SHIELDS {def.shields or 0}`,
-			66,
-			22,
-			P.white:Lerp(P.indigo, 0.35),
-			Enum.Font.GothamBold
-		)
+		text("FLIES LIKE EVERY OTHER SHIP", 66, 22, P.white:Lerp(P.indigo, 0.35), Enum.Font.GothamBold)
 		text(
 			if has then "OWNED" else Format.credits(def.price),
 			104,
