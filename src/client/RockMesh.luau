@@ -23,7 +23,7 @@ local OPTIONS = {
 }
 
 local templates: { [string]: { PartOperation } } = {}
-local started = false
+local started, ready = false, false
 
 local function solid(shape: Enum.PartType, size: Vector3, cf: CFrame): Part
 	local p = Instance.new("Part")
@@ -94,6 +94,15 @@ function RockMesh.prepare()
 		end
 	end
 	while left > 0 do
+		task.wait()
+	end
+	ready = true
+end
+
+-- Wait for the shapes, `seconds` at most
+function RockMesh.wait(seconds: number)
+	local deadline = os.clock() + seconds
+	while not ready and os.clock() < deadline do
 		task.wait()
 	end
 end

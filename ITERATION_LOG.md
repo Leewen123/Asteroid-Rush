@@ -504,3 +504,11 @@
 - VIP: no more shield. A gold "VIP" name in races (it was promised but didn't exist) and 1,000 more credits a day, claimed in FREE GIFTS (Config.VipDaily).
 - Starter Pack: one per player (`once`, profile.packs), then shown as OWNED behind the other packs.
 - Tested in Studio: pack granted once and shown OWNED, VIP bonus claimed once and refused the second time, upgrade requests refused, Rookie on autopilot with the Nova (140 km/s, 0 shields, 8th of 12, 1 crash, 59.7 fps), VIP name on a simulated rival. Not tested: a real purchase.
+
+## Branch menu-ui: faster launch
+- Loading screen: 11.5 s -> 2.9 s in Studio (same test). Gone: 5 s of light warm-up, 1 s of "quiet" downloads, 1.5 s before "ready", and waiting for every sky and sound of the game.
+- It now waits for the menu, the player's profile and the pictures of the first screen (3 s at most); the rest downloads in the background. The asteroid shapes are carved meanwhile (the tutorial waits for them).
+- Daily missions and the gift badge are sent as soon as the profile is loaded (they could take 5 s).
+- Known: the hangar's light still settles a few seconds after the menu opens. Roblox doesn't tell when, hiding it means waiting again.
+- Loading tips about the old forks replaced.
+- Tested in Studio: normal launch, simulated first launch into the tutorial, then a full race. Not tested: a real phone or a slow connection.

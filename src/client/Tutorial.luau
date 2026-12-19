@@ -95,6 +95,7 @@ function Tutorial.run(): boolean
 		end
 	end)
 	fade(true)
+	RockMesh.wait(5) -- (right after the launch the asteroids may still be in the making)
 	if aborted then
 		curtain().Visible = false
 		raceStarted:Disconnect()

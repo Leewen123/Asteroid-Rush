@@ -28,18 +28,10 @@ do
 	end
 end
 
--- asteroid shapes, before anything shows or spawns one (a second or two, behind the loading screen)
-do
-	local built = false
-	task.spawn(function()
-		require(script:WaitForChild("RockMesh")).prepare()
-		built = true
-	end)
-	local deadline = os.clock() + 8
-	while not built and os.clock() < deadline do
-		task.wait()
-	end
-end
+-- asteroid shapes, carved while the menu builds (the tutorial waits for them, a race starts later)
+task.spawn(function()
+	require(script:WaitForChild("RockMesh")).prepare()
+end)
 
 local Controllers = script:WaitForChild("Controllers")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
@@ -68,9 +60,16 @@ do
 	task.spawn(controller.Start, controller)
 end
 
--- lets the loading screen (ReplicatedFirst) lift once the controllers have built their UI
-task.delay(1.5, function()
-	game:GetService("Players").LocalPlayer:SetAttribute("ClientReady", true)
+-- lets the loading screen (ReplicatedFirst) lift once the first screen is built
+task.spawn(function()
+	local player = game:GetService("Players").LocalPlayer
+	if Config.MenuMode then
+		player:WaitForChild("PlayerGui"):WaitForChild("MainMenu", 10)
+		task.wait() -- (the controllers after it finish their first frame)
+	else
+		task.wait(1.5)
+	end
+	player:SetAttribute("ClientReady", true)
 end)
 
 -- the mothership's sky is the player's own (bought in the SHOP): refresh it when it changes

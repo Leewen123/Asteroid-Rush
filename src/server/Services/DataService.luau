@@ -244,6 +244,9 @@ function DataService:Start()
 		Instance.new("IntValue", stats).Name = "Credits"
 		stats.Parent = player
 		self:Sync(player)
+		-- the menu shows these right away (they are refreshed every few seconds after that)
+		self.services.GameService:_missions(player, profile)
+		self.services.GiftService:_publish(player)
 	end
 	Players.PlayerAdded:Connect(added)
 	for _, player in Players:GetPlayers() do
