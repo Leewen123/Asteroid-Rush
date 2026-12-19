@@ -932,11 +932,22 @@ function MenuController:Start()
 		Tutorial.run()
 	end)
 	task.spawn(function()
-		while player:GetAttribute("TutorialDone") == nil or playerGui:FindFirstChild("Loading") do
+		while player:GetAttribute("TutorialDone") == nil do
 			task.wait(0.1)
 		end
-		if not player:GetAttribute("TutorialDone") and not player:GetAttribute("InRace") then
-			if Tutorial.run() then
+		-- once per account. A profile that couldn't be loaded (SaveError, always in Studio without
+		-- API access) doesn't tell whether it was done: then it isn't forced again
+		local first = not player:GetAttribute("TutorialDone") and not player:GetAttribute("SaveError")
+		if first then
+			Tutorial.cover() -- (the loading screen lifts onto black, not onto the menu)
+		end
+		while playerGui:FindFirstChild("Loading") do
+			task.wait(0.1)
+		end
+		if first then
+			if player:GetAttribute("InRace") then
+				Tutorial.uncover()
+			elseif Tutorial.run() then
 				Remotes.Request:InvokeServer("TutorialDone")
 			end
 		end

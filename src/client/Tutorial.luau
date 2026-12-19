@@ -4,7 +4,9 @@
 --   blue ring, fire the missile at an asteroid), DODGE (three asteroids)
 -- It flies in its own piece of space (no race, nothing to lose). MenuController runs it on the first
 -- launch and from HOW TO PLAY; the server remembers it (profile.tutorial, attribute TutorialDone).
---   Tutorial.run() yields until it is finished -> true, or false when a race started meanwhile
+-- SKIP leaves it at any time and counts as done. Black fades hide both cuts (menu <-> tutorial).
+--   Tutorial.run() yields until it is finished or skipped -> true, or false when a race started
+--   Tutorial.cover() makes the screen black at once; run() fades in from it, or call uncover()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,15 +34,74 @@ local Tutorial = {}
 local ORIGIN = Vector3.new(0, 9000, 0) -- far above everything else
 local LIMIT_X, LIMIT_Y = 26, 15 -- how far the ship can move from the middle
 local ROCK_AHEAD = 420
+local FADE = 0.35 -- s to black, and back
 local running = false
+
+-- Black screen over everything (under the loading screen)
+local black: Frame? = nil
+local function curtain(): Frame
+	if not black then
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "Curtain"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 900
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.new(0, 0, 0)
+		frame.BackgroundTransparency = 1
+		frame.BorderSizePixel = 0
+		frame.Visible = false
+		frame.Active = true -- (no clicks on what is behind)
+		frame.Parent = gui
+		gui.Parent = player:WaitForChild("PlayerGui")
+		black = frame
+	end
+	return black :: Frame
+end
+
+local function fade(toBlack: boolean)
+	local frame = curtain()
+	frame.Visible = true
+	local tween = TweenService:Create(frame, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
+		BackgroundTransparency = if toBlack then 0 else 1,
+	})
+	tween:Play()
+	tween.Completed:Wait()
+	frame.Visible = toBlack
+end
+
+function Tutorial.cover()
+	local frame = curtain()
+	frame.BackgroundTransparency, frame.Visible = 0, true
+end
+
+function Tutorial.uncover()
+	fade(false)
+end
 
 function Tutorial.run(): boolean
 	if running then
 		return false
 	end
 	running = true
+	-- a race can start at any moment (a friend's room): it takes over at once
+	local aborted = false
+	local raceStarted = Remotes.Race.OnClientEvent:Connect(function(kind: string)
+		if kind == "Start" then
+			aborted = true
+			local frame = curtain()
+			frame.Visible, frame.BackgroundTransparency = false, 1
+		end
+	end)
+	fade(true)
+	if aborted then
+		curtain().Visible = false
+		raceStarted:Disconnect()
+		running = false
+		return false
+	end
 	player:SetAttribute("InRace", true) -- (client only) hides the menu and the pills
-	local connections = {}
 	local folder = Instance.new("Folder")
 	folder.Name = "Tutorial"
 	folder.Parent = workspace
@@ -69,7 +130,7 @@ function Tutorial.run(): boolean
 	local x, y, z, vx, vy, roll = 0, 0, 0, 0, 0, 0
 	local boosting = false
 	local steps, current, stepDone = {}, 0, false
-	local finished, aborted = false, false
+	local finished = false
 
 	---------------------------------------------------------------- asteroids
 	local rocks = {}
@@ -121,6 +182,18 @@ function Tutorial.run(): boolean
 	}, { Ui.corner(14) })
 	Ui.stylePanel(card, P.cyan)
 	local pop = Ui.new("UIScale", { Parent = card })
+	Ui.button({
+		Name = "Skip",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(150, 50),
+		Position = UDim2.new(1, -28, 0, 64),
+		Text = "SKIP",
+		TextSize = 22,
+		BackgroundColor3 = P.charcoal,
+		Parent = gui,
+	}, function()
+		finished = true
+	end)
 	local function label(props)
 		props.Parent = props.Parent or card
 		return Ui.label(props)
@@ -360,7 +433,7 @@ function Tutorial.run(): boolean
 		ding(2)
 		Juice.kick(6)
 		task.delay(0.9, function()
-			if aborted then
+			if aborted or finished then
 				return
 			elseif steps[current + 1] then
 				begin(current + 1)
@@ -461,7 +534,7 @@ function Tutorial.run(): boolean
 		items.step(dt)
 
 		local s = steps[current]
-		if s and not stepDone then
+		if s and not stepDone and not finished then
 			s.update(dt)
 			local all = true
 			for _, g in goals do
@@ -485,24 +558,20 @@ function Tutorial.run(): boolean
 	end
 	RunService:BindToRenderStep("Tutorial", Enum.RenderPriority.Camera.Value + 2, fly)
 
-	-- a race started (a friend's room): it takes over at once
-	table.insert(
-		connections,
-		Remotes.Race.OnClientEvent:Connect(function(kind: string)
-			if kind == "Start" then
-				aborted = true
-			end
-		end)
-	)
 	begin(1)
+	fade(false)
 	while not finished and not aborted do
 		task.wait()
 	end
+	if not aborted then
+		fade(true)
+	end
+	raceStarted:Disconnect()
+	if aborted then
+		curtain().Visible = false
+	end
 
 	RunService:UnbindFromRenderStep("Tutorial")
-	for _, connection in connections do
-		connection:Disconnect()
-	end
 	items.destroy()
 	gui:Destroy()
 	folder:Destroy()
@@ -515,8 +584,10 @@ function Tutorial.run(): boolean
 			root.Anchored = false
 		end
 		player:SetAttribute("InRace", false)
+		task.wait(0.1) -- (the menu takes the camera back behind the black)
+		fade(false)
 	end
-	return finished
+	return not aborted
 end
 
 return Tutorial

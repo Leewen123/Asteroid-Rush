@@ -491,3 +491,9 @@
 - Private race (server/PrivateRaces.luau): create a room, give the 5-letter code, the host picks the circuit and starts. Only the people in the room race: no bots, no trophies. The room stays open after the race. Codes are also in a MemoryStore so a friend on another server is teleported to the host's.
 - Tutorial (client/Tutorial.luau) before the menu on the first launch: STEER, BOOST, ROLL (keyboard only), ITEMS, DODGE. Each step waits for the real input. Saved in the profile (`tutorial`); players with earlier runs skip it; HOW TO PLAY starts it again.
 - Tested in Studio: tutorial finished with the keyboard and by touch (phone simulator), room created and raced, wrong codes / locked circuits refused, phone layout. Not tested: two real players in a room, and the teleport between servers (only works once published).
+
+## Branch menu-ui: tutorial fades, SKIP, once per account
+- Black fades (0.35 s each way) between the menu and the tutorial. On the first launch the loading screen lifts onto black, so the menu is never seen before the tutorial.
+- SKIP button (top right). Skipping counts as done.
+- Once per account (`tutorial` in the profile). When the profile couldn't be loaded (always in Studio without API access) the tutorial isn't forced; HOW TO PLAY still replays it.
+- Tested in Studio: simulated first launch on the phone layout, SKIP by click, replay from HOW TO PLAY, a race starting in the middle of the tutorial. Not tested: the real save between two visits.
