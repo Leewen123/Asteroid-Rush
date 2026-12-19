@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local RockFx = require(script.Parent.Parent.RockFx)
+local RockMesh = require(script.Parent.Parent.RockMesh)
 local TouchControls = require(script.Parent.Parent.TouchControls)
 local RaceItems = require(script.Parent.Parent.RaceItems)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -903,7 +904,7 @@ end
 
 -- Wingtip trails (ART_DIRECTION.md): white streaks off the two outermost parts, cyan and longer
 -- while boosting (FlightController.setTrails)
-local function addTrails(model: Model)
+function FlightController.addTrails(model: Model)
 	local left, right, minX, maxX = nil, nil, math.huge, -math.huge
 	for _, p in model:GetChildren() do
 		local offset = p:GetAttribute("Offset")
@@ -987,13 +988,14 @@ function FlightController:Run(
 	folder.Name = "Run"
 	folder.Parent = workspace
 	local ship = FlightController.buildShip(def, folder)
-	addTrails(ship)
+	FlightController.addTrails(ship)
 	local sfx = {
 		engine = sound("engine", folder, 0.35, true),
 		whoosh = sound("whoosh", folder, 0.6),
 		crystal = sound("crystal", folder, 0.5),
 		powerup = sound("powerup", folder, 0.6),
 		boom = sound("boom", folder, 0.3), -- was 0.9: drowned the music (0.35)
+		crumble = sound("boom", folder, 0.22), -- an asteroid breaking up
 		cheer = sound("crowdCheer", folder, 0), -- short cheer bursts on close dodges
 		crowd = sound("crowdCheer", folder, 0, true), -- swells as you fly past the grandstands
 		gasp = sound("crowdGasp", folder, 0.4),
@@ -1206,6 +1208,21 @@ function FlightController:Run(
 		end
 	end
 
+	-- An asteroid blows up: chunks of it fly off in a cloud of dust. `push` = velocity it was hit with
+	local function shatter(rock, push: Vector3?)
+		if rock.dead then
+			return
+		end
+		RockFx.shatter(folder, rock.part, rock.radius, push or Vector3.zero, rockStyle)
+		kill(rock)
+		rock.dead = true
+		if rock.z - z < 500 and rock.z > z - 60 then
+			sfx.crumble.PlaybackSpeed = rng:NextNumber(1.3, 1.7)
+			sfx.crumble.TimePosition = 0
+			sfx.crumble:Play()
+		end
+	end
+
 	local spinning = {} -- rocks that rotate in place
 	local squishy = {} -- Candy rocks that wobble (asteroid style)
 
@@ -1249,96 +1266,53 @@ function FlightController:Run(
 					return
 				end
 			end
-			-- Shapes: round boulders, tumbling blocks, flat slabs and lumpy clusters
-			-- palette rock tint, lit or shadowed a little per rock (flat low-poly, ART_DIRECTION.md)
-			local shade = cellRng:NextNumber(-1, 1)
-			-- asteroid style (SHOP): Classic = the zone's colour, else the style's colour / material
-			local baseColor = rockStyle.color or zone.rock
+			-- every look is drawn from its own generator: the field is the same whatever the style
+			local look = Random.new(cellRng:NextInteger(1, 1e9))
+			-- zone or style tint, lit or shadowed a little per rock
+			local shade = look:NextNumber(-1, 1)
+			-- (stone is dark in space light: the zone colour is mixed with pale grey)
+			local baseColor = rockStyle.color or zone.rock:Lerp(Color3.fromRGB(205, 196, 190), 0.55)
 			local color = if shade > 0
 				then baseColor:Lerp(Config.Palette.white, shade * 0.18)
 				else baseColor:Lerp(Config.Palette.charcoal, -shade * 0.3)
 			local center = W(rx, ry, rz)
-			local rot = CFrame.Angles(
-				cellRng:NextNumber(0, math.pi * 2),
-				cellRng:NextNumber(0, math.pi * 2),
-				cellRng:NextNumber(0, math.pi * 2)
-			)
+			local rot = CFrame.Angles(look:NextNumber(0, 6.28), look:NextNumber(0, 6.28), look:NextNumber(0, 6.28))
 			local d = radius * 2
-			local kind = cellRng:NextNumber()
-			local rock = part({
-				Name = "Rock",
-				Color = color,
-				Material = rockStyle.material or Enum.Material.SmoothPlastic,
-				Parent = folder,
-			})
-			rock:SetAttribute("StyleKeep", true) -- (already a palette tint; keep the per-rock shade)
-			RockFx.surface(rock, rockStyle)
-			-- Low-poly shapes (ART_DIRECTION.md: flat-shaded, faceted, no round balls): a block with a
-			-- second block rotated through it reads as a cut gem; slabs; and faceted clusters
+			local material = rockStyle.material or (if shade > 0.4 then Enum.Material.Slate else Enum.Material.Rock)
 			local lumps = nil
-			local function facet(size: Vector3, offset: CFrame, tone: number, glow: boolean?)
-				local glowing = glow == true and rockStyle.glow ~= nil
-				local lump = part({
-					Name = "Rock",
-					Size = size,
-					Color = if glowing
-						then rockStyle.glow
-						else color:Lerp(
-							if tone > 0 then Config.Palette.white else Config.Palette.charcoal,
-							math.abs(tone)
-						),
-					Material = if glowing
-						then Enum.Material.Neon
-						else rockStyle.material or Enum.Material.SmoothPlastic,
-					Parent = folder,
-				})
-				lump:SetAttribute("StyleKeep", true)
-				if not glowing then
-					RockFx.surface(lump, rockStyle)
-				end
+			local function lump(p: BasePart, offset: CFrame)
+				p:SetAttribute("StyleKeep", true)
+				p.Parent = folder
 				lumps = lumps or {}
-				table.insert(lumps, { part = lump, offset = offset })
+				table.insert(lumps, { part = p, offset = offset })
 			end
-			if kind < 0.45 then
-				-- faceted boulder: a cube and a second cube turned 45 degrees on two axes
-				rock.Size = Vector3.one * d * 0.74
-				facet(
-					Vector3.new(d * 0.7, d * 0.62, d * 0.7),
-					CFrame.Angles(math.rad(45), math.rad(45), 0),
-					cellRng:NextNumber(-0.12, 0.12)
-				)
-			elseif kind < 0.7 then
-				rock.Size = Vector3.new(
-					d * cellRng:NextNumber(0.7, 1),
-					d * cellRng:NextNumber(0.6, 0.95),
-					d * cellRng:NextNumber(0.7, 1)
-				)
-				if rockStyle.glow then
-					-- a glowing seam through the block (Magma cracks, Crystal core...)
-					facet(
-						Vector3.new(rock.Size.X * 1.04, d * 0.07, rock.Size.Z * 1.04),
-						CFrame.Angles(0, 0, math.rad(cellRng:NextNumber(-20, 20))),
-						0,
-						true
-					)
-				end
-			elseif kind < 0.82 then
-				-- flat slab with a bevelled turn
-				rock.Size = Vector3.new(d, d * 0.4, d * 0.8)
-				facet(Vector3.new(d * 0.8, d * 0.38, d * 0.8), CFrame.Angles(0, math.rad(45), 0), -0.1)
+			local rock: BasePart? = RockMesh.make(rockStyle.shape, look:NextInteger(0, 100), radius * 0.95)
+			if rock then
+				rock.Size *= Vector3.new(look:NextNumber(0.88, 1.12), look:NextNumber(0.85, 1.05), 1)
 			else
-				-- faceted cluster: a turned cube with two smaller turned cubes stuck to it
-				rock.Size = Vector3.one * d * 0.6
-				for k = 1, 2 do
-					facet(
-						Vector3.one * d * cellRng:NextNumber(0.38, 0.5),
-						CFrame.new(cellRng:NextUnitVector() * d * 0.3)
-							* CFrame.Angles(cellRng:NextNumber(0, 6), cellRng:NextNumber(0, 6), 0),
-						if k == 1 then 0.1 else -0.12,
-						k == 2 -- (styles with a glow: the small cube glows)
-					)
-				end
+				-- (no mesh: two blocks turned through each other)
+				rock = part({ Name = "Rock", Size = Vector3.one * d * 0.74 })
+				local second = part({
+					Name = "Rock",
+					Size = Vector3.new(d * 0.7, d * 0.62, d * 0.7),
+					Color = color:Lerp(Config.Palette.charcoal, 0.1),
+					Material = material,
+				})
+				RockFx.surface(second, rockStyle)
+				lump(second, CFrame.Angles(math.rad(45), math.rad(45), 0))
 			end
+			rock.Color, rock.Material = color, material
+			rock:SetAttribute("StyleKeep", true) -- (keep the tint and the rocky material)
+			RockFx.surface(rock, rockStyle)
+			if rockStyle.transparency and rockStyle.glow then
+				-- a glowing heart seen through the rock
+				local heart: BasePart = RockMesh.make(rockStyle.shape, look:NextInteger(0, 100), radius * 0.34)
+					or part({ Size = Vector3.one * radius * 0.5 })
+				heart.Name = "Rock"
+				heart.Color, heart.Material = rockStyle.glow, Enum.Material.Neon
+				lump(heart, CFrame.Angles(1, 1, 0))
+			end
+			rock.Parent = folder
 			local entry = {
 				part = rock,
 				lumps = lumps,
@@ -1353,8 +1327,8 @@ function FlightController:Run(
 			local function place()
 				rock.CFrame = CFrame.new(center) * entry.rot
 				if lumps then
-					for _, lump in lumps do
-						lump.part.CFrame = CFrame.new(center) * entry.rot * lump.offset
+					for _, l in lumps do
+						l.part.CFrame = CFrame.new(center) * entry.rot * l.offset
 					end
 				end
 			end
@@ -1362,22 +1336,20 @@ function FlightController:Run(
 			if rockStyle.fx == "candy" then
 				local base = rock.Size
 				if lumps then
-					for _, lump in lumps do
-						lump.size = lump.part.Size
+					for _, l in lumps do
+						l.size = l.part.Size
 					end
 				end
-				entry.phase = cellRng:NextNumber(0, math.pi * 2)
+				entry.phase = look:NextNumber(0, math.pi * 2)
 				place = function()
 					local k = RockFx.squish(os.clock(), entry.phase)
 					rock.Size = base * k
 					rock.CFrame = CFrame.new(center) * entry.rot
 					if lumps then
-						for _, lump in lumps do
-							lump.part.Size = lump.size * k
-							local o = lump.offset
-							lump.part.CFrame = CFrame.new(center)
-								* entry.rot
-								* (CFrame.new(o.Position * k) * o.Rotation)
+						for _, l in lumps do
+							l.part.Size = l.size * k
+							local o = l.offset
+							l.part.CFrame = CFrame.new(center) * entry.rot * (CFrame.new(o.Position * k) * o.Rotation)
 						end
 					end
 				end
@@ -1386,8 +1358,8 @@ function FlightController:Run(
 			RockFx.decorate(rock, rockStyle, d)
 			place()
 			entry.place = place
-			if cellRng:NextNumber() < R.spinChance then
-				entry.spin = CFrame.fromAxisAngle(cellRng:NextUnitVector(), cellRng:NextNumber(0.4, 1.6))
+			if look:NextNumber() < R.spinChance then
+				entry.spin = CFrame.fromAxisAngle(look:NextUnitVector(), look:NextNumber(0.4, 1.6))
 				table.insert(spinning, entry)
 			end
 			table.insert(rocks, entry)
@@ -1506,15 +1478,12 @@ function FlightController:Run(
 			local side = if cellRng:NextNumber() < 0.5 then -1 else 1
 			local gx = x0 + C / 2 - side * R.giantStartOffset
 			local gy = y0 + cellRng:NextNumber(0, C)
-			local giant = part({
-				Name = "Rock",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.one * r * 2,
-				Position = W(gx, gy, rowZ),
-				Color = Color3.fromRGB(120, 70, 50),
-				Material = Enum.Material.CrackedLava,
-				Parent = folder,
-			})
+			local giant: BasePart = RockMesh.make("rock", math.floor(r * 10), r * 0.97)
+				or part({ Name = "Rock", Shape = Enum.PartType.Ball, Size = Vector3.one * r * 2 })
+			giant.Position = W(gx, gy, rowZ)
+			giant.Color, giant.Material = Color3.fromRGB(255, 120, 50), Enum.Material.CrackedLava
+			giant:SetAttribute("StyleKeep", true)
+			giant.Parent = folder
 			local smashDust = Instance.new("ParticleEmitter")
 			smashDust.Color = ColorSequence.new(Color3.fromRGB(150, 130, 110))
 			smashDust.Size = NumberSequence.new(3, 10)
@@ -2719,16 +2688,15 @@ function FlightController:Run(
 				end
 				return nil
 			end,
-			blast = function(sx: number, sy: number, sz: number): boolean
+			blast = function(sx: number, sy: number, sz: number, reach: number): boolean
 				local any = false
 				for _, rock in rocks do
 					if
 						not rock.dead
-						and math.abs(rock.z - sz) < rock.radius + 5
-						and Vector2.new(rock.x - sx, rock.y - sy).Magnitude < rock.radius + 3
+						and math.abs(rock.z - sz) < rock.radius + reach + 2
+						and Vector2.new(rock.x - sx, rock.y - sy).Magnitude < rock.radius + reach
 					then
-						kill(rock)
-						rock.dead = true
+						shatter(rock, (F(sx, sy, sz + 1).Position - F(sx, sy, sz).Position) * 30)
 						any = true
 					end
 				end
@@ -2809,18 +2777,8 @@ function FlightController:Run(
 				throw(piece, centre, 32, velocity)
 			end
 		end
-		if rock and rock.center then
-			local r = rock.radius
-			for _ = 1, 9 do
-				local chunk = part({
-					Name = "RockChunk",
-					Size = Vector3.new(rng:NextNumber(0.35, 0.7), rng:NextNumber(0.3, 0.6), rng:NextNumber(0.35, 0.7))
-						* r,
-					Position = rock.center + rng:NextUnitVector() * r * 0.4,
-					Color = rock.part.Color,
-				})
-				throw(chunk, rock.center, 24, velocity * 0.2)
-			end
+		if rock then
+			shatter(rock, velocity * 0.25)
 		end
 		local ball = part({
 			Name = "Fireball",
@@ -2876,10 +2834,6 @@ function FlightController:Run(
 		local now = os.clock()
 		local forward = (F(x, y, z + 1).Position - F(x, y, z).Position).Unit
 		explode(ship, forward * speed * 0.6, hitRock)
-		if hitRock then
-			kill(hitRock)
-			hitRock.dead = true
-		end
 		race.ghostUntil = now + Config.Race.respawnCooldown
 		invulnerableUntil = race.ghostUntil + 1
 		burstUntil, boostAuraUntil = 0, 0
@@ -3026,7 +2980,7 @@ function FlightController:Run(
 					CFrame = CFrame.new(hitRock.center + rng:NextUnitVector() * r * 0.4)
 						* CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
 					Color = chunkColor,
-					Material = Enum.Material.SmoothPlastic,
+					Material = hitRock.part.Material,
 					Parent = folder,
 				})
 				local piece = { part = chunk, velocity = Vector3.zero, spin = CFrame.new(), free = false }
@@ -3145,7 +3099,7 @@ function FlightController:Run(
 			end
 			ship:Destroy()
 			ship = FlightController.buildShip(def, folder)
-			addTrails(ship)
+			FlightController.addTrails(ship)
 			for _, rock in rocks do
 				if
 					not rock.dead
@@ -3711,8 +3665,7 @@ function FlightController:Run(
 						and Vector2.new(rock.x - g.x, rock.y - g.y).Magnitude < g.radius + rock.radius
 						and not table.find(giants, rock)
 					then
-						kill(rock)
-						rock.dead = true
+						shatter(rock, Vector3.new(g.vx, g.vy, 0))
 						g.dust:Emit(6)
 					end
 				end
@@ -3897,14 +3850,14 @@ function FlightController:Run(
 					-- phasing: the ship flies straight through
 					rock.passed = true
 				elseif gap < R.shipRadius and ((active.Bubble or 0) > now or devGod()) then
-					kill(rock)
+					shatter(rock, (F(x, y, z + 1).Position - F(x, y, z).Position) * speed * 0.5)
 					table.remove(rocks, i)
 					FlightController.Popup:Fire("SMASH!", Config.Powerups.Bubble.color)
 				elseif gap < R.shipRadius and now > invulnerableUntil then
 					if shields > 0 then
 						shields -= 1
 						invulnerableUntil = now + R.invulnerableAfterHit
-						kill(rock)
+						shatter(rock, (F(x, y, z + 1).Position - F(x, y, z).Position) * speed * 0.3)
 						table.remove(rocks, i)
 						combo = 0
 						FlightController.Popup:Fire("SHIELD HIT!", Color3.fromRGB(120, 200, 255))

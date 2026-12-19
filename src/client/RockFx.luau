@@ -7,6 +7,11 @@
 -- Races use the real thing (particles, lights). ViewportFrames (shop cards) can't draw particles
 -- or lights, so the shop gets small animated parts that read the same way.
 
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+
+local RockMesh = require(script.Parent.RockMesh)
+
 local RockFx = {}
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -108,7 +113,7 @@ function RockFx.decorate(core: BasePart, style, size: number)
 			Shape = Enum.ParticleEmitterShape.Box,
 			ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
 		})
-		light(Color3.fromRGB(150, 215, 255), 1.2, size * 1.8)
+		light(Color3.fromRGB(150, 215, 255), 0.6, size * 1.8)
 	elseif fx == "gold" then
 		-- glints popping on the polished surface
 		emitter({
@@ -122,7 +127,7 @@ function RockFx.decorate(core: BasePart, style, size: number)
 			Shape = Enum.ParticleEmitterShape.Box,
 			ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
 		})
-		light(Color3.fromRGB(255, 210, 110), 1, size * 1.5)
+		light(Color3.fromRGB(255, 210, 110), 0.4, size * 1.5)
 	elseif fx == "crystal" then
 		-- a cyan heart shining through the glass, with glints
 		emitter({
@@ -137,6 +142,108 @@ function RockFx.decorate(core: BasePart, style, size: number)
 		})
 		light(Color3.fromRGB(120, 230, 255), 1.6, size * 2)
 	end
+end
+
+-- An asteroid blows up: chunks of the same rock fly off, tumbling and shrinking, in a cloud of dust
+-- and grit. `core` = the rock's main part, `push` = the velocity it was hit with.
+local CHUNK_LIFE = 1.4
+local MAX_CHUNKS = 70 -- at once, for phones
+local chunks = {}
+local chunkRng = Random.new()
+local stepping: RBXScriptConnection? = nil
+
+local function stepChunks(dt: number)
+	for i = #chunks, 1, -1 do
+		local c = chunks[i]
+		c.t += dt
+		if c.t >= CHUNK_LIFE or not c.part.Parent then
+			c.part:Destroy()
+			chunks[i] = chunks[#chunks]
+			chunks[#chunks] = nil
+		else
+			c.position += c.velocity * dt
+			c.velocity *= 1 - dt * 0.8
+			c.part.CFrame = CFrame.new(c.position) * CFrame.fromAxisAngle(c.axis, c.t * c.spin) * c.turn
+			c.part.Size = c.size * math.min(1, (CHUNK_LIFE - c.t) / 0.5)
+		end
+	end
+	if #chunks == 0 and stepping then
+		stepping:Disconnect()
+		stepping = nil
+	end
+end
+
+function RockFx.shatter(parent: Instance, core: BasePart, radius: number, push: Vector3, style)
+	local centre, color = core.Position, core.Color
+	for _ = 1, math.min(8, MAX_CHUNKS - #chunks) do
+		local size = radius * chunkRng:NextNumber(0.2, 0.5)
+		local chunk: BasePart? = RockMesh.make(style.shape, chunkRng:NextInteger(0, 100), size)
+		if not chunk then
+			chunk = Instance.new("Part")
+			chunk.Anchored = true
+			chunk.CanCollide, chunk.CanQuery, chunk.CanTouch, chunk.CastShadow = false, false, false, false
+			chunk.Size = Vector3.new(size, size * 0.8, size) * 1.5
+		end
+		chunk.Name = "RockChunk"
+		chunk.Color, chunk.Material, chunk.Transparency = color, core.Material, core.Transparency
+		chunk.Reflectance = core.Reflectance
+		chunk:SetAttribute("StyleKeep", true)
+		local away = chunkRng:NextUnitVector()
+		chunk.Position = centre + away * radius * 0.5
+		chunk.Parent = parent
+		table.insert(chunks, {
+			part = chunk,
+			size = chunk.Size,
+			position = chunk.Position,
+			turn = CFrame.Angles(chunkRng:NextNumber(0, 6), chunkRng:NextNumber(0, 6), 0),
+			velocity = push + away * chunkRng:NextNumber(12, 34),
+			axis = chunkRng:NextUnitVector(),
+			spin = chunkRng:NextNumber(3, 10),
+			t = 0,
+		})
+	end
+	if not stepping and #chunks > 0 then
+		stepping = RunService.Heartbeat:Connect(stepChunks)
+	end
+	-- the cloud: dust in the rock's colour, grit, and the style's glow (lava, crystal light)
+	local holder = Instance.new("Part")
+	holder.Name = "DustBurst"
+	holder.Anchored, holder.CanCollide, holder.CanQuery, holder.CanTouch = true, false, false, false
+	holder.Transparency, holder.Size, holder.Position = 1, Vector3.one, centre
+	holder.Parent = parent
+	local pale = color:Lerp(Color3.fromRGB(200, 195, 190), 0.45)
+	local hot = style.glow or pale
+	local function puff(count: number, props)
+		local e = Instance.new("ParticleEmitter")
+		e.Rate = 0
+		e.SpreadAngle = Vector2.new(180, 180)
+		for k, v in props do
+			(e :: any)[k] = v
+		end
+		e.Parent = holder
+		e:Emit(count)
+	end
+	puff(14, {
+		Texture = SMOKE,
+		Color = ColorSequence.new(pale),
+		LightInfluence = 0.5,
+		Size = seq(0, radius * 0.5, 1, radius * 2),
+		Transparency = seq(0, 0.35, 0.4, 0.6, 1, 1),
+		Lifetime = NumberRange.new(0.7, 1.4),
+		Speed = NumberRange.new(radius * 0.8, radius * 2.5),
+		Rotation = NumberRange.new(0, 360),
+		Drag = 2,
+	})
+	puff(22, {
+		Texture = SPARKLE,
+		Color = ColorSequence.new(hot),
+		LightEmission = if style.glow then 1 else 0.3,
+		Size = seq(0, radius * 0.16, 1, 0),
+		Lifetime = NumberRange.new(0.5, 1),
+		Speed = NumberRange.new(radius * 3, radius * 8),
+		Drag = 2,
+	})
+	Debris:AddItem(holder, 1.6)
 end
 
 -- Candy: a soft jelly squish (bigger sideways while shorter, and back). Returns the scale for

@@ -6,11 +6,12 @@
 --   items = RaceItems.new({ folder, frame, locate, blast, onHit, onSelf, onScore, popup })
 --     frame(x, y, z) -> CFrame        track space -> world
 --     locate(name?) -> x, y, z | nil  a racer's position (nil name = our ship)
---     blast(x, y, z) -> boolean       our own shot passes here: blow up the rocks it touches
+--     blast(x, y, z, reach) -> boolean  a shot passes or explodes here: blow up the rocks it touches
 --     onHit(kind, owner) -> boolean   our ship was hit; returns true when something absorbed it
 --     onSelf(kind)                    our own shield / hyperdrive starts
 --     onRivalHit(name)                a rival was hit (their ship blows up)
 --     wrecked() -> boolean            our ship is a ghost right now: items wait until it is back
+--     onFire(kind)                    (optional) we fired an item: the tutorial flies the shot itself
 --     onScore()                       one of our shots hit someone
 --   items.ring() (flew through a blue ring), items.step(dt), items.event(kind, data), items.destroy()
 
@@ -328,7 +329,11 @@ function RaceItems.new(opts)
 		held = nil
 		slot.Visible = false
 		local x, y, z = opts.locate()
-		Remotes.Race:FireServer("UseItem", x, y, z)
+		if opts.onFire then
+			opts.onFire(kind)
+		else
+			Remotes.Race:FireServer("UseItem", x, y, z)
+		end
 		if kind == "Shield" or kind == "Hyper" then
 			opts.onSelf(kind)
 		else
@@ -448,6 +453,7 @@ function RaceItems.new(opts)
 		end
 		if x and (data.target or data.intercepted) then
 			burst(opts.frame(x, y, z), itemDef(data.kind).color, 26)
+			opts.blast(x, y, z, 12) -- the asteroids around go up with it
 			local _, _, myZ = opts.locate()
 			if myZ and math.abs(z - myZ) < 500 then
 				play(boom)
@@ -552,7 +558,7 @@ function RaceItems.new(opts)
 			end
 			if shot.speed > 0 then
 				shot.model:PivotTo(opts.frame(shot.x, shot.y, shot.z) * CFrame.Angles(0, 0, (now - shot.seen) * 6))
-				if shot.mine and opts.blast(shot.x, shot.y, shot.z) then
+				if opts.blast(shot.x, shot.y, shot.z, 3) then
 					burst(opts.frame(shot.x, shot.y, shot.z), P.orange, 22)
 				end
 			else

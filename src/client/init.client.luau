@@ -28,6 +28,19 @@ do
 	end
 end
 
+-- asteroid shapes, before anything shows or spawns one (a second or two, behind the loading screen)
+do
+	local built = false
+	task.spawn(function()
+		require(script:WaitForChild("RockMesh")).prepare()
+		built = true
+	end)
+	local deadline = os.clock() + 8
+	while not built and os.clock() < deadline do
+		task.wait()
+	end
+end
+
 local Controllers = script:WaitForChild("Controllers")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 for _, name in

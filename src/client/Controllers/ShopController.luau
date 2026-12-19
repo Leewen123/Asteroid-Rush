@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local RockFx = require(script.Parent.Parent.RockFx)
+local RockMesh = require(script.Parent.Parent.RockMesh)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(script.Parent.Parent.Ui)
@@ -281,35 +282,18 @@ function ShopController:Start()
 			Parent = preview,
 		})
 		local model = Instance.new("Model")
-		local color = style.color or Config.Zones[1].rock
-		local function block(size: Vector3, cf: CFrame, c: Color3, material: Enum.Material)
-			local p = Instance.new("Part")
-			p.Anchored = true
-			p.Size = size
-			p.CFrame = cf
-			p.Color = c
-			p.Material = material
-			if material ~= Enum.Material.Neon then
-				RockFx.surface(p, style)
-			end
-			p.Parent = model
-			return p
+		local color = style.color or Config.Zones[1].rock:Lerp(Color3.fromRGB(205, 196, 190), 0.55)
+		local material = style.material or Enum.Material.Rock
+		local core: BasePart? = RockMesh.make(style.shape, 2, 2.5)
+		if not core then
+			core = Instance.new("Part")
+			core.Anchored = true
+			core.Size = Vector3.one * 4
 		end
-		local material = style.material or Enum.Material.SmoothPlastic
-		local core = block(Vector3.one * 4, CFrame.new(), color, material)
+		core.Color, core.Material = color, material
+		RockFx.surface(core, style)
+		core.Parent = model
 		model.PrimaryPart = core
-		block(
-			Vector3.new(3.8, 3.4, 3.8),
-			CFrame.Angles(math.rad(45), math.rad(45), 0),
-			color:Lerp(P.white, 0.12),
-			material
-		)
-		block(
-			Vector3.one * 2,
-			CFrame.new(1.8, 1.4, -1) * CFrame.Angles(0.6, 0.4, 0),
-			style.glow or color:Lerp(P.charcoal, 0.2),
-			if style.glow then Enum.Material.Neon else material
-		)
 		model.Parent = view
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 40
