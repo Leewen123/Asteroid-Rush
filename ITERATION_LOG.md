@@ -518,3 +518,8 @@
 - Saving checked with Studio's API access on: tutorial skipped, left, came back: still done and not shown again. Not tested yet: credits and purchases between two visits.
 - icons/: the game icon and the 9 Robux item icons (512x512), made from the game's own ship, asteroids, coins and sky. Nothing uploaded yet.
 - Not seen in the running shop yet: Studio crashed before the trail preview could be checked.
+
+## Branch menu-ui: a real planet in Planets Galaxy
+- The old sky was one nebula photo on all six sides: no planet, and a visible edge where the sides met. New sky with a ringed planet (Creator Store 12791284836, free), no edge seen in three directions.
+- Game icon and Planets Galaxy icon redone with that planet.
+- The shop's trail preview fix was seen working in the running shop.

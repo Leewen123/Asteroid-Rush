@@ -532,8 +532,9 @@ Config.Galaxies = {
 		name = "Planets",
 		price = 100000,
 		pass = "PlanetsGalaxy", -- also unlocked by this game pass
-		fog = Color3.fromRGB(10, 15, 30),
-		sky = sky("rbxassetid://", 5717867489, 5717867489, 5717867489, 5717867489, 5717867489, 5717867489),
+		fog = Color3.fromRGB(45, 8, 32),
+		-- "Pink Nebula and Blue Planet Skybox" (Creator Store 12791284836): the planet is on Ft
+		sky = sky("rbxassetid://", 12791275607, 12791261733, 12791264008, 12791267830, 12791271747, 12791258426),
 	},
 }
 
