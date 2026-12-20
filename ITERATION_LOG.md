@@ -523,3 +523,8 @@
 - The old sky was one nebula photo on all six sides: no planet, and a visible edge where the sides met. New sky with a ringed planet (Creator Store 12791284836, free), no edge seen in three directions.
 - Game icon and Planets Galaxy icon redone with that planet.
 - The shop's trail preview fix was seen working in the running shop.
+
+## Branch menu-ui: the sky you equip shows in your races
+- Every circuit forced its own sky, so a bought one was only seen from the hangar and in the tutorial. The equipped sky now replaces the circuit's sky, fog and colour grade in races and in the pre-race show, on your own screen only. With the default sky (Indigo Void) each circuit keeps its own look.
+- SHOP > SKYBOX says so on each card.
+- Tested in Studio: Planets Galaxy equipped shows in the pre-race show and the race; the default sky keeps Rookie's blue. Credits kept after leaving and coming back (6,499). Not looked at: the other bought skies in a race.

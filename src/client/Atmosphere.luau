@@ -142,11 +142,23 @@ function Atmosphere.lobby()
 	grade.TintColor = Color3.fromRGB(250, 250, 255)
 end
 
+-- The sky the player equipped in the SHOP, nil on the default one. It replaces the circuit's sky,
+-- fog and grade on their own screen only.
+local function equippedSky()
+	local id = Players.LocalPlayer:GetAttribute("Galaxy")
+	return if id and id ~= Config.Galaxies[1].id then Config.galaxy(id) else nil
+end
+
 -- A race: asteroids fade into the sky's horizon colour at the view distance. A circuit brings its
--- own sky, fog colour and grade (Config.Circuits), so every circuit looks clearly different.
+-- own sky, fog colour and grade (Config.Circuits), so every circuit looks clearly different, unless
+-- the player equipped a sky.
 function Atmosphere.race(galaxyId: string?, viewDistance: number, circuit: any?)
 	base()
-	local galaxy = Config.galaxy(if circuit and circuit.galaxy then circuit.galaxy else galaxyId)
+	local equipped = equippedSky()
+	if equipped then
+		circuit = nil
+	end
+	local galaxy = equipped or Config.galaxy(if circuit and circuit.galaxy then circuit.galaxy else galaxyId)
 	setSky(galaxy.sky)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmo then
@@ -165,8 +177,13 @@ function Atmosphere.race(galaxyId: string?, viewDistance: number, circuit: any?)
 end
 
 -- The pre-race show aboard the mothership: the circuit's sky through the bay door and its colour
--- grade, so the players see where they're going before they launch
+-- grade, so the players see where they're going before they launch (or their equipped sky)
 function Atmosphere.circuitSky(circuit)
+	local equipped = equippedSky()
+	if equipped then
+		setSky(equipped.sky)
+		return
+	end
 	setSky(Config.galaxy(circuit.galaxy).sky)
 	local grade = effect("ColorCorrectionEffect", "Grade")
 	-- (a third of the race grade: the full tint turns the white hangar muddy)
